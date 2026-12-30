@@ -1,6 +1,6 @@
 {
   "name": "@one-touch/miniprogram",
-  "version": "0.0.0",
+  "version": "0.0.1",
   "description": "Touch event handlers for mini programs",
   "keywords": [
     "gesture",

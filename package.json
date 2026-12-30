@@ -27,7 +27,7 @@
     "lint:agent": "oxlint --format agent",
     "prepare": "husky",
     "release": "run-s release:check release:version",
-    "release:check": "run-s format:check lint typecheck test:unit test:packages docs:build release:devices",
+    "release:check": "run-s format:check lint typecheck build test:unit test:packages docs:build release:devices",
     "release:devices": "node packages/one-touch/tests/release/deviceCli.ts check",
     "release:version": "bumpp packages/*/*/package.json packages/one-touch/package.json",
     "test": "node scripts/run.ts test",

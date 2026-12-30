@@ -1,6 +1,6 @@
 {
   "name": "one-touch",
-  "version": "0.0.0",
+  "version": "0.0.1",
   "description": "Type-safe, composable multi-touch gestures for the web and mini programs",
   "keywords": [
     "double-tap",

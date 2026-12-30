@@ -40,10 +40,15 @@ jobs:
       - run: pnpm run format:check
       - run: pnpm run lint
       - run: pnpm run typecheck
+      - run: pnpm run build
       - run: pnpm run test:unit
       - run: pnpm run docs:build
       - run: pnpm run test:packages
+      - name: Report pending device checks for v0.0.1
+        if: github.ref_name == 'v0.0.1'
+        run: pnpm run device:report
       - run: pnpm run release:devices
+        if: github.ref_name != 'v0.0.1'
       - name: WeChat device results
         if: always() && hashFiles('.artifacts/wechat/report.md') != ''
         run: cat .artifacts/wechat/report.md >> "$GITHUB_STEP_SUMMARY"

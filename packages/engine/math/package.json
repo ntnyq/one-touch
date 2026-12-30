@@ -1,6 +1,6 @@
 {
   "name": "@one-touch/math",
-  "version": "0.0.0",
+  "version": "0.0.1",
   "description": "Point geometry and affine transforms for touch gestures",
   "keywords": [
     "affine-transform",
