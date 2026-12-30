@@ -1,0 +1,338 @@
+{
+  "@one-touch/bindings": {
+    "values": ["createBinding"],
+    "types": ["GestureBinding", "UseGestureOptions"]
+  },
+  "@one-touch/core": {
+    "values": ["INPUT_TYPE", "createGesture", "normalizeTouch"],
+    "types": [
+      "CoreGestureOptions",
+      "GestureFrame",
+      "GestureInput",
+      "GestureInstance",
+      "GestureOptions",
+      "InputType",
+      "Point",
+      "TouchEventLike",
+      "TouchPoint"
+    ]
+  },
+  "@one-touch/devtools": {
+    "values": [
+      "createDebugger",
+      "createRecorder",
+      "inspectRecording",
+      "replay"
+    ],
+    "types": ["Recording", "ReplayOptions"]
+  },
+  "@one-touch/dom": {
+    "values": [
+      "bindGesture",
+      "bindHover",
+      "bindTrackpad",
+      "bindWheel",
+      "consumeScroll"
+    ],
+    "types": [
+      "BindGestureOptions",
+      "GestureTarget",
+      "HoverSample",
+      "TrackpadSample",
+      "WheelSample"
+    ]
+  },
+  "@one-touch/manager": {
+    "values": [
+      "TRACE",
+      "createExclusiveRule",
+      "createLogicalClock",
+      "createManager",
+      "createNestedGesture",
+      "createRaceRule",
+      "createSequenceRule",
+      "createSimultaneousRule"
+    ],
+    "types": [
+      "CompositionRule",
+      "GestureClock",
+      "GestureManager",
+      "GestureTrace",
+      "ManagerOptions",
+      "PluginRegistration"
+    ]
+  },
+  "@one-touch/math": {
+    "values": [
+      "TURN_DEGREES",
+      "composeTransform",
+      "createCanvasMapper",
+      "getAngle",
+      "getCenter",
+      "getDistance"
+    ],
+    "types": ["Matrix", "Point"]
+  },
+  "@one-touch/miniprogram": {
+    "values": ["bindMiniGame", "createTouchHandlers"],
+    "types": ["MiniGameTarget"]
+  },
+  "one-touch/core": {
+    "values": ["INPUT_TYPE", "createGesture", "normalizeTouch"],
+    "types": [
+      "CoreGestureOptions",
+      "GestureFrame",
+      "GestureInput",
+      "GestureInstance",
+      "GestureOptions",
+      "InputType",
+      "Point",
+      "TouchEventLike",
+      "TouchPoint"
+    ]
+  },
+  "one-touch/devtools": {
+    "values": [
+      "createDebugger",
+      "createRecorder",
+      "inspectRecording",
+      "replay"
+    ],
+    "types": ["Recording", "ReplayOptions"]
+  },
+  "one-touch/dom": {
+    "values": [
+      "bindGesture",
+      "bindHover",
+      "bindTrackpad",
+      "bindWheel",
+      "consumeScroll"
+    ],
+    "types": [
+      "BindGestureOptions",
+      "GestureTarget",
+      "HoverSample",
+      "TrackpadSample",
+      "WheelSample"
+    ]
+  },
+  "one-touch": {
+    "values": ["INPUT_TYPE", "createGesture", "normalizeTouch"],
+    "types": [
+      "CoreGestureOptions",
+      "GestureFrame",
+      "GestureInput",
+      "GestureInstance",
+      "GestureOptions",
+      "InputType",
+      "MotionEvent",
+      "PinchEvent",
+      "Point",
+      "RotateEvent",
+      "TouchEventLike",
+      "TouchPoint",
+      "TransformEvent",
+      "TwoFingerPanEvent"
+    ]
+  },
+  "one-touch/manager": {
+    "values": [
+      "createExclusiveRule",
+      "createManager",
+      "createNestedGesture",
+      "createRaceRule",
+      "createSequenceRule",
+      "createSimultaneousRule"
+    ],
+    "types": [
+      "CompositionRule",
+      "GestureClock",
+      "GestureManager",
+      "GestureTrace",
+      "ManagerOptions"
+    ]
+  },
+  "one-touch/math": {
+    "values": [
+      "composeTransform",
+      "createCanvasMapper",
+      "getAngle",
+      "getCenter",
+      "getDistance"
+    ],
+    "types": ["Matrix", "Point"]
+  },
+  "one-touch/miniprogram": {
+    "values": ["bindMiniGame", "createTouchHandlers"],
+    "types": ["MiniGameTarget"]
+  },
+  "one-touch/physics": {
+    "values": [
+      "clamp",
+      "createDecay",
+      "createSpring",
+      "createViewport",
+      "rubberband",
+      "snap"
+    ],
+    "types": ["DecayOptions", "MotionState", "SpringOptions"]
+  },
+  "one-touch/plugin": {
+    "values": ["PLUGIN_PROTOCOL", "definePlugin", "defineRecognizer"],
+    "types": [
+      "AdvancedOptions",
+      "BuiltinOptions",
+      "Edge",
+      "EventName",
+      "GestureEventMap",
+      "GestureExtensionMap",
+      "GestureOptionsMap",
+      "GesturePlugin",
+      "GesturePluginMap",
+      "MotionEvent",
+      "PinchEvent",
+      "PluginContext",
+      "PluginDefinition",
+      "PluginHooks",
+      "RotateEvent",
+      "TransformEvent",
+      "TwoFingerPanEvent"
+    ]
+  },
+  "one-touch/react": {
+    "values": ["useGesture"],
+    "types": ["GestureBinding", "UseGestureOptions"]
+  },
+  "one-touch/recognizers": {
+    "values": [
+      "createBasicGesture",
+      "createDefaultPlugins",
+      "createDoubleTapPan",
+      "createEdgeSwipe",
+      "createLongPress",
+      "createLongPressPan",
+      "createMultiFingerSwipe",
+      "createMultiTap",
+      "createMultiTouch",
+      "createPan",
+      "createPinch",
+      "createPressRepeat",
+      "createRotate",
+      "createSwipe",
+      "createTap",
+      "createTransform",
+      "createTwoFingerPan",
+      "createTwoFingerTap"
+    ],
+    "types": [
+      "GestureOptions",
+      "MotionEvent",
+      "PinchEvent",
+      "RotateEvent",
+      "TransformEvent",
+      "TwoFingerPanEvent"
+    ]
+  },
+  "one-touch/vue": {
+    "values": ["useGesture", "vGesture"],
+    "types": ["GestureBinding", "UseGestureOptions"]
+  },
+  "@one-touch/physics": {
+    "values": [
+      "clamp",
+      "createDecay",
+      "createSpring",
+      "createViewport",
+      "rubberband",
+      "snap"
+    ],
+    "types": ["DecayOptions", "MotionState", "SpringOptions"]
+  },
+  "@one-touch/plugin": {
+    "values": [
+      "AXIS",
+      "CALLBACK_PREFIX",
+      "DIRECTION",
+      "EDGE",
+      "PLUGIN_PROTOCOL",
+      "POINTER_COUNT",
+      "definePlugin",
+      "defineRecognizer"
+    ],
+    "types": [
+      "AdvancedOptions",
+      "BuiltinOptions",
+      "CallbackName",
+      "Edge",
+      "EventName",
+      "GestureCallbacks",
+      "GestureEventMap",
+      "GestureExtensionMap",
+      "GestureOptionsMap",
+      "GesturePlugin",
+      "GesturePluginMap",
+      "MotionEvent",
+      "PinchEvent",
+      "PluginContext",
+      "PluginDefinition",
+      "PluginHooks",
+      "RotateEvent",
+      "TransformEvent",
+      "TwoFingerPanEvent"
+    ]
+  },
+  "@one-touch/react": {
+    "values": ["useGesture"],
+    "types": ["GestureBinding", "UseGestureOptions"]
+  },
+  "@one-touch/recognizers": {
+    "values": [
+      "createBasicGesture",
+      "createDefaultPlugins",
+      "createDoubleTapPan",
+      "createEdgeSwipe",
+      "createLongPress",
+      "createLongPressPan",
+      "createMultiFingerSwipe",
+      "createMultiTap",
+      "createMultiTouch",
+      "createPan",
+      "createPinch",
+      "createPressRepeat",
+      "createRotate",
+      "createSwipe",
+      "createTap",
+      "createTransform",
+      "createTwoFingerPan",
+      "createTwoFingerTap"
+    ],
+    "types": [
+      "GestureOptions",
+      "MotionEvent",
+      "PinchEvent",
+      "RotateEvent",
+      "TransformEvent",
+      "TwoFingerPanEvent"
+    ]
+  },
+  "@one-touch/test-utils": {
+    "values": ["createGestureDriver", "createInput", "createTestClock"],
+    "types": ["DragOptions", "DriverPoint", "TapOptions", "TestClock"]
+  },
+  "@one-touch/test-utils/dom": {
+    "values": ["createDOMDriver"],
+    "types": []
+  },
+  "@one-touch/test-utils/miniprogram": {
+    "values": ["createMiniGameDriver", "createMiniProgramDriver"],
+    "types": []
+  },
+  "@one-touch/test-utils/playwright": {
+    "values": ["createPlaywrightDriver"],
+    "types": ["PlaywrightDriver", "PlaywrightDriverOptions"]
+  },
+  "@one-touch/vue": {
+    "values": ["useGesture", "vGesture"],
+    "types": ["GestureBinding", "UseGestureOptions"]
+  }
+}

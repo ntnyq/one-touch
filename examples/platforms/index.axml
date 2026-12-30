@@ -1,0 +1,3 @@
+<view onTouchStart="start" onTouchMove="move" onTouchEnd="end" onTouchCancel="cancel">
+  Drag here
+</view>

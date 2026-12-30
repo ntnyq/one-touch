@@ -1,0 +1,11 @@
+<view style="padding: 24px; color: #19334b; min-height: 160vh">
+  <view style="font-size: 22px; font-weight: bold">OneTouch · 小程序</view>
+  <view style="margin: 16px 0">点击、长按或拖动。向上滑动可检查页面滚动。</view>
+  <view id="surface" style="height: 300px; background: #e2f7f3; display: flex; align-items: center; justify-content: center"
+    bindtouchstart="start" bindtouchmove="move" bindtouchend="end" bindtouchcancel="cancel">
+    <text id="result">{{result}}</text>
+  </view>
+  <view style="margin-top: 18px">基础库 {{sdk}} · 点击 {{taps}} · 长按 {{holds}}</view>
+  <navigator url="/render" style="margin-top: 24px; color: #00776b">WXS 拖动对照 →</navigator>
+  <navigator url="/device" style="margin-top: 24px; color: #00776b">真机回归与性能采样 →</navigator>
+</view>

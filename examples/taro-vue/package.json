@@ -1,0 +1,27 @@
+{
+  "name": "@one-touch/taro-vue-example",
+  "private": true,
+  "scripts": {
+    "build:weapp": "taro build --type weapp"
+  },
+  "dependencies": {
+    "@tarojs/components": "catalog:taro",
+    "@tarojs/helper": "catalog:taro",
+    "@tarojs/plugin-framework-vue3": "catalog:taro",
+    "@tarojs/plugin-platform-weapp": "catalog:taro",
+    "@tarojs/runtime": "catalog:taro",
+    "@tarojs/shared": "catalog:taro",
+    "@tarojs/taro": "catalog:taro",
+    "one-touch": "workspace:*",
+    "vue": "catalog:taro"
+  },
+  "devDependencies": {
+    "@tarojs/cli": "catalog:taro",
+    "@tarojs/vite-runner": "catalog:taro",
+    "@vitejs/plugin-vue": "catalog:taro",
+    "@vitejs/plugin-vue-jsx": "catalog:taro",
+    "@vue/compiler-sfc": "catalog:taro",
+    "postcss": "catalog:taro",
+    "vite": "catalog:taro"
+  }
+}

@@ -1,0 +1,39 @@
+function paint(node, x) {
+  node.setStyle({ transform: 'translateX(' + x + 'px)' })
+}
+
+function drag(event, owner) {
+  var node = event.instance
+  var state = node.getState()
+  var points = event.touches
+  var phase = event.type
+  if (phase === 'touchstart' && points.length === 1) {
+    state.active = true
+    state.id = points[0].identifier
+    state.origin = points[0].clientX
+    state.base = node.getDataset().offset
+    state.x = state.base
+  } else if (!state.active) {
+    return
+  } else if (phase === 'touchmove' && points.length === 1 && points[0].identifier === state.id) {
+    state.x = state.base + (points[0].clientX - state.origin)
+    paint(node, state.x)
+  } else {
+    state.active = false
+    if (phase !== 'touchend' || points.length !== 0) {
+      phase = 'touchcancel'
+      state.x = state.base
+      paint(node, state.x)
+    }
+  }
+  owner.callMethod('sample', {
+    type: phase,
+    touches: points,
+    changedTouches: event.changedTouches,
+    timeStamp: event.timeStamp,
+    offset: state.x,
+    wxs: true
+  })
+}
+
+module.exports = { drag: drag }

@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>OneTouch · H5</title>
+    <style>
+      body {
+        font: 1rem system-ui;
+        max-width: 36rem;
+        margin: 10vh auto;
+        padding: 1rem;
+        color: #19334b;
+      }
+      #surface {
+        display: grid;
+        height: 48vh;
+        place-items: center;
+        background: #e2f7f3;
+        border: 2px dashed #218577;
+        border-radius: 1rem;
+        user-select: none;
+      }
+      output {
+        font: 1rem monospace;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>OneTouch</h1>
+    <p>Drag, pinch or rotate inside the surface.</p>
+    <div id="surface"><output>Ready</output></div>
+    <p><a href="./webgl.html">WebGL demo</a></p>
+    <script type="module" src="./index.ts"></script>
+  </body>
+</html>

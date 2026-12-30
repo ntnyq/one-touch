@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "frames": [
+    {
+      "type": "start",
+      "timeStamp": 0,
+      "points": [
+        {
+          "id": 1,
+          "x": 42,
+          "y": 18,
+          "pressure": 0
+        }
+      ],
+      "changedPoints": [
+        {
+          "id": 1,
+          "x": 42,
+          "y": 18,
+          "pressure": 0
+        }
+      ]
+    },
+    {
+      "type": "end",
+      "timeStamp": 600,
+      "points": [],
+      "changedPoints": [
+        {
+          "id": 1,
+          "x": 42,
+          "y": 18,
+          "pressure": 0
+        }
+      ]
+    }
+  ]
+}

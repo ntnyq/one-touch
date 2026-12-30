@@ -1,0 +1,211 @@
+# 平台兼容矩阵
+
+本轮在 Apple M5 Pro、macOS 27.2.1、arm64 上验证。浏览器通过 Playwright 无头运行，组件测试使用 Node.js 24.24.0 与 Vitest 5.1.2。表中区分实际运行的版本与类型声明版本。
+
+CI 分别在 React 18 和 19 下检查类型、Hook、服务端渲染和集成示例。工作区默认使用 `react19` 版本目录，两组任务中的 Taro React 示例均使用 `react18` 版本目录。
+
+| 平台              | 环境或依赖版本                                                        | 验证范围                                                                 |
+| ----------------- | --------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| H5                | Chromium 161.0.8219.4、Firefox 162.0.1、WebKit 27.2                   | 模拟点击、拖动、派发 pagehide 后恢复或解绑                               |
+| Vue 与 React      | Vue 3.5.48、React 18.3.1、happy-dom 20.14.6                           | 组件更新、坐标映射、卸载                                                 |
+| 微信小程序        | 开发者工具 2.02.2612020、基础库 3.18.3、miniprogram-api-typings 4.1.3 | 模拟器编译、点击、长按、滚动、重启，注入换指与隐藏事件                   |
+| 微信小游戏        | 开发者工具 2.02.2612020、基础库 3.18.3、minigame-api-typings 3.8.24   | 模拟器 Canvas 2D 点击、拖动、长按，自动测试验证解绑                      |
+| Taro React        | Taro 4.3.3、Vite 4.5.14、React 18.3.1                                 | weapp 编译、JSX 类型检查、微信模拟器点击、长按与重启                     |
+| Taro Vue          | Taro 4.3.3、Vite 4.5.14、Vue 3.5.48                                   | weapp 编译、微信模拟器点击、长按与重启                                   |
+| uni-app Vue 3     | uni-app 5.39、Vite 5.2.8、Vue 3.4.21                                  | mp-weixin 编译、微信模拟器点击、长按与重启                               |
+| 支付宝、抖音、Mpx | 宿主和框架版本待记录                                                  | 模板事件名、模拟触点换序、部分抬指、隐藏与卸载后重入                     |
+| Canvas、WebGL     | 微信小游戏 Canvas 2D、二维仿射矩阵                                    | 模拟器绘制、偏移、像素比、旋转、错切和逆变换，WebGL 三角形渲染与重置测试 |
+| 快手、百度        | KSML、SWAN                                                            | 已验证打包、模板绑定、换指、隐藏和卸载，待宿主运行                       |
+| uni-app x         | UTS 3.0.0-alpha-5040220261229001                                      | 触点模块已转译为 Kotlin 和 Swift，已测试 WebView 输入，待原生运行        |
+
+在仓库根目录执行 `pnpm run example:h5`，打开 Vite 输出的地址，路径为 `/examples/h5/`。点击区域内任意位置，输出相对区域左上角的坐标。对照[性能基准](benchmarks.md)查看处理时间和覆盖率。
+
+## 微信开发者工具复现步骤
+
+在仓库根目录配置小程序和小游戏各自的测试号，执行下列命令。开发者工具自动化接口要求有效的 AppID。构建脚本将配置写在本地忽略的 `dist` 目录中，未提供环境变量时保留已有配置。
+
+```sh
+WECHAT_APP_ID='<小程序测试号>' WECHAT_GAME_ID='<小游戏测试号>' pnpm run example:wechat
+```
+
+分别导入 `examples/wechat/dist/miniprogram` 和 `examples/wechat/dist/game` 并编译。验证时保持目标模拟器在前台。本轮选择 iPhone 12/13 (Pro)，模拟微信 8.0.5，像素比 3。小程序窗口为 390 × 753，小游戏窗口为 390 × 844，单位为逻辑像素。
+
+| 操作                                                     | 模拟器结果                                                      |
+| -------------------------------------------------------- | --------------------------------------------------------------- |
+| 小程序点击一次，再按住 700 ms 后松开                     | 点击和长按计数各为 1                                            |
+| 双指间距从 10 增至 20，抬起一指，换指后间距从 40 增至 60 | 注入页面处理器后，缩放依次为 2、2、2、3，换指时矩阵保持不变     |
+| 触摸开始后调用页面 `onHide()`，等待 700 ms               | 会话清空，长按计数保持不变                                      |
+| 连续两次 `reLaunch`，每次点击一次                        | 每个新页面的点击计数均为 1                                      |
+| 小游戏点击 (80, 180)，另起一次拖动至 (150, 230)          | 画布显示 `tap 240, 540` 和 `pan 210, 150`，长按显示 `longPress` |
+
+`pnpm run test:unit` 比较组件、Pointer 和 Touch 在部分抬指、换指与取消时的轨迹。运行 `pnpm run test:packages`，使用压缩包构建两个微信项目，通过模拟宿主重复挂载三次，检查定时器、监听器和待绘制帧的清理。该步骤无需测试号。
+
+模拟器使用 `pageScrollTo` 验证页面可以滚动。手指拖动与列表滚动的冲突、系统切后台和真机帧率仍需在设备上验证。
+
+## Taro 与 uni-app 的微信小程序验收
+
+在仓库根目录执行以下命令。使用已登录微信开发者工具的账号可访问的小程序测试号。AppID 只写入本地构建目录。
+
+```sh
+WECHAT_APP_ID='<小程序测试号>' pnpm run example:hosts
+pnpm run test:simulator
+```
+
+| 项目       | 宿主编译命令              | 微信开发者工具导入目录                  |
+| ---------- | ------------------------- | --------------------------------------- |
+| Taro React | `taro build --type weapp` | `examples/taro-react/dist`              |
+| Taro Vue   | `taro build --type weapp` | `examples/taro-vue/dist`                |
+| uni-app    | `uni build -p mp-weixin`  | `examples/uni-app/dist/build/mp-weixin` |
+
+uni-app 的 DCloud 依赖统一使用 `3.0.0-5030920261208003`。两个 Taro 项目通过 Vite 编译。Taro 的页面引用 `base.wxml`，uni-app 将四项触摸事件直接写入 `Surface.wxml`。运行 `pnpm run test:packages` 时，CI 检查三份产物的页面注册、脚本、配置和模板绑定，无需登录微信。
+
+本地模拟器测试需要已授权的 `wechatide` CLI。默认客户端名为 `one-touch`，可通过 `WECHAT_IDE_CLIENT` 指定实际调用方。脚本依次打开三个项目，在 `/Surface` 中读取 `#surface` 的文本，截图保存在 `.artifacts/hosts/`。本轮使用微信开发者工具 2.02.2612020、基础库 3.18.3、像素比 3，三个页面的结果一致。
+
+1. 启动后显示 `Tap 0 · Hold 0` 和 `Ready`。
+2. 点击 (110, 130) 后显示 `Tap 1 · Hold 0` 和 `tap`。
+3. 在同一位置按住至少 1 秒并松开，显示 `Tap 1 · Hold 1` 和 `longPress`。
+4. 调用 `reLaunch` 后点击一次，显示 `Tap 1 · Hold 0` 和 `tap`。
+
+这些结果覆盖微信小程序目标。其他编译目标、真机滚动冲突和系统切后台需分别验证。
+
+## 支付宝、抖音与 Mpx
+
+支付宝和抖音的页面脚本导入下方的 `page`，调用 `Page(page)`。Mpx 示例使用微信模板语法。每个页面实例独立保存会话。事件需包含毫秒时间戳、活动触点及变化触点，详见[事件字段](../packages/miniprogram.md)。
+
+### 支付宝 AXML
+
+<<< ../../../examples/platforms/index.axml{html}
+
+### 抖音 TTML
+
+<<< ../../../examples/platforms/index.ttml{html}
+
+### Mpx
+
+<<< ../../../examples/platforms/index.mpx{vue}
+
+### 共享页面逻辑
+
+<<< ../../../examples/platforms/page.ts
+
+## 微信小游戏
+
+每个场景调用一次 `bindMiniGame`。隐藏时取消，退出时调用 `unload()`。示例假定绘图缓冲区按设备像素比缩放。
+
+<<< ../../../examples/platforms/game.ts
+
+<<< ../../../examples/platforms/wechatGame.ts
+
+## Canvas 和 WebGL
+
+`createCanvasMapper` 使用容器左上角的视口坐标和实际的缓冲区缩放比例。下例将视口点 (15, 30) 转换为场景点 (3, 6)。绘图矩阵已包含像素比时，逆变换会将缓冲区坐标还原为场景坐标。
+
+```ts
+import { createGesture } from 'one-touch'
+import { createCanvasMapper } from 'one-touch/math'
+
+const mapPoint = createCanvasMapper({
+  left: 10,
+  top: 20,
+  pixelRatio: 2,
+  matrix: [2, 0, 0, 2, 4, 8],
+})
+const gesture = createGesture({ mapPoint })
+```
+
+WebGL 若使用左下角为原点的缓冲区坐标，可设置 `matrix: [1, 0, 0, -1, 0, height]`，其中 `height` 是缓冲区高度。三维透视拾取需要应用提供投影和深度信息。每次会话使用固定映射，结束后再更新布局参数。
+
+## 微信 iOS 与 Android 真机回归
+
+两端各选择一台设备，分别记录结果。执行 `WECHAT_APP_ID='<小程序测试号>' pnpm run example:wechat`，在微信开发者工具导入 `examples/wechat/dist/miniprogram`。使用有权限的微信账号扫码预览，首页进入「真机回归与性能采样」或直接打开 `/device`。先在 A 区点击一次，再静止按住 2.5 秒，点击与长按应各增加一次。
+
+| 环境              | 滚动冲突           | 系统切后台           | 组件卸载与重挂载                         | 性能                 |
+| ----------------- | ------------------ | -------------------- | ---------------------------------------- | -------------------- |
+| 微信 iOS 真机     | 待测               | 待测                 | 待测                                     | 待采样               |
+| 微信 Android 真机 | 待测               | 待测                 | 待测                                     | 待采样               |
+| 微信模拟器 3.18.3 | 已检查两区事件绑定 | 模拟宿主调用隐藏回调 | 按住期间移除，重挂载后点击一次计数增加 1 | 已检查位移和回调计数 |
+
+每组操作前将列表滑回顶部，静止后选择「清空采样」。页面顶部显示累计计数，组件的「查看数据」显示本轮快照。「复制记录」将当前采样、机型、系统、微信版本、基础库和像素比写到剪贴板。卸载前保存需要保留的记录。
+
+| 场景       | 操作                                                                                                                  | 通过条件                                                                                                                                      |
+| ---------- | --------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| 纵向滚动   | 在 A 区快速上滑约 80 px，回到顶部并清空采样，再从 B 区上滑同样距离。各执行三次                                        | A 使用 `bindtouchmove`，`maxScroll > 0`。B 使用 `catchtouchmove`，`maxScroll = 0`。均无误点击、长按                                           |
+| 横向拖动   | B 区向右拖动约 100 px，再向左拖回                                                                                     | 位移随方向变化，列表停在顶部，每次触摸只有一次开始和一次结束或取消                                                                            |
+| 系统切后台 | 按住 A 区，在 2 秒内用另一指返回系统桌面，停留 3 秒后回到微信。iOS 用底部手势或主屏幕按钮，Android 用主页手势或主页键 | 记录页面隐藏、`hide` 与 `cancel` 次数。隐藏后没有延迟点击或长按，再点击一次只增加 1。若切换前已触发长按，重测。若系统重建页面，单独记录冷启动 |
+| 组件卸载   | 点击「下次触摸卸载」，按住 A 区 3 秒，松开后选择「重新挂载」并点击一次。重复三轮                                      | 每轮移除增加 1，长按不变，点击增加 1。离开页面再进入两次，确认无重复回调                                                                      |
+| 双指换指   | 返回首页，在手势区双指缩放，保持一指按下，替换另一指继续缩放                                                          | 换指时矩阵连续，后续缩放以新触点距离为基准                                                                                                    |
+
+### 同机性能对比
+
+1. 基线版本与候选版本使用同一测试页、编译设置、设备、微信版本、基础库、渲染模式和刷新率。记录提交号、温度状态及省电模式。关闭远程调试和日志，预热一轮。
+2. 列表回到顶部后点击「连续采集三轮」。在 B 区单指左右拖动，每秒往返一次，行程约 100 px。看到 10 秒提示后松手，等进度增加再开始下一轮。每轮自动清空上轮计数，页面顶部计数继续累计。
+3. 对每台设备分别执行 `pnpm run bench:wechat baseline.jsonl candidate.jsonl`。脚本检查环境、时长、回调完成数和输入连续性，输出各指标三轮中位数及候选值减基线值。比较前核对移动事件数量和手势轨迹。
+4. `feedMs` 是 `Date.now()` 测得的移动处理累计毫秒数，包含同步提交开销，短调用可为 0。`updatesPerSecond` 只统计拖动期间位移更新的 `setData` 调用。`callbackP95Ms` 是提交至回调的第 95 百分位延迟。另用设备性能工具记录帧率、掉帧和内存，在两版使用相同采集方式。
+
+保存原始记录、录屏和性能报告，按[发布检查](release.md)复核异常。小游戏使用独立的 Canvas 与监听器，另测切后台、重入和帧率。
+
+### 三轮采样与导出
+
+页面显示已完成的轮数。单轮须持续 9 至 11 秒，松手后最多等 3 秒收齐位移更新回调。发生切后台、取消、列表滚动、误点击或更新超时时，按提示重试当前轮，已完成的轮次保留。采样期间禁用卸载按钮。
+
+完成三轮后可重复导出同一组记录。两种方式均按采集顺序输出三行 JSON，每行一轮。
+
+- 「复制 JSONL」一次复制三行，适合粘贴到文件或通过标准输入导入。
+- 「导出文件」生成 `one-touch-平台-时间戳.jsonl`，打开微信文件转发界面。自行选择接收方并确认，取消或客户端不支持时可改用复制。转发操作结束后清理临时文件。
+- 记录仅保存在当前组件内。确认「退出」、卸载组件或重新打开页面会清空本组，请先导出。「复制记录」仍用于单次调试。
+
+### 导入真机记录
+
+分别构建基线版本与候选版本。两版都使用当前采样页和构建脚本，基线保留待对比的库源码。每次运行 `pnpm run example:wechat` 后扫码。每个平台、每个版本各导出一份文件。切回候选版本执行以下命令，用实际文件路径替换示例路径。
+
+```sh
+pnpm run device:collect baseline ios-baseline.jsonl
+pnpm run device:collect candidate ios-candidate.jsonl
+pnpm run device:collect baseline android-baseline.jsonl
+pnpm run device:collect candidate android-candidate.jsonl
+```
+
+导入命令从首行读取平台并核对全部三行。也可显式指定平台，例如 `pnpm run device:collect ios baseline ios-baseline.jsonl`。文件名用 `-` 时读取标准输入。macOS 上确认剪贴板只有三行采样记录后，可直接执行 `pbpaste | pnpm run device:collect candidate -`。每次成功导入都会刷新报告。模拟器采样用于调试，发布检查只接受 iOS 和 Android 记录。
+
+| 字段                                                                 | 校验方式                                                                                           |
+| -------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `platform`、`model`、`system`、`version`、`SDKVersion`、`pixelRatio` | 每台设备的六轮环境一致，分别使用 `ios` 和 `android`                                                |
+| `build`                                                              | 构建脚本根据各包 TypeScript 源码、打包配置和微信示例生成标识。两端基线一致，候选标识与当前源码一致 |
+| `startedAt`、`elapsedMs`                                             | 触摸开始的 Unix 毫秒时间戳，每组三轮按时间排列且无重叠，六轮开始时间各异，单轮 9 至 11 秒          |
+| `surface`、`distanceX`、`scrollTop`、`maxScroll`                     | 在 B 区连续横拖，区域为 `locked`，累计横向距离大于零，列表始终位于顶部                             |
+| `start`、`end`、`move`、`updates`、`completed`                       | 单次起止，有移动和更新，全部回调完成，无隐藏、取消、误点击或长按                                   |
+
+采样和导入均在本地完成。导入命令保留已有文件。更换样本前将对应平台的整个目录移至本地归档，再导入两组数据。旧格式记录可用 `bench:wechat` 查看，缺少采集信息时重新采样。复核步骤见[真机发布检查](release.md#真机报告与发布条件)。
+
+## WXS 对照
+
+运行 `pnpm run example:wechat`，在首页打开「WXS 拖动对照」。上方逐次调用 `setData`，下方由 WXS 临时更新位置，通过 `callMethod` 转发输入，在结束或取消时提交一次。两个区域分别持有手势实例。模拟器已验证编译和拖动。相同的 60 次移动在自动化测试中分别触发 61 次与 1 次 `setData`，最终位移均为 60 px。取消应恢复拖动前位置。在 iOS 和 Android 上分别记录设备、基础库、移动次数、耗时和掉帧，再决定是否采用 WXS。
+
+## 快手、百度与 uni-app x
+
+运行 `pnpm run example:platforms`。将 `examples/platforms/dist/` 中的 `kuaishou`、`baidu` 分别导入对应开发者工具，拖动时检查控制台位移。两端复用 `page.ts` 和 `createTouchHandlers`。使用 HBuilderX 打开 `uni-app-x`，配置应用标识后运行到设备。首页直接在 UTS 中识别手势。点击 WebView demo 进入原有示例，上方原生区域采集触点，下方本地 WebView 显示识别结果。UTS 仅传递阶段、时间戳和两组触点的编号与视口坐标。隐藏时取消，卸载时销毁。检查多指换指和重新进入页面。
+
+单独验证 `pages/input.uts` 和 `pages/native.uts` 的代码生成。完整应用仍需 HBuilderX 编译和原生运行。
+
+```sh
+npm install --prefix .artifacts/uts @dcloudio/uts@3.0.0-alpha-5040220261229001
+node examples/checkUts.ts
+```
+
+## 原生 UTS 与 WebGL
+
+`pages/native.uts` 的 `NativeGesture` 每页创建一次，直接接收 `feed(phase, event)`。单指支持点击（250 ms 内）、长按（500 ms）、拖动（8 px）和滑动（500 ms 内至少 30 px，平均速度至少 0.3 px/ms）。双指输出累计位移、缩放和旋转，换指重设参考点，第三指取消。隐藏时调用 `cancel()`，卸载时调用 `destroy()`。测试覆盖模拟轨迹与定时器，原生应用运行待验证。
+
+运行 `pnpm run example:h5`，在 `/examples/h5/webgl.html` 拖动三角形，双指缩放和旋转，点击 Reset 复位。示例按像素比设置缓冲区，将触点映射到场景后把累计矩阵传入顶点着色器。浏览器测试读取中心像素，缺少 WebGL 时检查提示。
+
+从已安装的 `@one-touch/miniprogram` 包根目录复制 `transform.wxs` 到页面目录。通过 `<wxs module="motion" src="./transform.wxs" />` 引入，将开始、移动、结束和取消事件都绑定到 `motion.transform`。使用 `data-x`、`data-y`、`data-scale` 和 `data-rotation` 初始化各节点。单指平移，双指按中心位移平移并绕元素中心缩放和旋转。结束时调用页面的 `commitTransform`（可用 `data-commit` 改名），提交 `id, x, y, scale, rotation, cancelled`，单位为像素、倍率和度。取消或第三指按下恢复初始位置。隐藏时通过 `wx:if` 移除节点，重建时传入已提交值。完整绑定见 `examples/wechat/render.wxml`。
+
+每个 WXS 节点设置独立的 `data-id`。将数值型 `data-origin-x`、`data-origin-y` 设为变换前元素中心的视口坐标（像素），可保持双指缩放焦点。用 `data-min-x`、`data-max-x`、`data-min-y`、`data-max-y` 约束平移，用正数 `data-min-scale`、`data-max-scale` 约束缩放。外部重设时同步更新样式和数据属性，并递增 `data-revision`。下一次事件会丢弃旧会话。正常抬指时计入 `changedTouches` 的最终坐标。
+
+uni-app x 从 `@one-touch/miniprogram` 包根目录复制 `native.uts`，在本地导入 `NativeGesture` 和 `NativeOptions`。构造函数第二个参数可传入 `new NativeOptions()`。默认值为 `tapDuration` 250 ms、`holdDelay` 500 ms、`panThreshold` 8 px、`swipeDistance` 30 px、`swipeDuration` 500 ms、`swipeVelocity` 0.3 px/ms。各项使用非负有限数值。向 `feed(phase, event)` 传入两组触点，隐藏时调用 `cancel()`，卸载时调用 `destroy()`。
+
+构建示例时模块复制到 `pages/native.uts`。原生 UTS 返回单个结束事件和累计位移、旋转与缩放。需要双击、插件组合、速度向量和矩阵时使用 WebView 预设。WebGL 页面按首次接触位置选中最上层三角形，空白处继续操作当前对象。取消只恢复当前对象，复位恢复两个对象。上下文恢复后重新创建着色器和缓冲区，并按保留的变换重绘。
+
+## 抬指坐标与变换结果
+
+TypeScript、原生 UTS 和 WXS 在移除触点前计算最终坐标。双指横坐标从 0、10 直接变为 0、30 后抬起时，中心右移 10 px，缩放为 3 倍。前后任一帧的双指间距小于 0.000001 个输入单位时，该步只累计平移。对比原始数值时关闭 WXS 边界和焦点修正。WXS 提交受约束的视图，UTS 返回累计运动量，TypeScript 还提供矩阵。单指场景对比 UTS 结束事件的位移与 TypeScript 的累计位移。

@@ -1,0 +1,102 @@
+import { normalizeTouch, INPUT_TYPE } from '@one-touch/core'
+import type {
+  GestureInstance,
+  InputType,
+  TouchEventLike,
+} from '@one-touch/core'
+
+/**
+ * Forward native or framework touch events to one component's session.
+ * @template TRaw - Platform event type retained in rawEvent.
+ * @param gesture - Session owned and destroyed by the component.
+ * @returns Stable callbacks suitable for JSX props or individual template bindings.
+ * @example
+ * ```typescript
+ * import { createGesture } from 'one-touch'
+ * import { createTouchHandlers } from 'one-touch/miniprogram'
+ * const gesture = createGesture()
+ * const handlers = createTouchHandlers(gesture)
+ * const point = { identifier: 1, clientX: 10, clientY: 5 }
+ * handlers.onTouchStart({ timeStamp: 0, touches: [point], changedTouches: [point] })
+ * gesture.destroy()
+ * ```
+ */
+export function createTouchHandlers<TRaw>(gesture: GestureInstance<TRaw>) {
+  function forward(type: InputType) {
+    return (event: TRaw & TouchEventLike) =>
+      gesture.feed(
+        normalizeTouch(type, event, gesture.getState()?.points ?? []),
+      )
+  }
+
+  return {
+    /**
+     * Start or extend the session on touchstart.
+     * @param event - Platform event with current and changed touches.
+     * @returns The accepted frame, or undefined if the session ignored the input.
+     * @example
+     * ```typescript
+     * import { createGesture } from 'one-touch'
+     * import { createTouchHandlers } from 'one-touch/miniprogram'
+     * const gesture = createGesture()
+     * const handlers = createTouchHandlers(gesture)
+     * const point = { identifier: 1, clientX: 10, clientY: 5 }
+     * handlers.onTouchStart({ timeStamp: 0, touches: [point], changedTouches: [point] })
+     * gesture.destroy()
+     * ```
+     */
+    onTouchStart: forward(INPUT_TYPE.start),
+    /**
+     * Update active positions on touchmove.
+     * @param event - Platform event with current and changed touches.
+     * @returns The accepted frame, or undefined if the session ignored the input.
+     * @example
+     * ```typescript
+     * import { createGesture } from 'one-touch'
+     * import { createTouchHandlers } from 'one-touch/miniprogram'
+     * const gesture = createGesture()
+     * const handlers = createTouchHandlers(gesture)
+     * const point = { identifier: 1, clientX: 10, clientY: 5 }
+     * handlers.onTouchStart({ timeStamp: 0, touches: [point], changedTouches: [point] })
+     * point.clientX = 20
+     * handlers.onTouchMove({ timeStamp: 10, touches: [point], changedTouches: [point] })
+     * gesture.destroy()
+     * ```
+     */
+    onTouchMove: forward(INPUT_TYPE.move),
+    /**
+     * Lift the changed contacts on touchend.
+     * @param event - Platform event with current and changed touches.
+     * @returns The accepted frame, or undefined if the session ignored the input.
+     * @example
+     * ```typescript
+     * import { createGesture } from 'one-touch'
+     * import { createTouchHandlers } from 'one-touch/miniprogram'
+     * const gesture = createGesture()
+     * const handlers = createTouchHandlers(gesture)
+     * const point = { identifier: 1, clientX: 10, clientY: 5 }
+     * handlers.onTouchStart({ timeStamp: 0, touches: [point], changedTouches: [point] })
+     * handlers.onTouchEnd({ timeStamp: 10, touches: [], changedTouches: [point] })
+     * gesture.destroy()
+     * ```
+     */
+    onTouchEnd: forward(INPUT_TYPE.end),
+    /**
+     * Cancel the entire session on touchcancel.
+     * @param event - Platform event with current and changed touches.
+     * @returns The accepted frame, or undefined if the session ignored the input.
+     * @example
+     * ```typescript
+     * import { createGesture } from 'one-touch'
+     * import { createTouchHandlers } from 'one-touch/miniprogram'
+     * const gesture = createGesture()
+     * const handlers = createTouchHandlers(gesture)
+     * const point = { identifier: 1, clientX: 10, clientY: 5 }
+     * handlers.onTouchStart({ timeStamp: 0, touches: [point], changedTouches: [point] })
+     * handlers.onTouchCancel({ timeStamp: 10, touches: [], changedTouches: [point] })
+     * gesture.destroy()
+     * ```
+     */
+    onTouchCancel: forward(INPUT_TYPE.cancel),
+  }
+}

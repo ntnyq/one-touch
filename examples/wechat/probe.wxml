@@ -1,0 +1,20 @@
+<scroll-view scroll-y style="height: 260px" bindscroll="scroll">
+  <view id="free" style="height: 150px; background: #e2f7f3" bindtouchstart="start" bindtouchmove="move" bindtouchend="end" bindtouchcancel="cancel">A · bind · 允许纵向滚动</view>
+  <view id="locked" style="height: 150px; background: #ffeccf" bindtouchstart="start" catchtouchmove="move" bindtouchend="end" bindtouchcancel="cancel">B · catch · 拦截移动</view>
+  <view style="height: 600px">滑回顶部后重复测试</view>
+</scroll-view>
+<view>位移 {{offset}} px · 长按阈值 2 秒</view>
+<view wx:if="{{collecting}}" style="padding: 12px; background: #eef5fa; margin-top: 8px">
+  <view id="progress" style="font-weight: bold">已完成 {{rounds}} / 3 轮</view>
+  <view style="margin: 8px 0; font-size: 14px">{{hint}}</view>
+  <button size="mini" type="primary" disabled="{{rounds !== 3}}" bindtap="exportSeries">复制 JSONL</button>
+  <button size="mini" disabled="{{rounds !== 3}}" bindtap="exportFile">导出文件</button>
+  <button size="mini" bindtap="stopSeries">退出</button>
+</view>
+<view wx:else>
+  <button size="mini" bindtap="snapshot" id="snapshot">查看数据</button>
+  <button size="mini" bindtap="reset">清空采样</button>
+  <button size="mini" bindtap="copy">复制记录</button>
+  <button style="margin-top: 12px" type="primary" disabled="{{armed}}" id="series" bindtap="beginSeries">连续采集三轮</button>
+  <view style="font-size: 13px; word-break: break-all" id="metrics">{{summary}}</view>
+</view>

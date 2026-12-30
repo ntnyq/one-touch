@@ -1,0 +1,289 @@
+import type { GestureInput } from '@one-touch/core'
+import { createActions } from './actions.ts'
+import { createTestClock } from './clock.ts'
+import { PLAYWRIGHT_DEFAULTS } from './playwright/constants.ts'
+import { createTransport } from './playwright/transport.ts'
+import type { Locator, Page } from './playwright/transport.ts'
+import type { PlaywrightDriverOptions } from './playwright/types.ts'
+import type { DragOptions, DriverPoint, TapOptions } from './types.ts'
+
+export type { PlaywrightDriverOptions } from './playwright/types.ts'
+
+/**
+ * Sequential asynchronous input operations and a snapshot of active contacts.
+ */
+export type PlaywrightDriver = Awaited<
+  ReturnType<typeof createPlaywrightDriver>
+>
+
+/**
+ * Wait in the test process without changing page timers.
+ */
+function wait(ms: number) {
+  return new Promise<void>(resolve => {
+    setTimeout(resolve, ms)
+  })
+}
+
+/**
+ * Schedule against absolute deadlines to avoid accumulating round-trip delays.
+ */
+async function deliver(
+  frames: GestureInput[],
+  start: number,
+  duration: number,
+  send: (frame: GestureInput) => Promise<void>,
+) {
+  let epoch = performance.now()
+
+  for (const [index, frame] of frames.entries()) {
+    const delay = epoch + frame.timeStamp - start - performance.now()
+
+    if (delay > 0) {
+      // oxlint-disable-next-line no-await-in-loop -- Each sample has its own deadline.
+      await wait(delay)
+    }
+
+    // oxlint-disable-next-line no-await-in-loop -- Contact transitions must arrive in order.
+    await send(frame)
+
+    // Exclude initial scrolling and element resolution from the hold time.
+    if (index === 0) {
+      epoch = performance.now()
+    }
+  }
+
+  if (!frames.length && duration > 0) {
+    await wait(duration)
+  }
+}
+
+/**
+ * Serialize operations and discard buffered snapshots after a failed dispatch.
+ */
+function createSession(transport: Awaited<ReturnType<typeof createTransport>>) {
+  // Generate snapshots synchronously and deliver them on the browser timeline.
+  const frames: GestureInput[] = []
+  const model = createActions(frame => frames.push(frame), createTestClock())
+  let isBusy = false
+  let isDestroyed = false
+
+  async function run(action: () => void) {
+    if (isDestroyed) {
+      throw new Error('Driver destroyed')
+    }
+
+    if (isBusy) {
+      throw new Error('Concurrent input')
+    }
+
+    isBusy = true
+    const start = model.clock.getTime()
+
+    try {
+      action()
+
+      try {
+        await deliver(
+          frames,
+          start,
+          model.clock.getTime() - start,
+          transport.send,
+        )
+      } catch (error) {
+        model.reset()
+        await transport.abort()
+
+        throw error
+      }
+    } finally {
+      frames.length = 0
+      isBusy = false
+    }
+  }
+
+  async function destroy() {
+    if (isDestroyed) {
+      return
+    }
+
+    if (isBusy) {
+      throw new Error('Concurrent input')
+    }
+
+    try {
+      if (!transport.isPageClosed()) {
+        await run(model.cancel)
+      }
+    } finally {
+      isDestroyed = true
+      model.destroy()
+      await transport.close()
+    }
+  }
+
+  return {
+    model,
+    run,
+    destroy,
+  }
+}
+
+/**
+ * Drive a main-document locator without replacing page timers. Await each
+ * operation and destroy the driver before closing the page.
+ * @param locator - Playwright locator resolved on the first press of each gesture.
+ * @param settings - Input delivery and coordinate origin.
+ * @returns A driver that owns its contacts and optional CDP session.
+ * @example
+ * ```typescript
+ * import { createPlaywrightDriver } from '@one-touch/test-utils/playwright'
+ * const driver = await createPlaywrightDriver(page.locator('#surface'))
+ * try {
+ *   await driver.press({ x: 40, y: 50 })
+ *   await driver.release()
+ * } finally {
+ *   await driver.destroy()
+ * }
+ * ```
+ */
+export async function createPlaywrightDriver<TPage extends Page<TPage>>(
+  locator: Locator<TPage>,
+  settings: PlaywrightDriverOptions = {},
+) {
+  const transport = await createTransport(
+    locator,
+    settings.mode ?? PLAYWRIGHT_DEFAULTS.mode,
+    settings.coordinates ?? PLAYWRIGHT_DEFAULTS.coordinates,
+  )
+  const { model, run, destroy } = createSession(transport)
+
+  return {
+    /**
+     * Snapshot of active contacts in driver coordinates, empty when idle.
+     */
+    get points() {
+      return model.points
+    },
+    /**
+     * Start one or more contacts in a single frame.
+     * @param point - New contacts in CSS pixels. The default is contact 1 at (0, 0).
+     * @example
+     * ```typescript
+     * import { createPlaywrightDriver } from '@one-touch/test-utils/playwright'
+     * const driver = await createPlaywrightDriver(page.locator('#surface'))
+     * await driver.press({ x: 20, y: 30 })
+     * await driver.release()
+     * await driver.destroy()
+     * ```
+     */
+    press(point?: DriverPoint | readonly DriverPoint[]) {
+      return run(() => model.press(point))
+    },
+    /**
+     * Update one or more active contacts in a single frame.
+     * @param point - New positions by contact ID. Omitted coordinates default to zero.
+     * @example
+     * ```typescript
+     * import { createPlaywrightDriver } from '@one-touch/test-utils/playwright'
+     * const driver = await createPlaywrightDriver(page.locator('#surface'))
+     * await driver.press({ x: 10, y: 20 })
+     * await driver.move({ x: 40, y: 20 })
+     * await driver.release()
+     * await driver.destroy()
+     * ```
+     */
+    move(point: DriverPoint | readonly DriverPoint[]) {
+      return run(() => model.move(point))
+    },
+    /**
+     * Lift the selected contacts at their last positions.
+     * @param id - Active identifiers to lift. Defaults to contact 1.
+     * @example
+     * ```typescript
+     * import { createPlaywrightDriver } from '@one-touch/test-utils/playwright'
+     * const driver = await createPlaywrightDriver(page.locator('#surface'))
+     * await driver.press([{ id: 1, x: 10 }, { id: 2, x: 40 }])
+     * await driver.release(1) // Contact 2 remains active.
+     * await driver.release(2)
+     * await driver.destroy()
+     * ```
+     */
+    release: (id?: number | readonly number[]) => run(() => model.release(id)),
+    /**
+     * Wait in real time without dispatching input or replacing page timers.
+     * @param ms - Finite, nonnegative duration in milliseconds.
+     * @example
+     * ```typescript
+     * import { createPlaywrightDriver } from '@one-touch/test-utils/playwright'
+     * const driver = await createPlaywrightDriver(page.locator('#surface'))
+     * await driver.press()
+     * await driver.advance(600)
+     * await driver.release()
+     * await driver.destroy()
+     * ```
+     */
+    advance: (ms: number) => run(() => model.advance(ms)),
+    /**
+     * Press and release one contact.
+     * @param options - Contact and hold duration in milliseconds (default 10).
+     * @example
+     * ```typescript
+     * import { createPlaywrightDriver } from '@one-touch/test-utils/playwright'
+     * const driver = await createPlaywrightDriver(page.locator('#surface'))
+     * await driver.tap({ x: 20, y: 30, duration: 50 })
+     * await driver.destroy()
+     * ```
+     */
+    tap: (options?: TapOptions) => run(() => model.tap(options)),
+    /**
+     * Press, move in a straight line and release one contact.
+     * @param options - Endpoints and timing. Defaults to 10 moves over 200 milliseconds.
+     * @example
+     * ```typescript
+     * import { createPlaywrightDriver } from '@one-touch/test-utils/playwright'
+     * const driver = await createPlaywrightDriver(page.locator('#surface'))
+     * await driver.drag({ from: { x: 10, y: 20 }, to: { x: 80, y: 20 } })
+     * await driver.destroy()
+     * ```
+     */
+    drag: (options: DragOptions) => run(() => model.drag(options)),
+    /**
+     * Cancel all active contacts in one frame. Idle drivers send no input.
+     * @example
+     * ```typescript
+     * import { createPlaywrightDriver } from '@one-touch/test-utils/playwright'
+     * const driver = await createPlaywrightDriver(page.locator('#surface'))
+     * await driver.press()
+     * await driver.cancel()
+     * await driver.destroy()
+     * ```
+     */
+    cancel: () => run(model.cancel),
+    /**
+     * Cancel all active contacts, just like cancel(). The driver remains reusable.
+     * @example
+     * ```typescript
+     * import { createPlaywrightDriver } from '@one-touch/test-utils/playwright'
+     * const driver = await createPlaywrightDriver(page.locator('#surface'))
+     * await driver.press()
+     * await driver.reset()
+     * await driver.tap()
+     * await driver.destroy()
+     * ```
+     */
+    reset: () => run(model.cancel),
+    /**
+     * Cancel active input on an open page and close any owned CDP session.
+     * Await the last operation before destroying the driver. Repeated calls are safe.
+     * @example
+     * ```typescript
+     * import { createPlaywrightDriver } from '@one-touch/test-utils/playwright'
+     * const driver = await createPlaywrightDriver(page.locator('#surface'))
+     * await driver.tap()
+     * await driver.destroy()
+     * ```
+     */
+    destroy,
+  }
+}

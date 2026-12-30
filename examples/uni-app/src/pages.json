@@ -1,0 +1,8 @@
+{
+  "pages": [
+    {
+      "path": "Surface",
+      "style": { "navigationBarTitleText": "OneTouch · uni-app" }
+    }
+  ]
+}

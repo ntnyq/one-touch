@@ -1,0 +1,34 @@
+type Contact = {
+  identifier: number,
+  clientX: number,
+  clientY: number
+}
+
+type Snapshot = {
+  phase: string,
+  timeStamp: number,
+  touches: Contact[],
+  changedTouches: Contact[]
+}
+
+function copyContacts(touches: Touch[]): Contact[] {
+  const points: Contact[] = []
+  touches.forEach((touch: Touch) => {
+    points.push({
+      identifier: touch.identifier,
+      clientX: touch.clientX,
+      clientY: touch.clientY
+    } as Contact)
+  })
+  return points
+}
+
+export function snapshot(phase: string, event: TouchEvent): string {
+  const data: Snapshot = {
+    phase,
+    timeStamp: event.timeStamp,
+    touches: copyContacts(event.touches),
+    changedTouches: copyContacts(event.changedTouches)
+  }
+  return JSON.stringify(data) ?? '{}'
+}

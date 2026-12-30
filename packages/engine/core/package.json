@@ -1,0 +1,55 @@
+{
+  "name": "@one-touch/core",
+  "version": "0.0.0",
+  "description": "Touch input normalization, contact tracking and sessions",
+  "keywords": [
+    "gesture",
+    "input-normalization",
+    "multi-touch",
+    "one-touch",
+    "touch",
+    "touch-events",
+    "typescript"
+  ],
+  "homepage": "https://one-touch.ntnyq.dev",
+  "bugs": {
+    "url": "https://github.com/ntnyq/one-touch/issues"
+  },
+  "license": "MIT",
+  "author": {
+    "name": "ntnyq",
+    "email": "ntnyq13@gmail.com"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ntnyq/one-touch.git",
+    "directory": "packages/engine/core"
+  },
+  "files": [
+    "dist",
+    "README.zh-CN.md"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": "./src/index.ts",
+  "publishConfig": {
+    "main": "./dist/index.js",
+    "types": "./dist/index.d.ts",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "./package.json": "./package.json"
+    },
+    "access": "public"
+  },
+  "scripts": {
+    "build": "tsdown",
+    "dev": "tsdown --watch",
+    "prepack": "pnpm run build"
+  },
+  "dependencies": {
+    "@one-touch/math": "workspace:*"
+  }
+}

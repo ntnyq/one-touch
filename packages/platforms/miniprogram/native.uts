@@ -1,0 +1,144 @@
+export type Motion = {
+  name: string,
+  x: number,
+  y: number,
+  scale: number,
+  rotation: number
+}
+
+export class NativeOptions {
+  tapDuration: number = 250
+  holdDelay: number = 500
+  panThreshold: number = 8
+  swipeDistance: number = 30
+  swipeDuration: number = 500
+  swipeVelocity: number = 0.3
+}
+
+export class NativeGesture {
+  private options: NativeOptions
+  private active: boolean = false
+  private disposed: boolean = false
+  private moved: boolean = false
+  private held: boolean = false
+  private multiple: boolean = false
+  private started: number = 0
+  private timer: number = -1
+  private count: number = 0
+  private first: number = 0
+  private last: number = 0
+  private cx: number = 0
+  private cy: number = 0
+  private dx: number = 0
+  private dy: number = 0
+  private x: number = 0
+  private y: number = 0
+  private scale: number = 1
+  private rotation: number = 0
+  private notify: (motion: Motion) => void
+
+  constructor(notify: (motion: Motion) => void, options: NativeOptions = new NativeOptions()) {
+    const limits = [options.tapDuration, options.holdDelay, options.panThreshold, options.swipeDistance, options.swipeDuration, options.swipeVelocity]
+    limits.forEach((value: number) => {
+      if (!Number.isFinite(value) || value < 0) throw new Error('Invalid gesture threshold')
+    })
+    this.options = options
+    this.notify = notify
+  }
+
+  private emit(name: string) {
+    this.notify({name: name, x: this.x, y: this.y, scale: this.scale, rotation: this.rotation} as Motion)
+  }
+
+  private stopTimer() {
+    if (this.timer !== -1) clearTimeout(this.timer)
+    this.timer = -1
+  }
+
+  cancel() {
+    this.stopTimer()
+    if (!this.active) return
+    this.active = false
+    this.emit('cancel')
+  }
+
+  destroy() {
+    this.disposed = true
+    this.cancel()
+  }
+
+  feed(phase: string, event: TouchEvent) {
+    if (this.disposed) return
+    const points = event.touches
+    if (phase === 'cancel' || points.length > 2) {
+      this.cancel()
+      return
+    }
+    if (!this.active) {
+      if (phase !== 'start' || points.length === 0) return
+      this.active = true
+      this.count = 0
+      this.started = event.timeStamp
+      this.x = 0
+      this.y = 0
+      this.scale = 1
+      this.rotation = 0
+      this.held = false
+      this.moved = false
+      this.multiple = false
+      this.timer = setTimeout(() => {
+        this.held = true
+        this.emit('longPress')
+      }, this.options.holdDelay)
+    }
+    if (phase === 'end' && event.changedTouches.length > 0) {
+      const ending = points.concat(event.changedTouches)
+      if (ending.length === this.count) this.measure(ending)
+    }
+    if (points.length === 0) {
+      this.stopTimer()
+      this.active = false
+      const elapsed = Math.max(0, event.timeStamp - this.started)
+      const distance = Math.sqrt(this.x*this.x + this.y*this.y)
+      if (this.multiple) this.emit('transformEnd')
+      else if (this.held) this.emit('longPressEnd')
+      else if (!this.moved && elapsed <= this.options.tapDuration) this.emit('tap')
+      else if (distance >= this.options.swipeDistance && elapsed > 0 && elapsed <= this.options.swipeDuration && distance / elapsed >= this.options.swipeVelocity) this.emit('swipe')
+      else this.emit(this.moved ? 'panEnd' : 'end')
+      return
+    }
+    this.measure(points)
+    if (this.multiple || this.moved) this.stopTimer()
+    if (this.multiple) this.emit('transform')
+    else if (this.moved && !this.held) this.emit('pan')
+  }
+
+  private measure(points: Touch[]) {
+    const reverse = points.length === 2 && points[0].identifier > points[1].identifier
+    const a = points[reverse ? 1 : 0]
+    const b = points[reverse ? 0 : points.length - 1]
+    const cx = (a.clientX + b.clientX) / 2
+    const cy = (a.clientY + b.clientY) / 2
+    const dx = b.clientX - a.clientX
+    const dy = b.clientY - a.clientY
+    if (points.length === this.count && a.identifier === this.first && b.identifier === this.last) {
+      this.x += cx - this.cx
+      this.y += cy - this.cy
+      const before = this.dx*this.dx + this.dy*this.dy
+      const after = dx*dx + dy*dy
+      if (before >= 1e-12 && after >= 1e-12) {
+        this.scale *= Math.sqrt(after / before)
+        this.rotation += Math.atan2(this.dx*dy - this.dy*dx, this.dx*dx + this.dy*dy) * 180 / Math.PI
+      }
+    }
+    this.first = a.identifier
+    this.last = b.identifier
+    this.count = points.length
+    this.cx = cx
+    this.cy = cy
+    this.dx = dx
+    this.dy = dy
+    if (points.length === 2) this.multiple = true
+    if (this.x*this.x + this.y*this.y >= this.options.panThreshold * this.options.panThreshold) this.moved = true
+  }
+}

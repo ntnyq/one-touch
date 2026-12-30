@@ -1,0 +1,28 @@
+export {
+  createBasicGesture,
+  createDefaultPlugins,
+  createMultiTouch,
+  createMultiTap,
+  createTwoFingerTap,
+  createMultiFingerSwipe,
+  createEdgeSwipe,
+  createPressRepeat,
+  createLongPressPan,
+  createDoubleTapPan,
+  createLongPress,
+  createPan,
+  createPinch,
+  createRotate,
+  createSwipe,
+  createTap,
+  createTransform,
+  createTwoFingerPan,
+} from '@one-touch/recognizers'
+export type {
+  GestureOptions,
+  MotionEvent,
+  PinchEvent,
+  RotateEvent,
+  TwoFingerPanEvent,
+  TransformEvent,
+} from '@one-touch/recognizers'

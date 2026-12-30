@@ -1,0 +1,85 @@
+packages:
+  - packages/*/*
+  - packages/one-touch
+  - examples/*
+  - docs
+
+catalogs:
+  default:
+    '@ntnyq/linter-rules': ^0.4.0
+    '@ntnyq/tsconfig': ^3.1.0
+    '@playwright/test': ^1.66.1
+    '@types/node': ^26.6.12
+    '@vitejs/plugin-vue': ^6.1.2
+    '@vitest/coverage-v8': ^5.1.2
+    bumpp: ^12.3.0
+    happy-dom: ^20.0.0
+    husky: ^9.1.7
+    minigame-api-typings: 3.8.24
+    miniprogram-api-typings: ^4.0.0
+    nano-staged: ^1.0.2
+    npm-run-all2: ^9.1.0
+    oxfmt: ^0.85.0
+    oxlint: ^1.100.0
+    oxlint-tsgolint: ^7.1.2000
+    rolldown: ^1.6.0
+    tinyexec: ^1.6.0
+    tsdown: ^0.23.13
+    typescript: ^7.1.2
+    vite: ^8.4.6
+    vitepress: ^2.0.0-alpha.21
+    vitest: ^5.1.2
+    vue: ^3.5.48
+  react19:
+    '@types/react': ^19.3.4
+    '@types/react-dom': ^19.3.0
+    react: ^19.3.1
+    react-dom: ^19.3.1
+  react18:
+    '@types/react': ^18.3.33
+    '@types/react-dom': ^18.3.7
+    react: 18.3.1
+    react-dom: 18.3.1
+  taro:
+    '@babel/plugin-proposal-decorators': ^7.29.17
+    '@babel/plugin-transform-class-properties': ^7.29.17
+    '@tarojs/cli': 4.3.3
+    '@tarojs/components': 4.3.3
+    '@tarojs/helper': 4.3.3
+    '@tarojs/plugin-framework-react': 4.3.3
+    '@tarojs/plugin-framework-vue3': 4.3.3
+    '@tarojs/plugin-platform-weapp': 4.3.3
+    '@tarojs/react': 4.3.3
+    '@tarojs/runtime': 4.3.3
+    '@tarojs/shared': 4.3.3
+    '@tarojs/taro': 4.3.3
+    '@tarojs/vite-runner': 4.3.3
+    '@vitejs/plugin-react': ^4.0.0
+    '@vitejs/plugin-vue': ^4.0.0
+    '@vitejs/plugin-vue-jsx': ^3.1.0
+    '@vue/compiler-sfc': 3.5.48
+    postcss: ^8.4.0
+    vite: ^4.5.0
+    vue: 3.5.48
+  uniapp:
+    '@dcloudio/types': 3.4.31
+    '@dcloudio/uni-app': 3.0.0-5030920261208003
+    '@dcloudio/uni-components': 3.0.0-5030920261208003
+    '@dcloudio/uni-mp-weixin': 3.0.0-5030920261208003
+    '@dcloudio/vite-plugin-uni': 3.0.0-5030920261208003
+    vite: 5.2.8
+    vue: 3.4.21
+
+minimumReleaseAge: 0
+ignoreWorkspaceRootCheck: true
+shellEmulator: true
+pmOnFail: warn
+
+allowBuilds:
+  '@parcel/watcher': false
+  '@swc/core': false
+  '@tarojs/binding': false
+  '@tarojs/cli': false
+  core-js: false
+  core-js-pure: false
+  esbuild: false

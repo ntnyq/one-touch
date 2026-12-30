@@ -1,0 +1,5 @@
+<view style="padding: 16px; color: #19334b">
+  <view id="counts">点击 {{taps}} · 长按 {{holds}} · 隐藏 {{hides}} · 移除 {{removals}}</view>
+  <button id="toggle" disabled="{{sampling}}" bindtap="toggle" style="margin: 12px auto" size="mini">{{!mounted ? '重新挂载' : armed ? '取消卸载' : '下次触摸卸载'}}</button>
+  <probe wx:if="{{mounted}}" id="probe" armed="{{armed}}" bind:sampling="samplingChanged" bind:remove="remove" bind:count="count" />
+</view>

@@ -1,0 +1,15 @@
+<wxs module="motion" src="./transform.wxs" />
+<wxs module="preview" src="./drag.wxs" />
+<view style="padding: 24px">
+  <text>依次水平拖动两个色块，比较同等移动次数下的位置更新。取消时恢复起点。</text>
+  <view wx:if="{{visible}}">
+    <view style="margin: 24px 0; background: #e2f7f3; width: 120px; line-height: 96px; text-align: center; transform: translateX({{baseline}}px)"
+      bindtouchstart="sample" catchtouchmove="sample" bindtouchend="sample" bindtouchcancel="sample">setData</view>
+    <view data-offset="{{previewX}}" style="background: #fbe9cf; width: 120px; line-height: 96px; text-align: center; transform: translateX({{previewX}}px)"
+      bindtouchstart="{{preview.drag}}" catchtouchmove="{{preview.drag}}" bindtouchend="{{preview.drag}}" bindtouchcancel="{{preview.drag}}">WXS</view>
+    <view data-id="preview" data-min-scale="{{0.5}}" data-max-scale="{{4}}" data-x="{{view.x}}" data-y="{{view.y}}" data-scale="{{view.scale}}" data-rotation="{{view.rotation}}"
+      style="margin:32px auto;background:#cabefa;width:160px;line-height:112px;text-align:center;transform:translate({{view.x}}px,{{view.y}}px) rotate({{view.rotation}}deg) scale({{view.scale}})"
+      bindtouchstart="{{motion.transform}}" catchtouchmove="{{motion.transform}}" bindtouchend="{{motion.transform}}" bindtouchcancel="{{motion.transform}}">拖动 · 缩放 · 旋转</view>
+  </view>
+  <view style="margin-top: 24px">{{result}}</view>
+</view>

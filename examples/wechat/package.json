@@ -1,0 +1,11 @@
+{
+  "name": "@one-touch/wechat-example",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "one-touch": "workspace:*"
+  },
+  "devDependencies": {
+    "miniprogram-api-typings": "catalog:"
+  }
+}

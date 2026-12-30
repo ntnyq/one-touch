@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>OneTouch · WebGL</title>
+    <style>
+      body {
+        font: 1rem system-ui;
+        max-width: 40rem;
+        margin: 5vh auto;
+        padding: 0 16px;
+        color: #153748;
+      }
+      canvas {
+        display: block;
+        width: 100%;
+        aspect-ratio: 1;
+        border-radius: 18px;
+        background: #102339;
+        touch-action: none;
+      }
+      output {
+        display: block;
+        margin: 16px 0;
+        font: 14px monospace;
+      }
+      button {
+        padding: 8px 16px;
+        color: white;
+        background: #136956;
+        border: 0;
+        border-radius: 8px;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>WebGL · OneTouch</h1>
+    <p>
+      Drag either triangle. Pinch or rotate with two fingers. Reset restores
+      both.
+    </p>
+    <canvas aria-label="Interactive triangle"></canvas>
+    <output aria-live="polite">Loading WebGL…</output>
+    <button>Reset</button>
+    <script type="module" src="./webgl.ts"></script>
+  </body>
+</html>

@@ -1,0 +1,90 @@
+# @one-touch/vue
+
+[English](README.md) · 简体中文
+
+在 Vue 3.3 及以上的 Vue 3 项目中安装 `one-touch`，从 `one-touch/vue` 导入。也可以单独安装并导入 `@one-touch/vue`。
+
+## 导出
+
+以下成员可从 `@one-touch/vue` 或 `one-touch/vue` 导入。
+
+- **函数** `useGesture`
+- **指令** `vGesture`
+- **类型** `UseGestureOptions`、`GestureBinding`
+
+`useGesture()` 也支持无参调用。返回值中的 `GestureBinding.ref` 可用作 Vue 模板引用，传入 `null` 或非元素组件实例时解除绑定。
+
+## useGesture
+
+在 `setup` 中为每个交互区域调用一次 `useGesture(options, target?)`。下面的组件允许水平拖动，浏览器仍可纵向滚动。
+
+```vue
+<script setup lang="ts">
+import { useGesture } from '@one-touch/vue'
+import { ref, shallowRef } from 'vue'
+
+const surface = shallowRef<HTMLElement | null>(null)
+let committed = 0
+const x = ref(0)
+const { gesture } = useGesture(
+  {
+    touchAction: 'pan-y',
+    onPan({ movement }) {
+      x.value = committed + movement.x
+    },
+    onPanEnd({ movement }) {
+      committed += movement.x
+      x.value = committed
+    },
+    onPanCancel() {
+      x.value = committed
+    },
+  },
+  surface,
+)
+</script>
+
+<template>
+  <div ref="surface">水平位移 {{ x }}</div>
+  <button @click="gesture.cancel()">取消</button>
+</template>
+```
+
+配置和目标均可传入普通值、ref 或 getter。目标替换时，旧元素解除绑定并恢复原来的 `touch-action`。也可以省略第二个参数，使用返回的回调引用，例如 `const { ref: bind } = useGesture(options)` 配合 `<div :ref="bind" />`。
+
+## v-gesture
+
+只需要监听元素手势时，在 `<script setup>` 中导入 `vGesture` 即可使用局部指令。多个元素可以共享配置，每个元素独立跟踪触点。
+
+```vue
+<script setup lang="ts">
+import { vGesture } from '@one-touch/vue'
+import type { UseGestureOptions } from '@one-touch/vue'
+
+const options: UseGestureOptions = {
+  onLongPress: frame => console.log(frame.center),
+}
+</script>
+
+<template>
+  <div v-gesture="options">长按此处</div>
+</template>
+```
+
+## 组件事件与清理
+
+Taro Vue 和 uni-app 通过 `useGesture(options).handlers` 获取回调，分别绑定四个触摸事件，见[组件示例](https://one-touch.ntnyq.dev/zh/packages/miniprogram)。同一区域只选择一种输入方式。指令用于浏览器元素。
+
+组件挂载后创建会话，卸载或停止所在的 `effectScope` 时销毁会话。服务端渲染跳过插件初始化。更新回调保留当前手势，修改阈值或[组合规则](https://one-touch.ntnyq.dev/zh/guide/composition)会重新创建会话。页面仅隐藏时，可调用 `gesture.cancel()` 取消待发事件。
+
+在 setup 中创建一次录制器，把 `onInput: recorder.onInput` 传给 `useGesture` 或指令，在卸载前保存轨迹。 详见[录制、回放与调试](https://one-touch.ntnyq.dev/zh/packages/devtools)。
+
+## 响应式坐标映射
+
+`useGesture` 和 `vGesture` 都接受 `mapPoint`。响应式更新回调时复用映射函数。替换函数会清理活动输入，作用域停止后处理器停止转发。
+
+## 接入与升级
+
+使用应用已安装的 Vue 3.3 及以上的 3.x 版本。浏览器模板中，每个交互区域在返回的 ref 与 `vGesture` 之间选择一种绑定方式，避免重复输入。
+
+[发布检查与兼容性](https://one-touch.ntnyq.dev/zh/develop/release)

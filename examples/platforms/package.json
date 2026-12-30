@@ -1,0 +1,11 @@
+{
+  "name": "@one-touch/platform-examples",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "one-touch": "workspace:*"
+  },
+  "devDependencies": {
+    "minigame-api-typings": "catalog:"
+  }
+}

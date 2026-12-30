@@ -1,0 +1,12 @@
+<template>
+  <view bindtouchstart="start" bindtouchmove="move" bindtouchend="end" bindtouchcancel="cancel">
+    Drag here
+  </view>
+</template>
+
+<script lang="ts">
+import { createPage } from '@mpxjs/core'
+import { page } from './page'
+
+createPage(page)
+</script>

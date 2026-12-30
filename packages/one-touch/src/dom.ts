@@ -1,0 +1,14 @@
+export {
+  bindGesture,
+  bindWheel,
+  bindTrackpad,
+  bindHover,
+  consumeScroll,
+} from '@one-touch/dom'
+export type {
+  BindGestureOptions,
+  GestureTarget,
+  TrackpadSample,
+  WheelSample,
+  HoverSample,
+} from '@one-touch/dom'

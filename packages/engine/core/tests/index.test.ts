@@ -1,0 +1,339 @@
+import { expect, expectTypeOf, it, vi } from 'vitest'
+import { createGesture, INPUT_TYPE, normalizeTouch } from '../src/index.ts'
+import type {
+  Point,
+  GestureFrame,
+  GestureInput,
+  InputType,
+  TouchPoint,
+} from '../src/index.ts'
+
+const a = {
+  id: 0,
+  x: 0,
+  y: 0,
+}
+const b = {
+  id: 2,
+  x: 4,
+  y: 6,
+}
+
+function createInput(
+  type: InputType,
+  timeStamp: number,
+  points: TouchPoint[],
+  changedPoints = points,
+): GestureInput {
+  return {
+    type,
+    timeStamp,
+    points,
+    changedPoints,
+  }
+}
+
+it('preserves zero pressure, native event types and lifted array-like contacts', () => {
+  const touch = {
+    identifier: 0,
+    clientX: 1,
+    clientY: 2,
+    force: 0,
+  }
+  const raw = {
+    touches: [],
+    changedTouches: {
+      0: touch,
+      length: 1,
+    },
+    timeStamp: 0,
+    detail: 'end',
+  }
+  const result = normalizeTouch('end', raw)
+
+  touch.clientX = 10
+  expect(result.rawEvent).toBe(raw)
+  expect(result.changedPoints).toStrictEqual([
+    {
+      id: 0,
+      x: 1,
+      y: 2,
+      pressure: 0,
+    },
+  ])
+  const gesture = createGesture<typeof raw>()
+
+  expectTypeOf(gesture.feed(result)).toEqualTypeOf<
+    GestureFrame<typeof raw> | undefined
+  >()
+  expectTypeOf(gesture.feed)
+    .parameter(0)
+    .toEqualTypeOf<GestureInput<typeof raw>>()
+})
+
+it('tracks arrival order, partial lifts and identifier reuse', () => {
+  const gesture = createGesture()
+  const first = gesture.feed(createInput('start', 10, [b]))
+
+  expect(first).toMatchObject({
+    isFirst: true,
+    duration: 0,
+  })
+  expect(gesture.feed(createInput('start', 20, [a, b], [a]))).toMatchObject({
+    center: {
+      x: 2,
+      y: 3,
+    },
+    points: [b, a],
+    isFirst: false,
+  })
+  const moved = {
+    ...b,
+    x: 10,
+  }
+
+  expect(
+    gesture.feed(createInput('move', 30, [a, moved]))?.points,
+  ).toStrictEqual([moved, a])
+  moved.x = 20
+  expect(gesture.getState()?.points[0]?.x).toBe(10)
+  expect(gesture.feed(createInput('end', 40, [a], [b]))?.isLast).toBe(false)
+  expect(
+    gesture.feed(createInput('start', 45, [b, a], [b]))?.points,
+  ).toStrictEqual([a, b])
+  expect(gesture.feed(createInput('end', 50, [], [b, a]))).toMatchObject({
+    center: {
+      x: 2,
+      y: 3,
+    },
+    duration: 40,
+    isLast: true,
+  })
+  expect(gesture.getState()).toBeUndefined()
+  expect(gesture.feed(createInput('start', 60, [a]))?.duration).toBe(0)
+})
+
+it('rejects duplicate IDs and invalid times and ignores orphan or empty moves', () => {
+  const gesture = createGesture()
+
+  expect(gesture.feed(createInput('move', 0, [b]))).toBeUndefined()
+  expect(gesture.feed(createInput('start', 0, []))).toBeUndefined()
+  gesture.feed(createInput('start', 10, [a]))
+  expect(() => gesture.feed(createInput('move', 12, [a, a]))).toThrow(
+    RangeError,
+  )
+  expect(() => gesture.feed(createInput('move', Number.NaN, [a]))).toThrow(
+    RangeError,
+  )
+  expect(gesture.feed(createInput('move', 14, []))).toBeUndefined()
+  expect(gesture.feed(createInput('move', 8, [a]))?.duration).toBe(0)
+  expect(gesture.feed(createInput('cancel', 20, []))).toMatchObject({
+    center: {
+      x: 0,
+      y: 0,
+    },
+    duration: 10,
+    isLast: true,
+  })
+})
+
+it('isolates sessions, cancels once on disable and silently resets or destroys', () => {
+  const onInput = vi.fn<(frame: GestureFrame) => void>()
+  const gesture = createGesture({
+    onInput,
+  })
+  const other = createGesture()
+  const start = createInput('start', 1, [b])
+
+  gesture.feed(start)
+  other.feed(start)
+  gesture.disable()
+  gesture.cancel()
+  expect(onInput).toHaveBeenLastCalledWith(
+    expect.objectContaining({
+      type: 'cancel',
+      changedPoints: [b],
+    }),
+  )
+  expect(gesture.feed(start)).toBeUndefined()
+  expect(other.getState()?.points).toStrictEqual([b])
+  gesture.enable()
+  gesture.feed(start)
+  gesture.reset()
+  expect(gesture.getState()).toBeUndefined()
+  gesture.feed(start)
+  gesture.destroy()
+  gesture.enable()
+  expect(gesture.feed(start)).toBeUndefined()
+  expect(onInput).toHaveBeenCalledTimes(4)
+})
+
+it('scopes global touch lists to contacts started in one area on request', () => {
+  const local = {
+    identifier: 0,
+    clientX: 2,
+    clientY: 3,
+  }
+  const other = {
+    ...local,
+    identifier: 3,
+  }
+  const event = {
+    timeStamp: 0,
+    touches: [other, local],
+    changedTouches: [local],
+  }
+
+  expect(normalizeTouch('start', event).points).toHaveLength(2)
+  const start = normalizeTouch('start', event, [])
+
+  expect(start.points).toStrictEqual([
+    {
+      id: 0,
+      x: 2,
+      y: 3,
+    },
+  ])
+  const end = normalizeTouch(
+    'end',
+    {
+      ...event,
+      touches: [other],
+    },
+    start.points,
+  )
+
+  expect(end.points).toStrictEqual([])
+  expect(end.changedPoints).toStrictEqual(start.points)
+})
+
+it('exposes the four input phases accepted by gesture sessions', () => {
+  expect(INPUT_TYPE).toStrictEqual({
+    start: 'start',
+    move: 'move',
+    end: 'end',
+    cancel: 'cancel',
+  })
+  expectTypeOf<InputType>().toEqualTypeOf<'start' | 'move' | 'end' | 'cancel'>()
+})
+
+it('keeps a buffered frame stable when the host reuses a contact object', () => {
+  const point = {
+    ...a,
+  }
+  const gesture = createGesture()
+  const first = gesture.feed(createInput('start', 0, [point]))
+
+  point.x = 45
+  gesture.feed(createInput('move', 30, [point]))
+  gesture.cancel()
+  expect(first?.points).toStrictEqual([a])
+  expect(first?.changedPoints).toStrictEqual([a])
+  expect(first?.center.x).toBe(0)
+})
+
+it('does not resume a detached contact after a component switches surfaces', () => {
+  const session = createGesture()
+
+  session.feed(createInput('start', 30, [a]))
+  session.reset()
+  expect(session.feed(createInput('end', 40, [], [a]))).toBeUndefined()
+  const fresh = session.feed(createInput('start', 1, [a]))
+
+  expect(fresh?.duration).toBe(0)
+  expect(fresh?.timeStamp).toBe(1)
+})
+
+function collect(origin: number) {
+  const gesture = createGesture()
+  const inputs = [
+    createInput('start', origin, [a, b]),
+    createInput('end', origin + 0.5, [b], [a]),
+    createInput('cancel', origin + 2, [], []),
+  ]
+
+  return inputs.map(value => {
+    const frame = gesture.feed(value)
+
+    return [frame?.center, frame?.duration, frame?.isLast]
+  })
+}
+
+it('rebuilds frame centers and durations after shifting the input clock', () => {
+  expect(collect(100000)).toStrictEqual(collect(0))
+})
+
+it('projects every snapshot once and preserves pressure across synthetic cancellation', () => {
+  const frames: GestureFrame[] = []
+  const gesture = createGesture({
+    mapPoint({ x, y }) {
+      return {
+        x: x + 10,
+        y: y * 2,
+      }
+    },
+    onInput: value => frames.push(value),
+  })
+  const point = {
+    ...a,
+    pressure: 0,
+  }
+
+  expect(
+    gesture.feed(createInput('start', 0, [point, b]))?.center,
+  ).toStrictEqual({
+    x: 12,
+    y: 6,
+  })
+  expect(
+    gesture.feed(createInput('end', 1, [point], [b]))?.changedPoints,
+  ).toStrictEqual([
+    {
+      id: 2,
+      x: 14,
+      y: 12,
+    },
+  ])
+  gesture.cancel()
+  expect(frames.at(-1)?.changedPoints).toStrictEqual([
+    {
+      ...point,
+      x: 10,
+    },
+  ])
+  expect(point.x).toBe(0)
+})
+
+it('leaves the last accepted state intact when projection fails', () => {
+  const error = new Error('unavailable surface')
+  const mapPoint = vi.fn<(point: Point) => Point>(value => value)
+  const gesture = createGesture({
+    mapPoint,
+  })
+  const previous = gesture.feed(createInput('start', 0, [a]))
+
+  expect(() =>
+    gesture.feed(
+      createInput('move', 1, [
+        {
+          ...a,
+          x: NaN,
+        },
+      ]),
+    ),
+  ).toThrow(RangeError)
+  mapPoint.mockImplementationOnce(() => {
+    throw error
+  })
+  expect(() =>
+    gesture.feed(
+      createInput('move', 1, [
+        {
+          ...a,
+          x: -1,
+        },
+      ]),
+    ),
+  ).toThrow(error)
+  expect(gesture.getState()).toBe(previous)
+})

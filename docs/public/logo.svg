@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none" role="img" aria-label="OneTouch">
+  <defs>
+    <linearGradient id="touch" x1="18" y1="86" x2="109" y2="32" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#6246ed"/>
+      <stop offset=".48" stop-color="#3578f6"/>
+      <stop offset="1" stop-color="#0ac6b0"/>
+    </linearGradient>
+  </defs>
+  <g stroke="url(#touch)" stroke-width="14" stroke-linecap="round">
+    <path d="M12 64a52 52 0 1 1 94 30.66"/>
+    <path d="M16 84c14-1 17-11 17-20a31 31 0 1 1 62 0c0 24-14 43-36 52"/>
+    <path d="M31 102q12-5 18-17"/>
+  </g>
+  <circle cx="64" cy="64" r="13" fill="url(#touch)"/>
+</svg>

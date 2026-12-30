@@ -1,0 +1,101 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run format:check
+      - run: pnpm run lint
+      - run: pnpm run typecheck
+      - run: pnpm run test:packages
+      - run: pnpm run build
+      - run: pnpm run test:contracts
+      - run: pnpm run docs:build
+
+  test:
+    runs-on: ${{ matrix.os }}
+    needs: [check]
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        node: [22.x, 24.x, 26.x]
+      fail-fast: false
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.node }}
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run build
+      - run: pnpm run test:unit
+
+  react:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        react: [18, 19]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+          cache: pnpm
+
+      - name: Use the React 18 catalog in the CI checkout
+        if: matrix.react == 18
+        run: |
+          sed -i 's/catalog:react19/catalog:react18/g' package.json packages/integrations/react/package.json packages/one-touch/package.json
+          pnpm install --lockfile-only --no-frozen-lockfile --ignore-scripts
+      - run: pnpm install --frozen-lockfile
+      - name: Verify React runtime and type versions
+        run: |
+          for dir in . packages/integrations/react; do
+            for pkg in react react-dom @types/react @types/react-dom; do
+              version=$(node -p "require('./$dir/node_modules/$pkg/package.json').version")
+              echo "$dir $pkg@$version"
+              test "${version%%.*}" = "${{ matrix.react }}"
+            done
+          done
+      - run: pnpm run typecheck
+      - run: pnpm run build
+      - run: pnpm exec vitest run packages/integrations/react/tests packages/one-touch/tests/frameworks.test.ts scripts/skills.test.ts
+
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium firefox webkit
+      - run: pnpm run test:e2e

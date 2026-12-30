@@ -1,0 +1,86 @@
+function snapshot(points) {
+  var a = points[0]
+  var b = points.length > 1 ? points[1] : a
+  if (a.identifier > b.identifier) {
+    a = b
+    b = points[0]
+  }
+  return {
+    first: a.identifier, last: b.identifier, count: points.length,
+    x: (a.clientX + b.clientX) / 2, y: (a.clientY + b.clientY) / 2,
+    dx: b.clientX - a.clientX, dy: b.clientY - a.clientY
+  }
+}
+
+function limit(value, min, max) {
+  if (min != null && value < min) return min
+  if (max != null && value > max) return max
+  return value
+}
+
+function update(view, a, b, data) {
+  if (a.count !== b.count || a.first !== b.first || a.last !== b.last) return view
+  var dot = a.dx * b.dx + a.dy * b.dy
+  var cross = a.dx * b.dy - a.dy * b.dx
+  var length = a.dx * a.dx + a.dy * a.dy
+  var next = b.dx * b.dx + b.dy * b.dy
+  var valid = length >= 1e-12 && next >= 1e-12
+  var angle = valid ? Math.atan2(cross, dot) : 0
+  var scale = limit(view.scale * (valid ? Math.sqrt(next / length) : 1), data.minScale, data.maxScale)
+  var x = view.x + b.x - a.x
+  var y = view.y + b.y - a.y
+  if (valid && data.originX != null && data.originY != null) {
+    var dx = a.x - data.originX - view.x
+    var dy = a.y - data.originY - view.y
+    var ratio = scale / view.scale
+    x = b.x - data.originX - ratio * (dx * Math.cos(angle) - dy * Math.sin(angle))
+    y = b.y - data.originY - ratio * (dx * Math.sin(angle) + dy * Math.cos(angle))
+  }
+  return {
+    x: limit(x, data.minX, data.maxX), y: limit(y, data.minY, data.maxY),
+    scale: scale, rotation: view.rotation + angle * 180 / Math.PI
+  }
+}
+
+function transform(event, owner) {
+  var node = event.instance
+  var state = node.getState()
+  var points = event.touches
+  var data = node.getDataset()
+  if (state.revision !== data.revision) {
+    state.active = false
+    state.view = null
+    state.revision = data.revision
+  }
+  if (!state.active) {
+    if (event.type !== 'touchstart') return
+    state.active = true
+    state.base = state.view || { x: data.x || 0, y: data.y || 0, scale: data.scale || 1, rotation: data.rotation || 0 }
+    state.view = state.base
+    state.previous = snapshot(points)
+  }
+  var cancelled = event.type === 'touchcancel' || points.length > 2
+  if (!cancelled && event.type === 'touchend' && event.changedTouches && event.changedTouches.length) {
+    var ending = points.concat(event.changedTouches)
+    if (ending.length === state.previous.count) {
+      state.view = update(state.view, state.previous, snapshot(ending), data)
+    }
+  }
+  if (cancelled) {
+    state.view = state.base
+  } else if (points.length) {
+    var current = snapshot(points)
+    state.view = update(state.view, state.previous, current, data)
+    state.previous = current
+  }
+  var v = state.view
+  node.setStyle({ transform: 'translate(' + v.x + 'px,' + v.y + 'px) rotate(' + v.rotation + 'deg) scale(' + v.scale + ')' })
+  if (cancelled || !points.length) {
+    state.active = false
+    owner.callMethod(data.commit || 'commitTransform', {
+      id: data.id, cancelled: cancelled, x: v.x, y: v.y, scale: v.scale, rotation: v.rotation
+    })
+  }
+}
+
+module.exports = { transform: transform }

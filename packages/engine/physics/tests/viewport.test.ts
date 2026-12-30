@@ -1,0 +1,170 @@
+import { expect, it } from 'vitest'
+import { createViewport } from '../src/index.ts'
+
+function setup() {
+  return createViewport(
+    () => ({
+      width: 200,
+      height: 100,
+    }),
+    4,
+  )
+}
+
+it('projects a moving focus and clamps both dimensions', () => {
+  const v = setup()
+
+  expect(
+    v.zoom(
+      2,
+      {
+        x: 20,
+        y: 10,
+      },
+      {
+        x: 5,
+        y: 0,
+      },
+    ),
+  ).toStrictEqual({
+    x: -10,
+    y: -10,
+    scale: 2,
+  })
+  expect(
+    v.pan({
+      x: 500,
+      y: -500,
+    }),
+  ).toStrictEqual({
+    x: 100,
+    y: -50,
+    scale: 2,
+  })
+  expect(v.zoom(0)).toStrictEqual({
+    x: 0,
+    y: 0,
+    scale: 1,
+  })
+  expect(() => v.zoom(Number.NaN)).toThrow(RangeError)
+})
+
+it('projects velocity before snapping, and interrupts stale frames on retouch', () => {
+  const v = setup()
+
+  v.zoom(2)
+  const release = () =>
+    v.release(
+      {
+        x: 0.4,
+        y: -1,
+      },
+      {
+        x: [0, 90],
+      },
+    )
+  const stale = release()
+  const { view } = stale(16)
+
+  expect(view.x).toBeGreaterThan(0)
+  v.interrupt()
+  expect(stale(500)).toStrictEqual({
+    view,
+    isDone: true,
+  })
+  expect(release()(2000)).toStrictEqual({
+    view: {
+      x: 90,
+      y: -50,
+      scale: 2,
+    },
+    isDone: true,
+  })
+})
+
+it('rebounds from elastic overscroll and decays on the free axis', () => {
+  const v = setup()
+
+  v.zoom(2)
+  expect(
+    v.pan(
+      {
+        x: 120,
+        y: 0,
+      },
+      20,
+    ).x,
+  ).toBe(110)
+  const sample = v.release({
+    x: 1,
+    y: 0.11,
+  })
+
+  expect(sample(16).view.x).toBeGreaterThan(100)
+  const { view } = sample(2000)
+
+  expect(view.x).toBe(100)
+  expect(view.y).toBeCloseTo(20)
+})
+
+it('resumes dragging from the displayed offset before the first release sample', () => {
+  const viewport = setup()
+
+  viewport.zoom(2)
+  const displayed = viewport.pan(
+    {
+      x: 120,
+      y: 0,
+    },
+    20,
+  )
+  const sample = viewport.release({
+    x: 0,
+    y: 0,
+  })
+  const resumed = viewport.pan({
+    x: -15,
+    y: 0,
+  })
+
+  expect(resumed.x).toBe(displayed.x - 15)
+  expect(sample(16)).toStrictEqual({
+    view: resumed,
+    isDone: true,
+  })
+})
+
+it('resumes both spring axes without compressing the display twice', () => {
+  const v = setup()
+
+  v.zoom(2)
+  v.pan(
+    {
+      x: 140,
+      y: -90,
+    },
+    40,
+  )
+  const zero = {
+    x: 0,
+    y: 0,
+  }
+  const sample = v.release(zero)
+  const before = sample(16).view
+
+  v.interrupt()
+  const after = v.pan(zero, 40)
+
+  expect(after.x).toBeCloseTo(before.x, 12)
+  expect(after.y).toBeCloseTo(before.y, 12)
+  expect(sample(100).view).toStrictEqual(after)
+  expect(
+    v.pan(
+      {
+        x: -1,
+        y: 1,
+      },
+      40,
+    ).x,
+  ).toBeLessThan(after.x)
+})

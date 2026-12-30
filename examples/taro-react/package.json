@@ -1,0 +1,30 @@
+{
+  "name": "@one-touch/taro-react-example",
+  "private": true,
+  "scripts": {
+    "build:weapp": "taro build --type weapp"
+  },
+  "dependencies": {
+    "@tarojs/components": "catalog:taro",
+    "@tarojs/helper": "catalog:taro",
+    "@tarojs/plugin-framework-react": "catalog:taro",
+    "@tarojs/plugin-platform-weapp": "catalog:taro",
+    "@tarojs/react": "catalog:taro",
+    "@tarojs/runtime": "catalog:taro",
+    "@tarojs/shared": "catalog:taro",
+    "@tarojs/taro": "catalog:taro",
+    "one-touch": "workspace:*",
+    "react": "catalog:react18",
+    "react-dom": "catalog:react18"
+  },
+  "devDependencies": {
+    "@babel/plugin-proposal-decorators": "catalog:taro",
+    "@babel/plugin-transform-class-properties": "catalog:taro",
+    "@tarojs/cli": "catalog:taro",
+    "@tarojs/vite-runner": "catalog:taro",
+    "@types/react": "catalog:react18",
+    "@vitejs/plugin-react": "catalog:taro",
+    "postcss": "catalog:taro",
+    "vite": "catalog:taro"
+  }
+}

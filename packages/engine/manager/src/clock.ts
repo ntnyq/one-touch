@@ -1,0 +1,150 @@
+import type { GestureClock } from './types.ts'
+
+/**
+ * Bound self-rescheduling tasks within one advance.
+ */
+const MAX_TASKS_PER_ADVANCE = 10000
+
+/**
+ * Callback ordered by absolute logical deadline.
+ */
+type TimerTask = { due: number; run: () => void }
+
+/**
+ * Select the first registered task among equal deadlines.
+ */
+function findNextTask(tasks: Set<TimerTask>, limit: number) {
+  let next: TimerTask | undefined
+
+  for (const task of tasks) {
+    if (task.due <= limit && (!next || task.due < next.due)) {
+      next = task
+    }
+  }
+
+  return next
+}
+
+/**
+ * Reject backwards or overlapping advances while allowing a final drain.
+ */
+function canAdvance(now: number, target: number, isAdvancing: boolean) {
+  return !isAdvancing && target >= now
+}
+
+/**
+ * Create a zero-based scheduler for synchronous tests or paced playback.
+ * @returns A manager clock, queue controls and an iterator yielding milliseconds
+ * to wait before each deadline. Exhaust it to reach the absolute target.
+ * @example
+ * ```typescript
+ * import { createLogicalClock } from '@one-touch/manager'
+ * const timer = createLogicalClock()
+ * timer.clock.schedule(5, () => console.log(timer.clock.getTime()))
+ * Array.from(timer.advanceTo(10)) // logs 5
+ * ```
+ */
+export function createLogicalClock() {
+  let now = 0
+  const tasks = new Set<TimerTask>()
+  const clock: GestureClock = {
+    getTime: () => now,
+    schedule(delay, run) {
+      if (!Number.isFinite(now + delay) || delay < 0) {
+        throw new RangeError('Invalid timer delay')
+      }
+
+      const task = {
+        due: now + delay,
+        run,
+      }
+
+      tasks.add(task)
+
+      return () => {
+        tasks.delete(task)
+      }
+    },
+  }
+
+  let isAdvancing = false
+
+  function* advanceTo(target = Infinity) {
+    if (!canAdvance(now, target, isAdvancing)) {
+      throw new RangeError('Invalid clock advance')
+    }
+
+    isAdvancing = true
+
+    try {
+      for (let count = 0; ; count++) {
+        const next = findNextTask(tasks, target)
+        const deadline = next?.due ?? target
+
+        if (deadline === Infinity) {
+          return
+        }
+
+        yield deadline - now
+        now = deadline
+
+        if (!next) {
+          return
+        }
+
+        if (count >= MAX_TASKS_PER_ADVANCE) {
+          throw new RangeError('Logical timer limit exceeded')
+        }
+
+        // Paced playback may cancel the selected task while waiting.
+        if (tasks.delete(next)) {
+          next.run()
+        }
+      }
+    } finally {
+      isAdvancing = false
+    }
+  }
+
+  return {
+    /**
+     * Zero-based clock to pass to a gesture manager.
+     */
+    clock,
+    /**
+     * Iterate to run scheduled tasks in deadline order. Exhaust the iterator to finish.
+     * @param target - Absolute time in milliseconds. Omit to drain the queue.
+     * @returns An iterator yielding the delay in milliseconds before each advance.
+     * @example
+     * ```typescript
+     * import { createLogicalClock } from '@one-touch/manager'
+     * const timer = createLogicalClock()
+     * timer.clock.schedule(5, () => {})
+     * Array.from(timer.advanceTo(10)) // [5, 5]
+     * ```
+     */
+    advanceTo,
+    /**
+     * Count scheduled tasks that have yet to run or be cancelled.
+     * @example
+     * ```typescript
+     * import { createLogicalClock } from '@one-touch/manager'
+     * const timer = createLogicalClock()
+     * timer.getPendingCount() // 0
+     * ```
+     */
+    getPendingCount: () => tasks.size,
+    /**
+     * Cancel pending tasks without changing logical time.
+     * @example
+     * ```typescript
+     * import { createLogicalClock } from '@one-touch/manager'
+     * const timer = createLogicalClock()
+     * timer.clock.schedule(5, () => {})
+     * timer.clear()
+     * timer.getPendingCount() // 0
+     * ```
+     */
+    clear: () => tasks.clear(),
+  }
+}

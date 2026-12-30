@@ -1,0 +1,78 @@
+{
+  "name": "@one-touch/test-utils",
+  "version": "0.0.0",
+  "description": "Deterministic gesture, DOM and mini program input drivers",
+  "keywords": [
+    "gesture",
+    "one-touch",
+    "playwright",
+    "test-utils",
+    "testing",
+    "touch",
+    "typescript"
+  ],
+  "homepage": "https://one-touch.ntnyq.dev",
+  "bugs": {
+    "url": "https://github.com/ntnyq/one-touch/issues"
+  },
+  "license": "MIT",
+  "author": {
+    "name": "ntnyq",
+    "email": "ntnyq13@gmail.com"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ntnyq/one-touch.git",
+    "directory": "packages/tooling/test-utils"
+  },
+  "files": [
+    "dist",
+    "README.zh-CN.md"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts",
+    "./dom": "./src/dom.ts",
+    "./miniprogram": "./src/miniprogram.ts",
+    "./playwright": "./src/playwright.ts"
+  },
+  "publishConfig": {
+    "main": "./dist/index.js",
+    "types": "./dist/index.d.ts",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "./package.json": "./package.json",
+      "./dom": {
+        "types": "./dist/dom.d.ts",
+        "default": "./dist/dom.js"
+      },
+      "./miniprogram": {
+        "types": "./dist/miniprogram.d.ts",
+        "default": "./dist/miniprogram.js"
+      },
+      "./playwright": {
+        "types": "./dist/playwright.d.ts",
+        "default": "./dist/playwright.js"
+      }
+    },
+    "access": "public"
+  },
+  "scripts": {
+    "build": "tsdown",
+    "dev": "tsdown --watch",
+    "prepack": "pnpm run build"
+  },
+  "dependencies": {
+    "@one-touch/core": "workspace:*",
+    "@one-touch/manager": "workspace:*"
+  },
+  "devDependencies": {
+    "@one-touch/dom": "workspace:*",
+    "@one-touch/miniprogram": "workspace:*",
+    "@one-touch/recognizers": "workspace:*"
+  }
+}

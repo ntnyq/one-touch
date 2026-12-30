@@ -1,0 +1,141 @@
+{
+  "name": "one-touch",
+  "version": "0.0.0",
+  "description": "Type-safe, composable multi-touch gestures for the web and mini programs",
+  "keywords": [
+    "double-tap",
+    "gesture",
+    "gesture-recognition",
+    "gestures",
+    "long-press",
+    "miniprogram",
+    "multi-touch",
+    "one-touch",
+    "pan",
+    "pinch",
+    "pointer-events",
+    "react",
+    "rotate",
+    "swipe",
+    "tap",
+    "taro",
+    "touch",
+    "touch-events",
+    "transform",
+    "typescript",
+    "uni-app",
+    "vue",
+    "wechat-miniprogram"
+  ],
+  "homepage": "https://one-touch.ntnyq.dev",
+  "bugs": {
+    "url": "https://github.com/ntnyq/one-touch/issues"
+  },
+  "license": "MIT",
+  "author": {
+    "name": "ntnyq",
+    "email": "ntnyq13@gmail.com"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ntnyq/one-touch.git",
+    "directory": "packages/one-touch"
+  },
+  "files": [
+    "dist",
+    "logo.svg",
+    "README.zh-CN.md"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    "./package.json": "./package.json",
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./core": {
+      "types": "./dist/core.d.ts",
+      "default": "./dist/core.js"
+    },
+    "./math": {
+      "types": "./dist/math.d.ts",
+      "default": "./dist/math.js"
+    },
+    "./recognizers": {
+      "types": "./dist/recognizers.d.ts",
+      "default": "./dist/recognizers.js"
+    },
+    "./dom": {
+      "types": "./dist/dom.d.ts",
+      "default": "./dist/dom.js"
+    },
+    "./miniprogram": {
+      "types": "./dist/miniprogram.d.ts",
+      "default": "./dist/miniprogram.js"
+    },
+    "./manager": {
+      "types": "./dist/manager.d.ts",
+      "default": "./dist/manager.js"
+    },
+    "./plugin": {
+      "types": "./dist/plugin.d.ts",
+      "default": "./dist/plugin.js"
+    },
+    "./vue": {
+      "types": "./dist/vue.d.ts",
+      "default": "./dist/vue.js"
+    },
+    "./react": {
+      "types": "./dist/react.d.ts",
+      "default": "./dist/react.js"
+    },
+    "./physics": {
+      "types": "./dist/physics.d.ts",
+      "default": "./dist/physics.js"
+    },
+    "./devtools": {
+      "types": "./dist/devtools.d.ts",
+      "default": "./dist/devtools.js"
+    }
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "tsdown",
+    "dev": "tsdown --watch",
+    "prepack": "pnpm run build"
+  },
+  "dependencies": {
+    "@one-touch/core": "workspace:*",
+    "@one-touch/devtools": "workspace:*",
+    "@one-touch/dom": "workspace:*",
+    "@one-touch/manager": "workspace:*",
+    "@one-touch/math": "workspace:*",
+    "@one-touch/miniprogram": "workspace:*",
+    "@one-touch/physics": "workspace:*",
+    "@one-touch/plugin": "workspace:*",
+    "@one-touch/react": "workspace:*",
+    "@one-touch/recognizers": "workspace:*",
+    "@one-touch/vue": "workspace:*"
+  },
+  "devDependencies": {
+    "react": "catalog:react19",
+    "vue": "catalog:"
+  },
+  "peerDependencies": {
+    "react": "^18.0.0 || ^19.0.0",
+    "vue": "^3.3.0"
+  },
+  "peerDependenciesMeta": {
+    "vue": {
+      "optional": true
+    },
+    "react": {
+      "optional": true
+    }
+  }
+}

@@ -1,0 +1,32 @@
+<template>
+  <view style="height: 300px; background-color: #e2f7f3"
+    @touchstart="forward('start', $event)" @touchmove="forward('move', $event)"
+    @touchend="forward('end', $event)" @touchcancel="forward('cancel', $event)">
+    <text>Drag here</text>
+  </view>
+  <web-view id="output" src="/hybrid/html/index.html" style="height: 140px" @load="ready = true" />
+</template>
+
+<script lang="uts">
+import { snapshot } from './input.uts'
+
+export default {
+  data() {
+    return { ready: false }
+  },
+  methods: {
+    forward(phase: string, event: TouchEvent) {
+      if (this.ready) {
+        uni.createWebViewContext('output', this).evalJS('receive(' + snapshot(phase, event) + ')')
+      }
+    }
+  },
+  onHide() {
+    if (this.ready) uni.createWebViewContext('output', this).evalJS('hideSurface()')
+  },
+  onUnload() {
+    if (this.ready) uni.createWebViewContext('output', this).evalJS('disposeSurface()')
+    this.ready = false
+  }
+}
+</script>

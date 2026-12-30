@@ -1,0 +1,27 @@
+{
+  "extends": "@ntnyq/tsconfig/strict.json",
+  "compilerOptions": {
+    "jsx": "react-jsx",
+    "target": "ESNext",
+    "lib": ["ES2023"],
+    "module": "ESNext",
+    "types": ["node"],
+    "allowImportingTsExtensions": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "paths": {
+      "one-touch": ["./packages/one-touch/src/index.ts"],
+      "one-touch/*": ["./packages/one-touch/src/*.ts"]
+    }
+  },
+  "include": ["**/*", "docs/.vitepress/config.ts"],
+  "exclude": [
+    ".artifacts",
+    "examples/wechat",
+    "examples/platforms/wechatGame.ts",
+    "examples/taro-react",
+    "skills/one-touch/examples",
+    "**/dist",
+    "**/node_modules"
+  ]
+}

@@ -1,0 +1,6 @@
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": { "types": ["minigame-api-typings"] },
+  "include": ["*.ts"],
+  "exclude": ["*.test.ts"]
+}

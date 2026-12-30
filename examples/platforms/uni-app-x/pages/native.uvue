@@ -1,0 +1,40 @@
+<template>
+  <view style="padding: 20px">
+    <text>Native UTS</text>
+    <view style="height: 340px; background-color: #e2f7f3"
+      @touchstart="forward('start', $event)" @touchmove="forward('move', $event)"
+      @touchend="forward('end', $event)" @touchcancel="forward('cancel', $event)">
+      <text>{{ result }}</text>
+    </view>
+    <button @click="bridge">WebView demo</button>
+  </view>
+</template>
+<script lang="uts">
+import { NativeGesture, Motion } from './native.uts'
+
+export default {
+  data() {
+    return { result: 'Tap, hold, swipe, pinch or rotate', gesture: null as NativeGesture | null }
+  },
+  onLoad() {
+    this.gesture = new NativeGesture((motion: Motion) => {
+      this.result = JSON.stringify(motion) ?? ''
+    })
+  },
+  methods: {
+    forward(phase: string, event: TouchEvent) {
+      this.gesture?.feed(phase, event)
+    },
+    bridge() {
+      uni.navigateTo({ url: '/pages/index' })
+    }
+  },
+  onHide() {
+    this.gesture?.cancel()
+  },
+  onUnload() {
+    this.gesture?.destroy()
+    this.gesture = null
+  }
+}
+</script>
