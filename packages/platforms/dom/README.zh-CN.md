@@ -11,7 +11,7 @@
 以下成员可从 `@one-touch/dom` 或 `one-touch/dom` 导入。
 
 - **函数** `bindGesture`、`bindWheel`、`bindTrackpad`、`bindHover`、`consumeScroll`
-- **类型** `BindGestureOptions`、`GestureTarget`、`HoverSample`、`TrackpadSample`、`WheelSample`
+- **类型** `BindGestureOptions`、`GestureTarget`、`HoverSample`、`TrackpadSample`、`WheelSample`、`WheelOptions`
 
 `GestureTarget` 描述目标元素接口。通过 `BindGestureOptions.touchAction` 设置浏览器滚动策略。
 
@@ -45,7 +45,7 @@ export function mount(surface: HTMLElement) {
 
 ## 滚轮与悬停
 
-`bindWheel(target, listener)` 保留 `WheelSample` 的原始增量和 `deltaMode`（0 像素、1 行、2 页），浏览器继续处理默认滚动。`bindHover(target, listener)` 传入进入状态和 `HoverSample`，忽略触摸指针，缺少 Pointer Events 时监听鼠标进入和离开。两种监听独立于触摸会话，卸载时分别解绑。
+`bindWheel(target, listener, options?)` 保留 `WheelSample` 的原始增量和 `deltaMode`（0 像素、1 行、2 页），浏览器继续处理默认滚动。`bindHover(target, listener)` 传入进入状态和 `HoverSample`，忽略触摸指针，缺少 Pointer Events 时监听鼠标进入和离开。两种监听独立于触摸会话，卸载时分别解绑。
 
 ```ts
 import { bindHover, bindWheel } from 'one-touch/dom'
@@ -78,8 +78,20 @@ export function mountDesktop(surface: HTMLElement) {
 
 在 `onInput` 中读取 `TouchPoint.pressure` 和可选的 `TouchPoint.pen`。触控笔的 `tiltX`、`tiltY`、`twist` 以度为单位，`tangentialPressure` 范围为 −1 到 1。DOM 适配器将缺失的笔轴读数设为 0。坐标映射、录制与回放保留这些字段。
 
-从 `one-touch/dom` 导入 `bindTrackpad(target, listener)`。回调接收 `TrackpadSample` 和原始 `WheelSample`。滚动时 `deltaX`、`deltaY` 以 CSS 像素为单位（行按 16、页按 800 换算），`scale` 为 1。触控板捏合或鼠标滚轮产生的 Ctrl + wheel 都按 `clientX`、`clientY` 为中心缩放，平移量为 0。将当前倍率乘以 `scale`。默认保留浏览器行为，接管滚动时调用 `event.preventDefault?.()`。卸载时调用返回的解绑函数。
+从 `one-touch/dom` 导入 `bindTrackpad(target, listener, options?)`。回调接收 `TrackpadSample` 和原始 `WheelSample`。滚动时 `deltaX`、`deltaY` 以 CSS 像素为单位（行按 16、页按 800 换算），`scale` 为 1。触控板捏合或鼠标滚轮产生的 Ctrl + wheel 都按 `clientX`、`clientY` 为中心缩放，平移量为 0。将当前倍率乘以 `scale`。卸载时调用返回的解绑函数。
 
 从 `one-touch/dom` 或 `@one-touch/dom` 导入 `consumeScroll`。在滚动容器的候选项中使用 `accepts: (_, delta) => consumeScroll(element, delta, 'y')`。函数按手指主轴同步修改滚动位置，返回已消费的手指位移（CSS 像素）。省略轴时选择主轴，指定 `'x'` 或 `'y'` 时移交其他方向。滚动中忽略次轴抖动，到边界后将余量交给下一项。适用于滚动偏移非负、关闭平滑滚动的容器。手动协调时设 `touchAction: 'none'`，避免在回调中重复滚动。要让浏览器处理整个纵轴，按下前设 `pan-y` 并在路由的 `native` 回调中保留纵轴。
 
 横纵位移相等时 `consumeScroll` 选择横轴。每个元素按轴累计小数像素，到达几何边界时才移交余量。将路由提供的原始位移对象直接传给各层容器。每次按下独立累计，父容器中途接管时也从当前滚动位置开始。静止帧保留余量，外部滚动后以新位置为准。独立调用时，每次按下先传一次零向量。
+
+## 共享元素与指针捕获
+
+横向侧滑列表在按下前设置 `pan-y pinch-zoom`，同时检查祖先元素的策略。同一元素以最后一次显式绑定为准，解绑后依次恢复仍有效的策略和最初的内联值。省略选项不参与覆盖，解绑保留外部代码的样式修改。无效的指针抬起样本会取消当前手势。事件分发结束或抛错时，仅保留会话中仍活动的指针捕获。
+
+基础会话在映射抬起或取消事件的坐标时抛错，`bindGesture` 会静默清空旧触点并重新抛出原异常。若会话已接收部分抬指帧，随后 `onInput` 抛错，剩余触点仍保持活动状态。
+
+## 滚轮与鼠标输入
+
+`bindWheel` 和 `bindTrackpad` 的第三个参数为 `WheelOptions`，默认使用被动监听。已有回调若需阻止滚动，升级时传入 `{ passive: false }`，并且仅在 `event.cancelable === true` 时调用 `event.preventDefault?.()`。
+
+鼠标拖动期间，元素或窗口失焦、打开上下文菜单，或移动事件的 `buttons` 明确显示主键已松开时，绑定器取消会话并释放捕获。缺少 `buttons` 时跳过按键判断，触控笔和触摸输入也跳过该判断。

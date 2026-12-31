@@ -9,7 +9,7 @@
 | 导入路径                                                         | 函数、指令和常量                                                                                                                                                                                                                                                                                                                                           |
 | ---------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | [`one-touch`](../packages/one-touch.md)                          | `INPUT_TYPE`、`normalizeTouch`、`createGesture`                                                                                                                                                                                                                                                                                                            |
-| [`one-touch/core`](../packages/core.md)                          | `createGesture`、`INPUT_TYPE`、`normalizeTouch`                                                                                                                                                                                                                                                                                                            |
+| [`one-touch/core`](../packages/core.md)                          | `createGesture`、`createSession`、`INPUT_TYPE`、`normalizeTouch`                                                                                                                                                                                                                                                                                           |
 | [`one-touch/manager`](../packages/manager.md)                    | `createManager`、`createExclusiveRule`、`createRaceRule`、`createSequenceRule`、`createSimultaneousRule`、`createNestedGesture`                                                                                                                                                                                                                            |
 | [`one-touch/plugin`](../packages/plugin.md)                      | `definePlugin`、`defineRecognizer`、`PLUGIN_PROTOCOL`                                                                                                                                                                                                                                                                                                      |
 | [`one-touch/recognizers`](../packages/recognizers.md)            | `createBasicGesture`、`createDefaultPlugins`、`createLongPress`、`createPan`、`createPinch`、`createRotate`、`createSwipe`、`createTap`、`createTransform`、`createTwoFingerPan`、`createMultiTap`、`createTwoFingerTap`、`createMultiFingerSwipe`、`createLongPressPan`、`createDoubleTapPan`、`createEdgeSwipe`、`createPressRepeat`、`createMultiTouch` |
@@ -17,10 +17,10 @@
 | [`one-touch/math`](../packages/math.md)                          | `getAngle`、`getCenter`、`composeTransform`、`createCanvasMapper`、`getDistance`                                                                                                                                                                                                                                                                           |
 | [`one-touch/dom`](../packages/dom.md)                            | `bindGesture`、`bindWheel`、`bindTrackpad`、`bindHover`、`consumeScroll`                                                                                                                                                                                                                                                                                   |
 | [`one-touch/miniprogram`](../packages/miniprogram.md)            | `createTouchHandlers`、`bindMiniGame`                                                                                                                                                                                                                                                                                                                      |
-| [`one-touch/vue`](../packages/vue.md)                            | `useGesture`、`vGesture`                                                                                                                                                                                                                                                                                                                                   |
-| [`one-touch/react`](../packages/react.md)                        | `useGesture`                                                                                                                                                                                                                                                                                                                                               |
+| [`one-touch/vue`](../packages/vue.md)                            | `useGesture`、`usePluginGesture`、`vGesture`                                                                                                                                                                                                                                                                                                               |
+| [`one-touch/react`](../packages/react.md)                        | `useGesture`、`usePluginGesture`                                                                                                                                                                                                                                                                                                                           |
 | [`one-touch/devtools`](../packages/devtools.md)                  | `createRecorder`、`replay`、`createDebugger`、`inspectRecording`                                                                                                                                                                                                                                                                                           |
-| [`@one-touch/bindings`](../packages/bindings.md)                 | `createBinding`                                                                                                                                                                                                                                                                                                                                            |
+| [`@one-touch/bindings`](../packages/bindings.md)                 | `createBinding`、`createPluginBinding`                                                                                                                                                                                                                                                                                                                     |
 | [`@one-touch/test-utils`](../packages/test-utils.md)             | `createGestureDriver`, `createInput`, `createTestClock`                                                                                                                                                                                                                                                                                                    |
 | [`@one-touch/test-utils/dom`](../packages/test-utils.md)         | `createDOMDriver`                                                                                                                                                                                                                                                                                                                                          |
 | [`@one-touch/test-utils/miniprogram`](../packages/test-utils.md) | `createMiniProgramDriver`, `createMiniGameDriver`                                                                                                                                                                                                                                                                                                          |
@@ -38,7 +38,7 @@
 
 ## 创建会话
 
-- 从 `one-touch/core` 导入的 `createGesture` 返回 `GestureInstance`，通过 `onInput` 接收输入帧。此入口的 `GestureOptions` 是 `CoreGestureOptions` 的别名。
+- 从 `one-touch/core` 导入的 `createSession` 返回 `GestureInstance`，通过 `onInput` 接收输入帧。此入口的 `GestureOptions` 是 `CoreGestureOptions` 的别名。
 - 根入口的 `createGesture` 和 `one-touch/recognizers` 的 `createBasicGesture` 安装默认插件，均返回 `GestureManager`。除会话方法外，还可使用 `subscribe(name, listener)` 和 `extensions`。
 - `createManager({ plugins, rules })` 仅安装传入的插件。`rules` 可省略。按插件名在顶层传入配置。调用 `subscribe` 返回的函数可取消订阅。
 
@@ -137,7 +137,7 @@ gesture.updateOptions({ pan: { threshold: 12 } })
 
 在 `onInput` 中读取 `TouchPoint.pressure` 和可选的 `TouchPoint.pen`。触控笔的 `tiltX`、`tiltY`、`twist` 以度为单位，`tangentialPressure` 范围为 −1 到 1。DOM 适配器将缺失的笔轴读数设为 0。坐标映射、录制与回放保留这些字段。
 
-从 `one-touch/dom` 导入 `bindTrackpad(target, listener)`。回调接收 `TrackpadSample` 和原始 `WheelSample`。滚动时 `deltaX`、`deltaY` 以 CSS 像素为单位（行按 16、页按 800 换算），`scale` 为 1。触控板捏合或鼠标滚轮产生的 Ctrl + wheel 都按 `clientX`、`clientY` 为中心缩放，平移量为 0。将当前倍率乘以 `scale`。默认保留浏览器行为，接管滚动时调用 `event.preventDefault?.()`。卸载时调用返回的解绑函数。
+从 `one-touch/dom` 导入 `bindTrackpad(target, listener, options?)`。回调接收 `TrackpadSample` 和原始 `WheelSample`。滚动时 `deltaX`、`deltaY` 以 CSS 像素为单位（行按 16、页按 800 换算），`scale` 为 1。触控板捏合或鼠标滚轮产生的 Ctrl + wheel 都按 `clientX`、`clientY` 为中心缩放，平移量为 0。将当前倍率乘以 `scale`。卸载时调用返回的解绑函数。
 
 在 `createNestedGesture` 中，`accepts(frame, delta)` 可返回布尔值或本帧能消费的有符号位移。每个分量必须位于 0 和对应输入分量之间。若水平位置为 40 px，上限为 50 px，向右移动 30 px 时返回 `{ x: 10, y: 0 }`。子管理器收到边界移动和取消，父管理器从边界开始，同帧收到剩余 20 px。需要即时响应时将双方的 `pan.threshold` 设为 0。移交后保留已提交的位置，默认在下一次按下时重新选择优先级。调用 `cancel()` 会清除所有候选管理器的待执行任务。
 
@@ -148,3 +148,31 @@ gesture.updateOptions({ pan: { threshold: 12 } })
 横纵位移相等时 `consumeScroll` 选择横轴。每个元素按轴累计小数像素，到达几何边界时才移交余量。将路由提供的原始位移对象直接传给各层容器。每次按下独立累计，父容器中途接管时也从当前滚动位置开始。静止帧保留余量，外部滚动后以新位置为准。独立调用时，每次按下先传一次零向量。
 
 展开 Playground 的「识别器、组合规则与自定义插件」，启用 `travel`，指定轴和距离。单指沿指定轴首次达到阈值时触发一次。可逐项启停插件，按优先级选两个不同插件，对比 `race`、`exclusive`、`sequence` 和 `simultaneous`。JSON 保存规则和配置。生成的 Vitest 文件内嵌插件，并断言参数、顺序和时间。要调试自己的识别逻辑，可修改 `examples/vanilla/inspectPreset.ts` 后重新构建。导入的 JSON 仅选择已注册的代码。回放保留 `isHandoff`。
+
+## 输入校验与恢复
+
+`points` 和 `changedPoints` 的 x、y 必须是有限数，最后抬起的触点也适用。直接调用 `feed` 时，非有限坐标或时间戳会在调用 `mapPoint` 前抛出 `RangeError`。映射结果也必须是有限坐标。两个列表可包含同一 ID，活动列表内的 ID 须唯一。基础会话在校验失败时保留上一有效帧，`onInput` 抛错时已接收当前帧。可沿用现有触点继续输入，或调用 `reset()` 清空会话。
+
+宿主抬起或取消时，若坐标或时间戳为非有限数，或活动 ID 重复，`normalizeTouch` 返回触点列表为空的取消帧。任何阶段缺失列表或触点，或列表长度不是非负安全整数时，都会触发取消。会话沿用上一中心，管理器清理待确认的识别任务，`rawEvent` 保留宿主事件。插件或回调抛错时，管理器清理会话并重新抛出原异常。
+
+## 会话终止
+
+正常结束时提交结果，待确认的 `singleTap` 仍可触发。主动取消和宿主取消用于回滚已开始的操作。`disable()` 和 `pause()` 先取消再暂停，`enable()` 或 `resume()` 后从新按下开始。`manager.updateOptions()` 的有效变更先由旧订阅处理取消，再替换运行时。无效配置保留原会话。
+
+`reset()` 和 DOM 解绑静默清理待执行任务，实例可以复用。`destroy()` 永久停止输入并静默清理。重复清理安全。小游戏解绑移除监听后在 finally 中调用 `cancel()`。
+
+更换回调、调整选项字段顺序或用新数组按原顺序传入相同插件实例时，保留触点和计时器。替换 `mapPoint`、插件实例或阈值时，绑定会静默重建管理器。插件和规则的顺序参与比较。切换浏览器目标会静默重置旧绑定。需要回滚界面时，在解绑前调用 `gesture.cancel()`。
+
+基础会话在映射抬起或取消事件的坐标时抛错，`bindGesture` 会静默清空旧触点并重新抛出原异常。若会话已接收部分抬指帧，随后 `onInput` 抛错，剩余触点仍保持活动状态。
+
+## 滚轮与鼠标输入
+
+`bindWheel` 和 `bindTrackpad` 的第三个参数为 `WheelOptions`，默认使用被动监听。已有回调若需阻止滚动，升级时传入 `{ passive: false }`，并且仅在 `event.cancelable === true` 时调用 `event.preventDefault?.()`。
+
+鼠标拖动期间，元素或窗口失焦、打开上下文菜单，或移动事件的 `buttons` 明确显示主键已松开时，绑定器取消会话并释放捕获。缺少 `buttons` 时跳过按键判断，触控笔和触摸输入也跳过该判断。
+
+## 工厂函数选择
+
+只处理输入帧时，从 `one-touch/core` 导入 `createSession` 和 `CoreGestureOptions`。核心入口保留 `createGesture` 和 `GestureOptions` 兼容别名。根入口的 `createGesture` 安装默认预设。需要选择识别器时，从 `one-touch/manager` 导入 `createManager`。
+
+React 和 Vue 的 `useGesture` 使用默认预设。用 `usePluginGesture` 按需注册时，传入引用稳定的 `plugins` 元组。`PluginGestureOptions` 根据元组推导回调和组合规则名称。按默认阈值，仅注册 Tap 时移动 9 px 仍可触发点击。加入 Pan 后，中间移动事件可使点击失效。

@@ -30,7 +30,7 @@ export function mountRow(
     onPanCancel: () => render(offset()),
   })
   const unbind = bindGesture(content, gesture, {
-    touchAction: 'pan-y',
+    touchAction: 'pan-y pinch-zoom',
   })
 
   button.addEventListener('click', onDelete)

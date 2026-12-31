@@ -66,6 +66,61 @@ gesture.destroy()
 
 Run `pnpm run example:hosts` from the repository root to build the Taro React, Taro Vue and uni-app Vue 3 examples for WeChat. Follow the compatibility guide to configure a test AppID and WeChat DevTools, then run `pnpm run test:simulator` to check taps, long presses and page relaunches.
 
+## Select recognizers for a swipe row
+
+The default `createGesture` installs the preset. Use `createManager` with explicit factories to reduce the bundle. Runtime `disable()` keeps the code. With a 9 px move before release, the default 8 px Pan suppresses Tap even if only Tap has a listener. Tap alone accepts up to 10 px. With the same displacement reported only at release, both configurations emit Tap.
+
+The row reveals an 88 px action when dragged past halfway. Commit only on release, roll back on cancel and require an explicit button press to delete.
+
+```ts
+import { bindGesture } from 'one-touch/dom'
+import { createManager } from 'one-touch/manager'
+import { createTouchHandlers } from 'one-touch/miniprogram'
+import { createPan } from 'one-touch/recognizers'
+
+export function createRow(render: (x: number) => void) {
+  let saved = 0
+  const offset = (x: number) => Math.max(-88, Math.min(0, saved + x))
+  return createManager({
+    plugins: [createPan({ axis: 'x', shouldLockAxis: true })],
+    onPan: ({ movement }) => render(offset(movement.x)),
+    onPanEnd({ movement }) {
+      saved = offset(movement.x) < -44 ? -88 : 0
+      render(saved)
+    },
+    onPanCancel: () => render(saved),
+  })
+}
+
+export function mountRow(surface: HTMLElement) {
+  const row = createRow(x => {
+    surface.style.transform = `translateX(${x}px)`
+  })
+  const unbind = bindGesture(surface, row, { touchAction: 'pan-y pinch-zoom' })
+  return () => {
+    unbind()
+    row.destroy()
+  }
+}
+
+export function setupWeChatRow(render: (x: number) => void) {
+  const row = createRow(render)
+  return {
+    handlers: createTouchHandlers(row),
+    hide: row.cancel,
+    unload: row.destroy,
+  }
+}
+```
+
+Use one instance per row. On WeChat, render with `setData`, forward start, move, end and cancel to the matching handlers, and call `hide` and `unload` on page lifecycle changes. Choose `bindtouchmove` for propagation or `catchtouchmove` to intercept, then test the scroll container on the host.
+
+Keep CSS defaults on buttons. For a vertical drawer inside a horizontal scroller try `pan-x pinch-zoom`. Reserve `none` for custom zoom areas and provide zoom buttons. For frame-only input use `import { createSession } from 'one-touch/core'`.
+
+React and Vue expose `usePluginGesture` alongside `useGesture`. Pass a stable `plugins` tuple to install exactly those recognizers. `PluginGestureOptions` infers callbacks and rule names from the tuple. Tap alone accepts a 9 px move by default. Adding Pan can suppress the same tap.
+
+The [npm release v0.0.1](https://www.npmjs.com/package/one-touch/v/0.0.1) predates these input and binding fixes. Use the workspace build for trials. WeChat device checks on iOS and Android are pending.
+
 ## Agent skill
 
 Run this command from the root of the [OneTouch source repository](https://github.com/ntnyq/one-touch) to install the [one-touch](skills/one-touch/SKILL.md) skill.

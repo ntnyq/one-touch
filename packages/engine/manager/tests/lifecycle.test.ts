@@ -423,3 +423,40 @@ it('disposes both installations when a cancellation callback destroys the manage
   expect(manager.feed(start)).toBeUndefined()
   expect(destroy).toHaveBeenCalledTimes(2)
 })
+
+it('preserves the plugin error when reset also fails and accepts a fresh session', () => {
+  const error = new RangeError('plugin')
+  const onFrame = vi.fn<() => void>().mockImplementationOnce(() => {
+    throw error
+  })
+  const reset = vi.fn<() => void>().mockImplementationOnce(() => {
+    throw new Error('cleanup')
+  })
+  const manager = createManager({
+    plugins: [
+      definePlugin({
+        name: 'probe',
+        events: [],
+        setup() {
+          return {
+            onFrame,
+            reset,
+          }
+        },
+      }),
+    ],
+  })
+  let thrown: unknown
+
+  try {
+    manager.feed(start)
+  } catch (caught) {
+    thrown = caught
+  }
+
+  expect(thrown).toBe(error)
+  expect(reset).toHaveBeenCalledOnce()
+  expect(manager.getState()).toBeUndefined()
+  expect(manager.feed(start)?.isFirst).toBe(true)
+  manager.destroy()
+})

@@ -1,9 +1,21 @@
 import type { GestureTarget } from './core.ts'
 
 /**
- * Listen for native wheel deltas without changing browser scrolling.
+ * Browser listener policy for wheel and trackpad input.
+ */
+export interface WheelOptions {
+  /**
+   * Set false to allow preventDefault on cancelable samples.
+   * @default true
+   */
+  passive?: boolean
+}
+
+/**
+ * Listen for native wheel deltas with passive scrolling by default.
  * @param target - Element receiving wheel events.
  * @param listener - Read deltaMode before interpreting deltaX and deltaY.
+ * @param options - Wheel listener policy.
  * @returns A listener cleanup function.
  * @example
  * ```typescript
@@ -15,6 +27,7 @@ import type { GestureTarget } from './core.ts'
 export function bindWheel(
   target: GestureTarget,
   listener: (event: WheelSample) => void,
+  options: WheelOptions = {},
 ) {
   const handle = (event: unknown) => {
     if (isWheel(event)) {
@@ -22,7 +35,9 @@ export function bindWheel(
     }
   }
 
-  target.addEventListener('wheel', handle)
+  target.addEventListener('wheel', handle, {
+    passive: options.passive ?? true,
+  })
 
   return () => target.removeEventListener('wheel', handle)
 }
@@ -103,11 +118,17 @@ export interface WheelSample extends ClientPosition {
    */
   readonly ctrlKey: boolean
   /**
+   * Whether the host permits cancellation of this sample.
+   */
+  readonly cancelable?: boolean
+  /**
    * Request cancellation on a cancelable native wheel event.
    * @example
    * ```typescript
    * import { bindTrackpad } from 'one-touch/dom'
-   * const stop = bindTrackpad(document.body, (_, event) => event.preventDefault?.())
+   * const stop = bindTrackpad(document.body, (_, event) => {
+   *   if (event.cancelable) event.preventDefault?.()
+   * }, { passive: false })
    * stop()
    * ```
    */
@@ -180,6 +201,7 @@ export interface TrackpadSample extends ClientPosition {
  * Interpret wheel scrolling and Ctrl+wheel pinch gestures without inferring hardware.
  * @param target - Viewport element.
  * @param listener - Receives normalized motion and the original event.
+ * @param options - Forwarded to the underlying wheel listener.
  * @returns Cleanup for this independent wheel listener.
  * @example
  * ```typescript
@@ -191,37 +213,42 @@ export interface TrackpadSample extends ClientPosition {
 export function bindTrackpad(
   target: GestureTarget,
   listener: (sample: TrackpadSample, event: WheelSample) => void,
+  options?: WheelOptions,
 ) {
-  return bindWheel(target, event => {
-    const { deltaMode, deltaX, deltaY, ctrlKey } = event
+  return bindWheel(
+    target,
+    event => {
+      const { deltaMode, deltaX, deltaY, ctrlKey } = event
 
-    if (
-      ![event.clientX, event.clientY, deltaX, deltaY].every(Number.isFinite)
-    ) {
-      return
-    }
+      if (
+        ![event.clientX, event.clientY, deltaX, deltaY].every(Number.isFinite)
+      ) {
+        return
+      }
 
-    // Estimate a line as 16 CSS pixels and a page as 50 lines on DOM-free targets.
-    const unit = [1, 16, 800][deltaMode]
+      // Estimate a line as 16 CSS pixels and a page as 50 lines on DOM-free targets.
+      const unit = [1, 16, 800][deltaMode]
 
-    if (unit === undefined) {
-      return
-    }
+      if (unit === undefined) {
+        return
+      }
 
-    // Bound a single zoom step to a factor of e, with 100 pixels per natural log unit.
-    const scale = ctrlKey
-      ? Math.exp(Math.max(-1, Math.min(1, (-deltaY * unit) / 100)))
-      : 1
+      // Bound a single zoom step to a factor of e, with 100 pixels per natural log unit.
+      const scale = ctrlKey
+        ? Math.exp(Math.max(-1, Math.min(1, (-deltaY * unit) / 100)))
+        : 1
 
-    listener(
-      {
-        clientX: event.clientX,
-        clientY: event.clientY,
-        deltaX: ctrlKey ? 0 : deltaX * unit,
-        deltaY: ctrlKey ? 0 : deltaY * unit,
-        scale,
-      },
-      event,
-    )
-  })
+      listener(
+        {
+          clientX: event.clientX,
+          clientY: event.clientY,
+          deltaX: ctrlKey ? 0 : deltaX * unit,
+          deltaY: ctrlKey ? 0 : deltaY * unit,
+          scale,
+        },
+        event,
+      )
+    },
+    options,
+  )
 }

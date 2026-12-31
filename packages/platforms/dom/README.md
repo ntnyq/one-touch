@@ -11,7 +11,7 @@ Call `bindGesture(target, gesture, options?)` after mounting the element. It ret
 Import these names from `@one-touch/dom` or `one-touch/dom`.
 
 - **Functions** `bindGesture`, `bindWheel`, `bindTrackpad`, `bindHover`, `consumeScroll`
-- **Types** `BindGestureOptions`, `GestureTarget`, `HoverSample`, `TrackpadSample`, `WheelSample`
+- **Types** `BindGestureOptions`, `GestureTarget`, `HoverSample`, `TrackpadSample`, `WheelSample`, `WheelOptions`
 
 `GestureTarget` describes the element interface. Set `BindGestureOptions.touchAction` to control browser scrolling.
 
@@ -45,7 +45,7 @@ Record through the bound session’s `onInput` to compare pointer and touch snap
 
 ## Wheel and hover
 
-`bindWheel(target, listener)` preserves native deltas and `deltaMode` on `WheelSample` (0 pixels, 1 lines, 2 pages). Default scrolling continues. `bindHover(target, listener)` reports entry and exit with a `HoverSample`, ignores touch pointers and falls back to mouse events without Pointer Events. These listeners run outside touch sessions. Remove both on unmount.
+`bindWheel(target, listener, options?)` preserves native deltas and `deltaMode` on `WheelSample` (0 pixels, 1 lines, 2 pages). Default scrolling continues. `bindHover(target, listener)` reports entry and exit with a `HoverSample`, ignores touch pointers and falls back to mouse events without Pointer Events. These listeners run outside touch sessions. Remove both on unmount.
 
 ```ts
 import { bindHover, bindWheel } from 'one-touch/dom'
@@ -78,8 +78,20 @@ For server rendering, import the module at file scope and call `bindGesture` onl
 
 Read `TouchPoint.pressure` and optional `TouchPoint.pen` in `onInput`. Pen `tiltX`, `tiltY` and `twist` use degrees. Barrel pressure (`tangentialPressure`) ranges from −1 to 1. The DOM adapter fills missing pen axes with zero. Mapping, recording and replay preserve these fields.
 
-Import `bindTrackpad(target, listener)` from `one-touch/dom`. The listener receives a `TrackpadSample` and the original `WheelSample`. Scrolling produces `deltaX` and `deltaY` in CSS pixels (16 per line, 800 per page) with `scale` equal to 1. Ctrl+wheel from a pinch or mouse wheel yields zero translation. Multiply zoom by `scale` around `clientX` and `clientY`. Browser defaults continue unless you call `event.preventDefault?.()`. Call the returned cleanup on unmount.
+Import `bindTrackpad(target, listener, options?)` from `one-touch/dom`. The listener receives a `TrackpadSample` and the original `WheelSample`. Scrolling produces `deltaX` and `deltaY` in CSS pixels (16 per line, 800 per page) with `scale` equal to 1. Ctrl+wheel from a pinch or mouse wheel yields zero translation. Multiply zoom by `scale` around `clientX` and `clientY`. Call the returned cleanup on unmount.
 
 Import `consumeScroll` from `one-touch/dom` or `@one-touch/dom`. Use `accepts: (_, delta) => consumeScroll(element, delta, 'y')` on a scroll candidate. It updates the scroll offset synchronously and returns consumed finger movement in CSS pixels. Omit the axis to follow the dominant direction or pass `'x'` or `'y'` to yield perpendicular drags. It suppresses cross-axis jitter while scrolling and passes excess movement to the next candidate at an edge. Use nonnegative scroll offsets, disable smooth scrolling and set `touchAction: 'none'` for manual coordination. Apply the scroll only once. For browser-controlled vertical scrolling, set `pan-y` before contact and reserve vertical movement in the router’s `native` callback.
 
 `consumeScroll` chooses x on a tie. It accumulates fractional CSS pixels per element and axis, returning excess only at the geometric edge. Pass the original router delta to each scroller. Each press starts fresh, even for a late parent. Stationary moves retain fractions. External scrolling replaces the cached position. Outside the router, send a zero vector once at the start of each press.
+
+## Shared elements and capture
+
+For horizontal rows, set `pan-y pinch-zoom` before contact and check ancestor policies. The latest explicit binding wins. Removing it restores the previous active policy, then the original inline style after the last removal. Omitted options have no effect. Cleanup preserves external style changes. Invalid pointer releases cancel the active gesture. After dispatch, even on errors, only contacts still active in the session retain capture.
+
+When a bare session rejects a release or cancellation during coordinate mapping, `bindGesture` resets the stale contacts and rethrows the original error. If `onInput` throws after a partial release was accepted, the remaining contacts stay active.
+
+## Wheel and mouse input
+
+Both `bindWheel` and `bindTrackpad` accept a third argument of type `WheelOptions`. Listeners are passive by default. If an existing handler calls `preventDefault`, pass `{ passive: false }` and call `event.preventDefault?.()` only when `event.cancelable === true`.
+
+A mouse drag is canceled on element or window blur, a context menu, or a move whose `buttons` mask reports the primary button released. Capture is released. Missing button data and pen or touch moves do not trigger this check.

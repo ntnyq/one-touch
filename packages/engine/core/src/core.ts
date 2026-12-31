@@ -1,5 +1,5 @@
 import { INPUT_TYPE } from './constants.ts'
-import { resolveFrame } from './session.ts'
+import { isFinitePoint, resolveFrame } from './session.ts'
 import type {
   CoreGestureOptions,
   GestureFrame,
@@ -15,8 +15,8 @@ import type {
  * @returns Session input and lifecycle methods.
  * @example
  * ```typescript
- * import { createGesture, INPUT_TYPE } from 'one-touch/core'
- * const gesture = createGesture({ onInput: frame => console.log(frame.center) })
+ * import { createSession, INPUT_TYPE } from 'one-touch/core'
+ * const gesture = createSession({ onInput: frame => console.log(frame.center) })
  * const point = { id: 0, x: 10, y: 20 }
  * gesture.feed({ type: INPUT_TYPE.start, timeStamp: 0, points: [point], changedPoints: [point] })
  * gesture.destroy()
@@ -49,7 +49,7 @@ export function createGesture<TRaw = unknown>(
       return undefined
     }
 
-    return accept(mapPoint ? projectInput(input, mapPoint) : input)
+    return accept(prepareInput(input, mapPoint))
   }
 
   function cancel() {
@@ -196,4 +196,28 @@ function projectInput<TRaw>(
     points: input.points.map(project),
     changedPoints: input.changedPoints.map(project),
   }
+}
+
+/**
+ * Reject malformed raw coordinates before invoking application mapping code.
+ * @param input - Both lists may contribute to the frame center.
+ * @param mapPoint - Optional projection applied after raw validation.
+ * @returns The original input or its projected snapshot.
+ */
+function prepareInput<TRaw>(
+  input: GestureInput<TRaw>,
+  mapPoint: CoreGestureOptions<TRaw>['mapPoint'],
+) {
+  if (!Number.isFinite(input.timeStamp)) {
+    throw new RangeError('Invalid timestamp')
+  }
+
+  if (
+    !input.points.every(isFinitePoint)
+    || !input.changedPoints.every(isFinitePoint)
+  ) {
+    throw new RangeError('Invalid coordinates')
+  }
+
+  return mapPoint ? projectInput(input, mapPoint) : input
 }

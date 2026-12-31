@@ -14,18 +14,18 @@
 
 以下成员可从 `@one-touch/core` 或 `one-touch/core` 导入。
 
-- **函数** `createGesture`、`normalizeTouch`
+- **函数** `createGesture`、`createSession`、`normalizeTouch`
 - **常量** `INPUT_TYPE`
 - **类型** `CoreGestureOptions`、`GestureFrame`、`GestureInput`、`GestureInstance`、`GestureOptions`、`InputType`、`Point`、`TouchEventLike`、`TouchPoint`
 
-此处的 `GestureOptions` 是 `CoreGestureOptions` 的别名。`createGesture()` 返回 `GestureInstance` 会话。需要内置手势回调时使用 `one-touch` 根入口。
+只处理输入帧时，从 `one-touch/core` 导入 `createSession` 和 `CoreGestureOptions`。核心入口保留 `createGesture` 和 `GestureOptions` 兼容别名。根入口的 `createGesture` 安装默认预设。需要选择识别器时，从 `one-touch/manager` 导入 `createManager`。
 
 ## 示例
 
 ```ts
-import { createGesture } from '@one-touch/core'
+import { createSession } from '@one-touch/core'
 
-const session = createGesture({ onInput: frame => console.log(frame.center) })
+const session = createSession({ onInput: frame => console.log(frame.center) })
 const point = { id: 1, x: 20, y: 40 }
 session.feed({
   type: 'start',
@@ -47,7 +47,7 @@ session.destroy()
 
 ## 接入与升级
 
-基础会话可用 `import type { GestureOptions } from 'one-touch/core'` 声明配置。根入口的同名类型还包含手势回调。
+使用 `import type { CoreGestureOptions } from 'one-touch/core'` 声明会话配置。
 
 [发布检查与兼容性](https://one-touch.ntnyq.dev/zh/develop/release)
 
@@ -56,3 +56,9 @@ session.destroy()
 在 `onInput` 中读取 `TouchPoint.pressure` 和可选的 `TouchPoint.pen`。触控笔的 `tiltX`、`tiltY`、`twist` 以度为单位，`tangentialPressure` 范围为 −1 到 1。DOM 适配器将缺失的笔轴读数设为 0。坐标映射、录制与回放保留这些字段。
 
 嵌套拖动移交时，合成起始帧携带 `GestureInput.isHandoff === true`。通过起始 `GestureFrame` 读取该字段。真实按下时省略。录制和回放保留该标记。
+
+## 输入校验与恢复
+
+`points` 和 `changedPoints` 的 x、y 必须是有限数，最后抬起的触点也适用。直接调用 `feed` 时，非有限坐标或时间戳会在调用 `mapPoint` 前抛出 `RangeError`。映射结果也必须是有限坐标。两个列表可包含同一 ID，活动列表内的 ID 须唯一。基础会话在校验失败时保留上一有效帧，`onInput` 抛错时已接收当前帧。可沿用现有触点继续输入，或调用 `reset()` 清空会话。
+
+宿主抬起或取消时，若坐标或时间戳为非有限数，或活动 ID 重复，`normalizeTouch` 返回触点列表为空的取消帧。任何阶段缺失列表或触点，或列表长度不是非负安全整数时，都会触发取消。会话沿用上一中心，管理器清理待确认的识别任务，`rawEvent` 保留宿主事件。插件或回调抛错时，管理器清理会话并重新抛出原异常。

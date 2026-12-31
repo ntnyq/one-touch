@@ -108,3 +108,9 @@ TypeScript、原生 UTS 和 WXS 在移除触点前计算最终坐标。双指横
 ## uni-app x UTS {#uts}
 
 uni-app x 从 `@one-touch/miniprogram` 包根目录复制 `native.uts`，在本地导入 `NativeGesture` 和 `NativeOptions`。构造函数第二个参数可传入 `new NativeOptions()`。默认值为 `tapDuration` 250 ms、`holdDelay` 500 ms、`panThreshold` 8 px、`swipeDistance` 30 px、`swipeDuration` 500 ms、`swipeVelocity` 0.3 px/ms。各项使用非负有限数值。向 `feed(phase, event)` 传入两组触点，隐藏时调用 `cancel()`，卸载时调用 `destroy()`。
+
+## 中断处理
+
+宿主抬起或取消时，若坐标或时间戳为非有限数，或活动 ID 重复，`normalizeTouch` 返回触点列表为空的取消帧。任何阶段缺失列表或触点，或列表长度不是非负安全整数时，都会触发取消。会话沿用上一中心，管理器清理待确认的识别任务，`rawEvent` 保留宿主事件。插件或回调抛错时，管理器清理会话并重新抛出原异常。
+
+转发全部四类事件。页面隐藏时调用 `cancel()`，卸载时销毁实例。小游戏解绑会移除监听并调用 `cancel()`，移除抛错时也执行取消。DOM 解绑执行静默重置。

@@ -6,9 +6,9 @@
 
 以下成员可从 `@one-touch/vue` 或 `one-touch/vue` 导入。
 
-- **函数** `useGesture`
+- **函数** `useGesture`、`usePluginGesture`
 - **指令** `vGesture`
-- **类型** `UseGestureOptions`、`GestureBinding`
+- **类型** `UseGestureOptions`、`PluginGestureOptions`、`GestureBinding`
 
 `useGesture()` 也支持无参调用。返回值中的 `GestureBinding.ref` 可用作 Vue 模板引用，传入 `null` 或非元素组件实例时解除绑定。
 
@@ -86,3 +86,27 @@ Taro Vue 和 uni-app 使用 `useGesture(options)` 返回的 `handlers`，分别�
 使用应用已安装的 Vue 3.3 及以上的 3.x 版本。浏览器模板中，每个交互区域在返回的 ref 与 `vGesture` 之间选择一种绑定方式，避免重复输入。
 
 [发布检查与兼容性](../develop/release.md)
+
+## 配置稳定性
+
+更换回调、调整选项字段顺序或用新数组按原顺序传入相同插件实例时，保留触点和计时器。替换 `mapPoint`、插件实例或阈值时，绑定会静默重建管理器。插件和规则的顺序参与比较。切换浏览器目标会静默重置旧绑定。需要回滚界面时，在解绑前调用 `gesture.cancel()`。
+
+## 按需注册识别器
+
+React 和 Vue 的 `useGesture` 使用默认预设。用 `usePluginGesture` 按需注册时，传入引用稳定的 `plugins` 元组。`PluginGestureOptions` 根据元组推导回调和组合规则名称。按默认阈值，仅注册 Tap 时移动 9 px 仍可触发点击。加入 Pan 后，中间移动事件可使点击失效。
+
+```ts
+import { createTap } from 'one-touch/recognizers'
+import { usePluginGesture } from 'one-touch/vue'
+
+const plugins = [createTap()] as const
+
+export function useTapSurface() {
+  return usePluginGesture({
+    plugins,
+    onTap: event => console.log(event.center),
+  })
+}
+```
+
+只更新回调时复用插件实例可保留活动触点。替换插件或改变顺序会重建管理器并清理定时器。重复名称会在安装时抛错。每次挂载独立维护状态。需要访问有类型推导的 `extensions` 时，直接使用 `createManager` 管理实例。

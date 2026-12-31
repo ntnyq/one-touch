@@ -19,12 +19,13 @@ async function check(shouldCheckFrameworks: boolean) {
   const imports: string[] = []
   const loaded = new Map<string, Record<string, unknown>>()
 
-  if (!shouldCheckFrameworks) {
-    const consumer = join(root, 'consumer.ts')
+  const filename = shouldCheckFrameworks
+    ? 'frameworkConsumer.ts'
+    : 'consumer.ts'
+  const consumer = join(root, filename)
 
-    copyFileSync(new URL('./consumer.ts', import.meta.url), consumer)
-    imports.push(consumer)
-  }
+  copyFileSync(new URL(filename, import.meta.url), consumer)
+  imports.push(consumer)
 
   for (const [name, { values, types }] of Object.entries(api)) {
     if (/\/(react|vue)$/.test(name) !== shouldCheckFrameworks) {
@@ -61,6 +62,10 @@ async function check(shouldCheckFrameworks: boolean) {
   }
 
   if (!shouldCheckFrameworks) {
+    assert.equal(
+      loaded.get('one-touch/core')?.['createSession'],
+      loaded.get('one-touch/core')?.['createGesture'],
+    )
     assert.equal(
       loaded.get('one-touch')?.['createGesture'],
       loaded.get('one-touch/recognizers')?.['createBasicGesture'],

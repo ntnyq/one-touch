@@ -44,3 +44,7 @@ function isTouch(event: BaseEventOrig): event is ITouchEvent {
 ```
 
 For example use `onTouchStart={event => isTouch(event) && handlers.onTouchStart(event)}`. Register `useDidHide(() => gesture.cancel())` from `@tarojs/taro` in the page. Leave the DOM ref detached.
+
+Changing callbacks, reordering option fields or creating a new array with the same plugin instances in the same order preserves contacts and timers. Replacing `mapPoint`, a plugin instance or a threshold silently reinstalls the manager. Plugin order and rule order matter. Switching browser targets silently resets the old binding. Call `gesture.cancel()` before detaching if the UI needs a rollback callback.
+
+Import `usePluginGesture` from `one-touch/react` and `createTap` from `one-touch/recognizers`. Define `const plugins = [createTap()] as const` outside render and call `usePluginGesture({ plugins, onTap: event => console.log(event.center) })`. Tap alone can accept a 9 px move that Pan would suppress. Replacing plugins clears the session.

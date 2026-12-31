@@ -6,8 +6,8 @@
 
 ## 导出
 
-- **函数** `createBinding`
-- **类型** `GestureBinding`、`UseGestureOptions`
+- **函数** `createBinding`、`createPluginBinding`
+- **类型** `GestureBinding`、`UseGestureOptions`、`PluginGestureOptions`
 
 控制器提供 `binding: GestureBinding`、`update(options)` 和 `dispose()`。`update` 接收 `UseGestureOptions`。
 
@@ -39,3 +39,24 @@ export function mount(element: HTMLElement) {
 自定义适配器需直接安装 `@one-touch/bindings`。组件重新渲染时复用控制器，卸载时调用 `dispose()`。
 
 [发布检查与兼容性](https://one-touch.ntnyq.dev/zh/develop/release)
+
+## 配置稳定性
+
+更换回调、调整选项字段顺序或用新数组按原顺序传入相同插件实例时，保留触点和计时器。替换 `mapPoint`、插件实例或阈值时，绑定会静默重建管理器。插件和规则的顺序参与比较。切换浏览器目标会静默重置旧绑定。需要回滚界面时，在解绑前调用 `gesture.cancel()`。
+
+## 按需注册识别器
+
+自定义适配器可使用 `createPluginBinding<typeof plugins>()`，配置类型为 `PluginGestureOptions<typeof plugins>`。每次更新都需传入元组。
+
+```ts
+import { createPluginBinding } from '@one-touch/bindings'
+import { createTap } from '@one-touch/recognizers'
+
+const plugins = [createTap()] as const
+const controller = createPluginBinding<typeof plugins>()
+controller.update({ plugins, onTap: event => console.log(event.center) })
+controller.binding.ref(document.body)
+controller.dispose()
+```
+
+只更新回调时复用插件实例可保留活动触点。替换插件或改变顺序会重建管理器并清理定时器。重复名称会在安装时抛错。每次挂载独立维护状态。需要访问有类型推导的 `extensions` 时，直接使用 `createManager` 管理实例。

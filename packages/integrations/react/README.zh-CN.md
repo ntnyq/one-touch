@@ -8,8 +8,8 @@
 
 以下成员可从 `@one-touch/react` 或 `one-touch/react` 导入。
 
-- **函数** `useGesture`
-- **类型** `UseGestureOptions`、`GestureBinding`
+- **函数** `useGesture`、`usePluginGesture`
+- **类型** `UseGestureOptions`、`PluginGestureOptions`、`GestureBinding`
 
 `useGesture` 接收 `UseGestureOptions`，返回包含 `ref`、`handlers` 和 `gesture` 的 `GestureBinding`。
 
@@ -60,3 +60,45 @@ export function Surface() {
 项目需安装 React 18 或 19 作为对等依赖。TypeScript 项目的 `@types/react` 与 React 主版本保持一致。可从 `one-touch/react` 或 `@one-touch/react` 导入 Hook。
 
 [发布检查与兼容性](https://one-touch.ntnyq.dev/zh/develop/release)
+
+## 配置稳定性
+
+更换回调、调整选项字段顺序或用新数组按原顺序传入相同插件实例时，保留触点和计时器。替换 `mapPoint`、插件实例或阈值时，绑定会静默重建管理器。插件和规则的顺序参与比较。切换浏览器目标会静默重置旧绑定。需要回滚界面时，在解绑前调用 `gesture.cancel()`。
+
+组件状态更新时，保持坐标系和附加识别器稳定。
+
+```tsx
+import type { Point } from 'one-touch'
+import { useGesture } from 'one-touch/react'
+import { createEdgeSwipe } from 'one-touch/recognizers'
+import { useCallback, useMemo } from 'react'
+
+export function useRow(left: number) {
+  const mapPoint = useCallback(
+    ({ x, y }: Point) => ({ x: x - left, y }),
+    [left],
+  )
+  const plugins = useMemo(() => [createEdgeSwipe()] as const, [])
+  return useGesture({ mapPoint, plugins })
+}
+```
+
+## 按需注册识别器
+
+React 和 Vue 的 `useGesture` 使用默认预设。用 `usePluginGesture` 按需注册时，传入引用稳定的 `plugins` 元组。`PluginGestureOptions` 根据元组推导回调和组合规则名称。按默认阈值，仅注册 Tap 时移动 9 px 仍可触发点击。加入 Pan 后，中间移动事件可使点击失效。
+
+```ts
+import { usePluginGesture } from 'one-touch/react'
+import { createTap } from 'one-touch/recognizers'
+
+const plugins = [createTap()] as const
+
+export function useTapSurface() {
+  return usePluginGesture({
+    plugins,
+    onTap: event => console.log(event.center),
+  })
+}
+```
+
+只更新回调时复用插件实例可保留活动触点。替换插件或改变顺序会重建管理器并清理定时器。重复名称会在安装时抛错。每次挂载独立维护状态。需要访问有类型推导的 `extensions` 时，直接使用 `createManager` 管理实例。

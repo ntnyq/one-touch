@@ -127,3 +127,13 @@ export default {
 ```
 
 Updates emit `pan`, `longPress` or `transform`. On the last lift the first matching result wins in this order: `transformEnd` after two contacts, `longPressEnd` after a hold, `tap` within the tap limits, `swipe` when all swipe limits pass, then `panEnd` for a drag or `end` otherwise. Cancellation or a third contact emits `cancel` during active input.
+
+For horizontal rows, set `pan-y pinch-zoom` before contact and check ancestor policies. The latest explicit binding wins. Removing it restores the previous active policy, then the original inline style after the last removal. Omitted options have no effect. Cleanup preserves external style changes. When a bare session rejects a release or cancellation during coordinate mapping, `bindGesture` resets the stale contacts and rethrows the original error. If `onInput` throws after a partial release was accepted, the remaining contacts stay active. Invalid pointer releases cancel the active gesture. After dispatch, even on errors, only contacts still active in the session retain capture.
+
+`normalizeTouch` converts an invalid release or cancellation to an empty cancel frame when coordinates or time are nonfinite or active IDs repeat. A missing list or contact, or a list length outside the nonnegative safe integer range, triggers cancellation in any phase. The session reuses its last center, clears pending recognition and retains the host event in `rawEvent`. A manager clears its session and rethrows the original plugin or callback error.
+
+## Wheel and mouse input
+
+Both `bindWheel` and `bindTrackpad` accept a third argument of type `WheelOptions`. Listeners are passive by default. If an existing handler calls `preventDefault`, pass `{ passive: false }` and call `event.preventDefault?.()` only when `event.cancelable === true`.
+
+A mouse drag is canceled on element or window blur, a context menu, or a move whose `buttons` mask reports the primary button released. Capture is released. Missing button data and pen or touch moves do not trigger this check.

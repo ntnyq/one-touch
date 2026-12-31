@@ -1,7 +1,8 @@
 <script setup lang="ts">
+import { defaultDocument, useEventListener } from '@vueuse/core'
 import type { GestureInstance } from 'one-touch'
 import { onBeforeUnmount, onMounted, useTemplateRef } from 'vue'
-import { mountSurface } from '../../../examples/vanilla/playground.ts'
+import { mountSurface } from '../../../../examples/vanilla/playground.ts'
 
 /**
  * One binding per mounted input area.
@@ -19,31 +20,27 @@ const props = defineProps<{
 /**
  * Capture input on the stationary wrapper.
  */
-const surface = useTemplateRef<HTMLDivElement>('surface')
-let dispose: (() => void) | undefined
+const surfaceRef = useTemplateRef<HTMLDivElement>('surface')
 
 /**
  * Roll back unfinished interaction when the page loses focus.
  */
-function cancel() {
+function cancelGesture() {
   props.gesture.cancel()
 }
 
-onMounted(() => {
-  if (surface.value) {
-    dispose = mountSurface(surface.value, props.gesture, props.action)
-    window.addEventListener('blur', cancel)
-    document.addEventListener('visibilitychange', cancel)
-  }
-})
+useEventListener('blur', cancelGesture)
+useEventListener(defaultDocument, 'visibilitychange', cancelGesture)
 
-onBeforeUnmount(() => {
-  window.removeEventListener('blur', cancel)
-  document.removeEventListener('visibilitychange', cancel)
-  dispose?.()
+onMounted(() => {
+  if (surfaceRef.value) {
+    onBeforeUnmount(mountSurface(surfaceRef.value, props.gesture, props.action))
+  }
 })
 </script>
 
 <template>
-  <div ref="surface"><slot /></div>
+  <div ref="surface">
+    <slot />
+  </div>
 </template>

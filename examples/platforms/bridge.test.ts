@@ -3,16 +3,19 @@ import { readFileSync } from 'node:fs'
 import { stripTypeScriptTypes } from 'node:module'
 import { runInNewContext } from 'node:vm'
 import type { GestureFrame } from 'one-touch'
-import { expect, it } from 'vitest'
+import { beforeAll, expect, it } from 'vitest'
 import type { page } from './page.ts'
 
 const read = (file: string) =>
   readFileSync(`examples/platforms/dist/${file}`, 'utf8')
 
-it('runs the built native pages and the uni-app x snapshot bridge', checkBridge)
+beforeAll(() => {
+  execFileSync(process.execPath, ['examples/buildPlatforms.ts'])
+})
+
+it('runs the uni-app x snapshot bridge', checkBridge)
 
 function checkBridge() {
-  execFileSync(process.execPath, ['examples/buildPlatforms.ts'])
   const touch = {
     identifier: 0,
     clientX: 30,
@@ -28,21 +31,6 @@ function checkBridge() {
     setTimeout,
     clearTimeout,
     console,
-  }
-
-  for (const host of ['kuaishou', 'baidu']) {
-    let registered = false
-
-    runInNewContext(read(`${host}/index.js`), {
-      ...runtime,
-      Page(config: typeof page) {
-        registered = true
-        config.onLoad()
-        expect(config.start(event)?.center.x).toBe(30)
-        config.onUnload()
-      },
-    })
-    expect(registered).toBe(true)
   }
 
   const source = read('uni-app-x/pages/input.uts').replace(
@@ -96,7 +84,15 @@ function checkBridge() {
       ],
     })?.center.x,
   ).toBe(65)
+  expect(JSON.parse(bridge.document.body.textContent)).toMatchObject({
+    x: 35,
+    y: 0,
+  })
   bridge.hideSurface()
+  expect(JSON.parse(bridge.document.body.textContent)).toMatchObject([
+    'cancel',
+    expect.anything(),
+  ])
   expect(send('move')).toBeUndefined()
   send('start')
   expect(
@@ -110,3 +106,74 @@ function checkBridge() {
   bridge.disposeSurface()
   expect(send('start')).toBeUndefined()
 }
+
+function pageInput(timeStamp: number, clientX: number) {
+  const point = {
+    identifier: 1,
+    clientX,
+    clientY: 10,
+  }
+
+  return {
+    timeStamp,
+    touches: [point],
+    changedTouches: [point],
+  }
+}
+
+it.each([
+  ['kuaishou', 'ksml'],
+  ['baidu', 'swan'],
+] as const)(
+  'replays the generated %s page through its template bindings',
+  (host, extension) => {
+    const template = read(`${host}/index.${extension}`)
+    const movements: unknown[] = []
+
+    runInNewContext(read(`${host}/index.js`), {
+      setTimeout,
+      clearTimeout,
+      console: {
+        log: (value: unknown) => movements.push(value),
+      },
+      Page(config: typeof page) {
+        for (const phase of ['start', 'move', 'end', 'cancel']) {
+          expect(template).toContain(`bindtouch${phase}="${phase}"`)
+        }
+
+        const first = {}
+        const second = {}
+
+        config.onLoad.call(first)
+        config.onLoad.call(second)
+        config.start.call(first, pageInput(0, 5))
+        config.start.call(second, pageInput(0, 20))
+        config.onHide.call(first)
+        expect(config.move.call(first, pageInput(30, 55))).toBeUndefined()
+        config.move.call(second, pageInput(30, 55))
+        expect(movements).toMatchObject([
+          {
+            x: 35,
+            y: 0,
+          },
+        ])
+        config.cancel.call(second, {
+          ...pageInput(40, 55),
+          touches: [],
+        })
+        expect(config.move.call(second, pageInput(50, 80))).toBeUndefined()
+        config.start.call(first, pageInput(60, 5))
+        expect(
+          config.end.call(first, {
+            ...pageInput(80, 5),
+            touches: [],
+          })?.isLast,
+        ).toBe(true)
+        config.onUnload.call(first)
+        config.onUnload.call(second)
+        expect(config.start.call(first, pageInput(90, 5))).toBeUndefined()
+      },
+    })
+    expect(movements).toHaveLength(1)
+  },
+)

@@ -1,6 +1,6 @@
 import type { GestureInstance } from '@one-touch/core'
 import type { BindGestureOptions, GestureTarget } from '@one-touch/dom'
-import type { PluginRegistration } from '@one-touch/manager'
+import type { ManagerOptions, PluginRegistration } from '@one-touch/manager'
 import type { createTouchHandlers } from '@one-touch/miniprogram'
 import type { GestureOptions } from '@one-touch/recognizers'
 
@@ -31,3 +31,20 @@ export interface GestureBinding<TRaw = unknown> {
    */
   readonly ref: (element: GestureTarget | null) => void
 }
+
+/**
+ * Options inferred solely from explicitly registered plugins.
+ */
+export type PluginGestureOptions<
+  TPlugins extends readonly PluginRegistration[],
+  TRaw = unknown,
+> = ManagerOptions<TPlugins, TRaw> & BindGestureOptions
+
+/**
+ * Lifecycle fields common to preset and explicit registrations.
+ */
+export type BindingSettings<TRaw> = {
+  [K in 'plugins' | 'clock' | 'trace' | 'rules' | 'onInput' | 'mapPoint']?:
+    | ManagerOptions<readonly PluginRegistration[], TRaw>[K]
+    | undefined
+} & BindGestureOptions

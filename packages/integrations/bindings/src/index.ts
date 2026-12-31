@@ -1,2 +1,7 @@
 export { createBinding } from './core.ts'
-export type { GestureBinding, UseGestureOptions } from './types.ts'
+export { createPluginBinding } from './controller.ts'
+export type {
+  PluginGestureOptions,
+  GestureBinding,
+  UseGestureOptions,
+} from './types.ts'

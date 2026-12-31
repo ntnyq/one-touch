@@ -68,9 +68,9 @@ test('changes the carousel by one slide and rolls back cancellation', async ({
     x: 50,
     y: 100,
   })
-  await expect(page.locator('.stage')).toHaveClass(/dragging/)
+  await expect(page.locator('.stage')).toContainClass('is-dragging')
   await driver.cancel()
-  await expect(page.locator('.stage')).not.toHaveClass(/dragging/)
+  await expect(page.locator('.stage')).not.toContainClass('is-dragging')
   await expect(output).toContainText('2 /')
 })
 
@@ -247,4 +247,119 @@ test('compares a custom recognizer against the preset and retains its policy', a
       exact: true,
     }),
   ).toBeChecked()
+})
+
+test('rolls back an interrupted swipe and requires explicit deletion', async ({
+  page,
+  drive,
+}) => {
+  await page
+    .getByRole('button', {
+      name: 'Swipe to delete',
+    })
+    .click()
+  const rows = page.locator('.slide-row')
+  const count = await rows.count()
+  const row = rows.first()
+  const driver = await drive(row.locator('.row-content'))
+
+  await driver.press({
+    x: 180,
+    y: 32,
+  })
+  await driver.move({
+    x: 75,
+    y: 32,
+  })
+  await expect(row).toContainClass('is-dragging')
+  await driver.cancel()
+  await expect(row).not.toContainClass('is-dragging')
+  await expect(row.locator('.delete')).toBeDisabled()
+  await expect(row.locator('.front')).toHaveCSS(
+    'transform',
+    'matrix(1, 0, 0, 1, 0, 0)',
+  )
+  await expect(rows).toHaveCount(count)
+
+  await row
+    .getByRole('button', {
+      name: 'Actions for Alpine lake',
+    })
+    .click()
+  await row
+    .getByRole('button', {
+      name: 'Delete',
+    })
+    .click()
+  await expect(rows).toHaveCount(count - 1)
+  await page
+    .getByRole('button', {
+      name: 'Undo delete',
+    })
+    .click()
+  await expect(rows).toHaveCount(count)
+  await expect(rows.first()).toContainText('Alpine lake')
+})
+
+test('uses the VitePress locale for scene controls and inspector messages', async ({
+  page,
+}) => {
+  await page.goto('/zh/guide/playground.html')
+  const lab = page.locator('.touch-lab')
+
+  await expect(
+    lab.getByRole('button', {
+      name: '放大',
+    }),
+  ).toBeEnabled()
+  await lab
+    .getByRole('button', {
+      name: '滑动删除',
+    })
+    .click()
+  await expect(
+    lab.getByRole('button', {
+      name: '操作 雪山湖畔',
+    }),
+  ).toBeVisible()
+  await lab.getByPlaceholder('录制 JSON').fill('{')
+  await lab
+    .getByRole('button', {
+      name: '载入',
+    })
+    .click()
+  await expect(lab.getByRole('alert')).toContainText('录制或对比文件无效')
+})
+
+test('cancels pending drags on blur and visibility changes', async ({
+  page,
+  drive,
+}) => {
+  await page
+    .getByRole('button', {
+      name: 'Carousel',
+    })
+    .click()
+  const driver = await drive(page.locator('.carousel'))
+  const stage = page.locator('.stage')
+
+  for (const event of ['blur', 'visibilitychange']) {
+    await driver.press({
+      x: 250,
+      y: 100,
+    })
+    await driver.move({
+      x: 50,
+      y: 100,
+    })
+    await expect(stage).toContainClass('is-dragging')
+    await page.evaluate(type => {
+      const target = type === 'blur' ? window : document
+
+      target.dispatchEvent(new Event(type))
+    }, event)
+    await expect(stage).not.toContainClass('is-dragging')
+    await expect(page.locator('.tools output')).toContainText('1 /')
+    await driver.cancel()
+  }
 })

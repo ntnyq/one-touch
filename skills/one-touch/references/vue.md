@@ -59,3 +59,7 @@ Register `useDidHide(() => gesture.cancel())` from `@tarojs/taro` or `onHide(() 
 For native UTS, check whether the installed `@one-touch/miniprogram` ships `native.uts`. Copy it beside the page, import `NativeGesture` from `./native.uts` and construct it once with a motion callback. Forward each phase and original touch event to `gesture.feed(phase, event)`. Cancel on hide and destroy on unload.
 
 For uni-app x with the JavaScript preset, keep the manager in a local WebView. Forward serializable UTS snapshots with both touch lists, stable IDs, client coordinates, phase and millisecond timestamp in order. Forward hide as cancellation. See [custom input](platforms.md) for the event shape.
+
+Changing callbacks, reordering option fields or creating a new array with the same plugin instances in the same order preserves contacts and timers. Replacing `mapPoint`, a plugin instance or a threshold silently reinstalls the manager. Plugin order and rule order matter. Switching browser targets silently resets the old binding. Call `gesture.cancel()` before detaching if the UI needs a rollback callback.
+
+Import `usePluginGesture` from `one-touch/vue` and `createTap` from `one-touch/recognizers`. Define `const plugins = [createTap()] as const` outside render and call `usePluginGesture({ plugins, onTap: event => console.log(event.center) })`. Tap alone can accept a 9 px move that Pan would suppress. Replacing plugins clears the session.

@@ -1,4 +1,6 @@
+import type { Point } from '@one-touch/core'
 import { createGesture } from '@one-touch/core'
+import { createGesture as preset } from 'one-touch'
 import { expect, it, vi } from 'vitest'
 import {
   bindTrackpad,
@@ -161,6 +163,8 @@ it('tracks only active pointers without capture support and ignores duplicate do
   const unbind = bindGesture(withoutCapture, gesture)
 
   expect([...target.listeners.keys()].toSorted()).toStrictEqual([
+    'blur',
+    'contextmenu',
     'lostpointercapture',
     'pointercancel',
     'pointerdown',
@@ -660,4 +664,411 @@ it('converts scrolling and anchored pinch, ignores malformed input and detaches'
   stop()
   expect(target.listeners.size).toBe(0)
   expect(listener).toHaveBeenCalledTimes(4)
+})
+
+it('releases before propagating a pan error and accepts the same id again', () => {
+  const target = createElement()
+  const error = new RangeError('application')
+  const tap = vi.fn<() => void>()
+  const cancel = vi.fn<() => void>()
+  const gesture = preset({
+    onPan() {
+      throw error
+    },
+    onPanCancel: cancel,
+    onTap: tap,
+  })
+  const unbind = bindGesture(target, gesture)
+
+  target.emit('pointerdown')
+  let thrown: unknown
+
+  try {
+    target.listeners.get('pointermove')?.({
+      pointerId: 1,
+      clientX: 30,
+      clientY: 4,
+      timeStamp: 10,
+    })
+  } catch (caught) {
+    thrown = caught
+  }
+
+  expect(thrown).toBe(error)
+  expect(target.releasePointerCapture).toHaveBeenCalledOnce()
+
+  expect(gesture.getState()).toBeUndefined()
+  target.emit('lostpointercapture')
+  expect(cancel).not.toHaveBeenCalled()
+  target.emit('pointerdown')
+  target.emit('pointerup')
+  expect(tap).toHaveBeenCalledOnce()
+  unbind()
+  gesture.destroy()
+})
+
+it.each([true, false])(
+  'cancels malformed releases with pointer support %s',
+  pointer => {
+    const target = createElement(pointer)
+    const phases: string[] = []
+    const gesture = createGesture({
+      onInput: frame => phases.push(frame.type),
+    })
+    const unbind = bindGesture(target, gesture)
+
+    malformedRelease(target, pointer)
+    expect(target.releasePointerCapture).toHaveBeenCalledTimes(Number(pointer))
+    expect(phases).toStrictEqual(['start', 'cancel'])
+    expect(gesture.getState()).toBeUndefined()
+    unbind()
+  },
+)
+
+function malformedRelease(
+  target: ReturnType<typeof createElement>,
+  pointer: boolean,
+) {
+  if (pointer) {
+    target.emit('pointerdown')
+    target.listeners.get('pointerup')?.({
+      pointerId: 1,
+      clientX: NaN,
+      clientY: 0,
+      timeStamp: 10,
+    })
+  } else {
+    const point = {
+      identifier: 1,
+      clientX: 0,
+      clientY: 0,
+    }
+
+    target.listeners.get('touchstart')?.({
+      touches: [point],
+      changedTouches: [point],
+      timeStamp: 0,
+    })
+    target.listeners.get('touchend')?.({
+      touches: [],
+      changedTouches: [
+        {
+          ...point,
+          clientX: Infinity,
+        },
+      ],
+      timeStamp: 10,
+    })
+  }
+}
+
+it.each([
+  [0, 1, 'none'],
+  [1, 0, 'pan-y'],
+] as const)(
+  'restores explicit policies when removing binding %i first',
+  (first, last, expected) => {
+    const target = createElement()
+    const a = bindGesture(target, createGesture(), {
+      touchAction: 'pan-y',
+    })
+    const b = bindGesture(target, createGesture(), {
+      touchAction: 'none',
+    })
+    const implicit = bindGesture(target, createGesture())
+    const cleanup = [a, b] as const
+
+    cleanup[first]()
+    cleanup[first]()
+    expect(target.style.touchAction).toBe(expected)
+    cleanup[last]()
+    expect(target.style.touchAction).toBe('auto')
+    implicit()
+    const remove = bindGesture(target, createGesture(), {
+      touchAction: 'none',
+    })
+
+    target.style.touchAction = 'pan-x'
+    remove()
+    expect(target.style.touchAction).toBe('pan-x')
+  },
+)
+
+it.each(['destroy', 'reset', 'disable'] as const)(
+  'releases immediately on synchronous %s',
+  operation => {
+    const target = createElement()
+    const onInput = vi.fn<() => void>()
+    const gesture = createGesture({
+      onInput,
+    })
+
+    onInput.mockImplementationOnce(() => gesture[operation]())
+    const unbind = bindGesture(target, gesture)
+
+    target.emit('pointerdown')
+    expect(target.releasePointerCapture).toHaveBeenCalledOnce()
+    target.emit('lostpointercapture')
+    unbind()
+    expect(target.releasePointerCapture).toHaveBeenCalledOnce()
+  },
+)
+
+it('retains a bare session and its capture after an input callback fails', () => {
+  const target = createElement()
+  const onInput = vi.fn<() => void>().mockImplementationOnce(() => {
+    throw new Error('input')
+  })
+  const gesture = createGesture({
+    onInput,
+  })
+  const unbind = bindGesture(target, gesture)
+
+  expect(() => target.emit('pointerdown')).toThrow('input')
+  expect(gesture.getState()?.points[0]?.id).toBe(1)
+  expect(target.releasePointerCapture).not.toHaveBeenCalled()
+  target.emit('pointerup')
+  expect(target.releasePointerCapture).toHaveBeenCalledOnce()
+  unbind()
+})
+
+it('cancels a pinch once on a single pointer interruption', () => {
+  const target = createElement()
+  const onPinchCancel = vi.fn<() => void>()
+  const onPinchEnd = vi.fn<() => void>()
+  const onTap = vi.fn<() => void>()
+  const gesture = preset({
+    onPinchCancel,
+    onPinchEnd,
+    onTap,
+  })
+  const unbind = bindGesture(target, gesture)
+
+  target.emit('pointerdown')
+  target.listeners.get('pointerdown')?.({
+    pointerId: 2,
+    clientX: 30,
+    clientY: 4,
+    timeStamp: 10,
+  })
+  target.listeners.get('pointermove')?.({
+    pointerId: 2,
+    clientX: 60,
+    clientY: 4,
+    timeStamp: 20,
+  })
+  target.emit('pointercancel')
+  target.emit('lostpointercapture', 2)
+  target.emit('pointerup', 2)
+  expect(target.releasePointerCapture).toHaveBeenCalledTimes(2)
+  expect(onPinchCancel).toHaveBeenCalledOnce()
+  expect(onPinchEnd).not.toHaveBeenCalled()
+  expect(onTap).not.toHaveBeenCalled()
+  target.emit('pointerdown', 2)
+  target.emit('pointerup', 2)
+  expect(onTap).toHaveBeenCalledOnce()
+  unbind()
+  gesture.destroy()
+})
+
+it.each(['blur', 'contextmenu', 'window', 'buttons'] as const)(
+  'interrupts a mouse drag on %s only once',
+  reason => {
+    const host = createElement()
+    const target = {
+      ...createElement(),
+      ownerDocument: {
+        defaultView: host,
+      },
+    }
+    const frames: string[] = []
+    const gesture = createGesture({
+      onInput: frame => frames.push(frame.type),
+    })
+    const stop = bindGesture(target, gesture)
+
+    target.emit('pointerdown')
+    target.emit('pointermove')
+
+    const interrupt = {
+      window: () => host.emit('blur'),
+      blur: () => target.emit('blur'),
+      contextmenu: () => target.emit('contextmenu'),
+      buttons() {
+        return target.listeners.get('pointermove')?.({
+          pointerId: 1,
+          pointerType: 'mouse',
+          buttons: 2,
+        })
+      },
+    }
+
+    interrupt[reason]()
+    target.emit('pointerup')
+    target.emit('lostpointercapture')
+    expect(frames).toStrictEqual(['start', 'move', 'cancel'])
+    expect(target.releasePointerCapture).toHaveBeenCalledOnce()
+    stop()
+    expect(host.listeners.size).toBe(0)
+  },
+)
+
+it.each([
+  ['pen', 0],
+  ['touch', 0],
+  ['mouse', 3],
+] as const)('keeps %s input with buttons %i', (pointerType, buttons) => {
+  const target = createElement()
+  const gesture = createGesture()
+  const stop = bindGesture(target, gesture)
+  const event = {
+    pointerType,
+    buttons,
+    button: 0,
+    pointerId: 1,
+    clientX: 0,
+    clientY: 0,
+    timeStamp: 0,
+  }
+
+  target.listeners.get('pointerdown')?.(event)
+  target.listeners.get('pointermove')?.({
+    ...event,
+    clientX: 12,
+  })
+  expect(gesture.getState()?.center.x).toBe(12)
+  stop()
+})
+
+it.each([
+  [undefined, true],
+  [
+    {
+      passive: false,
+    },
+    false,
+  ],
+] as const)('forwards wheel options %j', (options, passive) => {
+  const target = createElement()
+  const add = vi.spyOn(target, 'addEventListener')
+  const seen: (boolean | undefined)[] = []
+  const stop = bindTrackpad(
+    target,
+    (_, event) => seen.push(event.cancelable),
+    options,
+  )
+
+  expect(add.mock.calls[0]?.slice(2)).toStrictEqual([
+    {
+      passive,
+    },
+  ])
+
+  for (const cancelable of [false, true]) {
+    target.listeners.get('wheel')?.({
+      clientX: 0,
+      clientY: 0,
+      deltaMode: 0,
+      deltaX: 1,
+      deltaY: 2,
+      cancelable,
+    })
+  }
+
+  expect(seen).toStrictEqual([false, true])
+  stop()
+  expect(target.listeners.size).toBe(0)
+})
+
+function rejectedRelease(name: string) {
+  const pointer = name.startsWith('pointer')
+  const target = createElement(pointer)
+  const failure = new RangeError('projection failed')
+  const mapPoint = vi.fn<(point: Point) => Point>(point => point)
+  const gesture = createGesture({
+    mapPoint,
+  })
+  const detach = bindGesture(target, gesture)
+  const point = {
+    identifier: 1,
+    clientX: 3,
+    clientY: 4,
+  }
+
+  function send(phase: string) {
+    if (pointer) {
+      target.emit(phase)
+    } else {
+      target.listeners.get(phase)?.({
+        timeStamp: 10,
+        touches: phase === 'touchstart' ? [point] : [],
+        changedTouches: [point],
+      })
+    }
+  }
+
+  const start = pointer ? 'pointerdown' : 'touchstart'
+
+  return {
+    send,
+    start,
+    target,
+    gesture,
+    failure,
+    detach,
+    releases: pointer ? 1 : 0,
+    mapPoint,
+  }
+}
+
+it.each(['pointerup', 'pointercancel', 'touchend', 'touchcancel'])(
+  'discards a rejected %s without losing the mapping error',
+  name => {
+    const {
+      send,
+      start,
+      target,
+      gesture,
+      failure,
+      detach,
+      releases,
+      mapPoint,
+    } = rejectedRelease(name)
+
+    send(start)
+    expect(gesture.getState()).toBeDefined()
+    mapPoint.mockImplementationOnce(() => {
+      throw failure
+    })
+    expect(() => send(name)).toThrow(
+      expect.toSatisfy(error => error === failure),
+    )
+    expect(gesture.getState()).toBeUndefined()
+    expect(target.releasePointerCapture).toHaveBeenCalledTimes(releases)
+    send(start)
+    expect(gesture.getState()?.isFirst).toBe(true)
+    detach()
+  },
+)
+
+it('keeps the surviving pointer when a partial release callback throws', () => {
+  const target = createElement()
+  const onInput = vi.fn<() => void>()
+  const gesture = createGesture({
+    onInput,
+  })
+  const detach = bindGesture(target, gesture)
+
+  target.emit('pointerdown', 1)
+  target.emit('pointerdown', 2)
+  onInput.mockImplementationOnce(() => {
+    throw new Error('accepted release')
+  })
+  expect(() => target.emit('pointerup', 1)).toThrow('accepted release')
+  expect(gesture.getState()?.points.map(point => point.id)).toStrictEqual([2])
+  expect(target.releasePointerCapture).toHaveBeenCalledTimes(1)
+  target.emit('pointerup', 2)
+  expect(gesture.getState()).toBeUndefined()
+  expect(target.releasePointerCapture).toHaveBeenCalledTimes(2)
+  detach()
 })

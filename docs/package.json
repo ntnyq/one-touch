@@ -8,6 +8,9 @@
     "preview": "vitepress preview"
   },
   "devDependencies": {
+    "@iconify-json/lucide": "catalog:",
+    "@vueuse/core": "catalog:",
+    "unocss": "catalog:",
     "vitepress": "catalog:"
   }
 }

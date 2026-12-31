@@ -1,9 +1,11 @@
 import { createRaceRule } from '@one-touch/manager'
+import type { GestureTrace } from '@one-touch/manager'
 import { definePlugin } from '@one-touch/plugin'
 import { createTestClock } from '@one-touch/test-utils'
 import { createMiniProgramDriver } from '@one-touch/test-utils/miniprogram'
+import { createDefaultPlugins, createTap } from 'one-touch/recognizers'
 import { expect, it, vi } from 'vitest'
-import { createBinding } from '../src/index.ts'
+import { createPluginBinding, createBinding } from '../src/index.ts'
 
 const touch = {
   identifier: 0,
@@ -105,9 +107,19 @@ it('initializes custom plugins on commit and releases them once per mount', () =
     plugins: [plugin],
   })
   expect(setup).toHaveBeenCalledOnce()
+  controller.binding.handlers.onTouchStart(start)
+  controller.update({
+    plugins: [
+      {
+        ...plugin,
+      },
+    ],
+  })
+  expect(controller.binding.gesture.getState()).toBeUndefined()
+  expect(setup).toHaveBeenCalledTimes(2)
   controller.dispose()
   controller.dispose()
-  expect(destroy).toHaveBeenCalledOnce()
+  expect(destroy).toHaveBeenCalledTimes(2)
 })
 
 it('preserves disabled input across changes to recognizer settings', () => {
@@ -234,4 +246,107 @@ it('retains contacts for a stable mapper and resets on coordinate changes', () =
   expect(gesture.getState()).toBeUndefined()
   expect(handlers.onTouchStart(start)?.center.x).toBe(20)
   controller.dispose()
+})
+
+it('isolates explicit registrations and reinstalls only for new plugin identities', () => {
+  const tap = createTap()
+  const first = createPluginBinding<readonly [typeof tap]>()
+  const second = createPluginBinding<readonly [typeof tap]>()
+  const onTap = vi.fn<() => void>()
+
+  first.update({
+    plugins: [tap],
+  })
+  second.update({
+    plugins: [tap],
+    onTap,
+  })
+  first.binding.handlers.onTouchStart(start)
+  first.update({
+    plugins: [tap],
+    onTap,
+  })
+  second.binding.handlers.onTouchEnd(end)
+  expect(onTap).not.toHaveBeenCalled()
+  first.binding.handlers.onTouchEnd(end)
+  expect(onTap).toHaveBeenCalledOnce()
+  first.binding.handlers.onTouchStart(start)
+  first.update({
+    plugins: [createTap()],
+    onTap,
+  })
+  first.binding.handlers.onTouchEnd(end)
+  expect(onTap).toHaveBeenCalledOnce()
+  first.dispose()
+  second.dispose()
+  const duplicate = createPluginBinding<readonly [typeof tap, typeof tap]>()
+
+  expect(() =>
+    duplicate.update({
+      plugins: [tap, tap],
+    }),
+  ).toThrow('duplicate plugin: tap')
+  duplicate.dispose()
+})
+
+function recordEvents(events: string[]) {
+  return (entry: GestureTrace) => {
+    if (entry.kind === 'event') {
+      events.push(entry.event)
+    }
+  }
+}
+
+it('preserves preset ordering and only runs Tap when explicitly requested', () => {
+  const tap = createTap()
+  const selected = createPluginBinding<readonly [typeof tap]>()
+  const preset = createBinding()
+  const events: string[] = []
+  const options = {
+    trace: recordEvents(events),
+    onTap: () => {},
+  }
+
+  preset.update(options)
+  const moved = {
+    ...touch,
+    clientX: 13,
+  }
+
+  function drag(handlers: typeof preset.binding.handlers) {
+    handlers.onTouchStart(start)
+    handlers.onTouchMove({
+      touches: [moved],
+      changedTouches: [moved],
+      timeStamp: 10,
+    })
+    handlers.onTouchEnd({
+      ...end,
+      changedTouches: [moved],
+    })
+  }
+
+  drag(preset.binding.handlers)
+  const current = events.splice(0)
+
+  expect(current).toContain('panStart')
+  expect(current).not.toContain('tap')
+  const explicit =
+    createPluginBinding<ReturnType<typeof createDefaultPlugins>>()
+
+  explicit.update({
+    ...options,
+    plugins: createDefaultPlugins(),
+  })
+  drag(explicit.binding.handlers)
+  expect(events.splice(0)).toStrictEqual(current)
+  selected.update({
+    ...options,
+    plugins: [tap],
+  })
+  drag(selected.binding.handlers)
+  expect(events).toStrictEqual(['tap'])
+  selected.dispose()
+  explicit.dispose()
+  preset.dispose()
 })

@@ -3,7 +3,8 @@
 /// <reference lib="dom.iterable" />
 import { createTestClock } from '@one-touch/test-utils'
 import { createDOMDriver } from '@one-touch/test-utils/dom'
-import { expect, expectTypeOf, it, vi } from 'vitest'
+import { createTap } from 'one-touch/recognizers'
+import { assert, expect, expectTypeOf, it, vi } from 'vitest'
 import {
   createApp,
   effectScope,
@@ -13,7 +14,7 @@ import {
   withDirectives,
 } from 'vue'
 import type { VNodeRef } from 'vue'
-import { useGesture, vGesture } from '../src/index.ts'
+import { usePluginGesture, useGesture, vGesture } from '../src/index.ts'
 
 function tap(element: HTMLElement) {
   const driver = createDOMDriver(element)
@@ -215,4 +216,119 @@ it('passes scene coordinates to a scoped tap callback', () => {
   scope.stop()
   tap(target)
   expect(values).toStrictEqual([22])
+})
+
+it('retains reordered settings and silently interrupts on mapper replacement', async () => {
+  const clock = createTestClock()
+  const scope = effectScope()
+  const pan = shallowRef({
+    threshold: 4,
+    shouldLockAxis: true,
+  })
+  const mapper = shallowRef((point: { x: number; y: number }) => point)
+  const onTap = vi.fn<() => void>()
+  const binding = scope.run(() =>
+    useGesture(() => ({
+      clock,
+      mapPoint: mapper.value,
+      onTap,
+      pan: pan.value,
+    })),
+  )
+
+  assert.isDefined(binding)
+  const point = {
+    identifier: 1,
+    clientX: 0,
+    clientY: 0,
+  }
+  const start = {
+    timeStamp: 0,
+    touches: [point],
+    changedTouches: [point],
+  }
+  const first = binding.handlers.onTouchStart(start)
+
+  expect(first).toBeDefined()
+  pan.value = {
+    shouldLockAxis: true,
+    threshold: 4,
+  }
+  await nextTick()
+  expect(binding.gesture.getState()).toBe(first)
+  mapper.value = value => value
+  await nextTick()
+  expect(binding.gesture.getState()).toBeUndefined()
+  binding.handlers.onTouchEnd({
+    ...start,
+    touches: [],
+  })
+  expect(onTap).not.toHaveBeenCalled()
+  scope.stop()
+})
+
+it('removes directive timers and listeners on each unmount', () => {
+  const clock = createTestClock()
+  const onLongPress = vi.fn<() => void>()
+  const container = document.createElement('main')
+
+  for (let i = 0; i < 2; i++) {
+    const app = createApp({
+      render() {
+        return withDirectives(h('div'), [
+          [
+            vGesture,
+            {
+              clock,
+              onLongPress,
+            },
+          ],
+        ])
+      },
+    })
+
+    app.mount(container)
+    const driver = createDOMDriver(
+      container.querySelectorAll('div').item(0),
+      clock,
+    )
+
+    driver.press()
+    expect(clock.getPendingCount()).toBeGreaterThan(0)
+    app.unmount()
+    expect(clock.getPendingCount()).toBe(0)
+    driver.release()
+    driver.press()
+    driver.advance(600)
+    driver.destroy()
+  }
+
+  expect(onLongPress).not.toHaveBeenCalled()
+})
+
+it('updates Tap-only callbacks in a scope and detaches on disposal', async () => {
+  const target = document.createElement('div')
+  const scope = effectScope()
+  const plugin = createTap()
+  const calls: number[] = []
+  const version = shallowRef(1)
+
+  scope.run(() =>
+    usePluginGesture(() => {
+      const value = version.value
+
+      return {
+        plugins: [plugin] as const,
+        onTap: event => calls.push(event.center.x + value),
+      }
+    }, target),
+  )
+  tap(target)
+  version.value++
+  await nextTick()
+  tap(target)
+  scope.stop()
+  tap(target)
+  expect(calls).toHaveLength(2)
+  expect(calls[1]).toBe(calls[0]! + 1)
 })

@@ -125,7 +125,7 @@ test('publishes JSDoc for every member of public factory results', () => {
   writeFileSync(
     file,
     `
-    import { createBinding } from '@one-touch/bindings'
+    import { createBinding, createPluginBinding } from '@one-touch/bindings'
     import { createGesture } from '@one-touch/core'
     import { createDebugger, createRecorder } from '@one-touch/devtools'
     import { createLogicalClock } from '@one-touch/manager'
@@ -137,6 +137,7 @@ test('publishes JSDoc for every member of public factory results', () => {
 
     const controller = createBinding()
     export type BindingController = typeof controller
+    export type PluginController = ReturnType<typeof createPluginBinding>
     export type Binding = BindingController['binding']
     export type Gesture = ReturnType<typeof createGesture>
     export type GestureFrame = NonNullable<ReturnType<Gesture['getState']>>

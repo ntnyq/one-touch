@@ -1,5 +1,19 @@
 import type { PluginRegistration } from '@one-touch/manager'
-import type { UseGestureOptions } from './types.ts'
+import type { BindingSettings } from './types.ts'
+
+/**
+ * Sort only fresh key arrays. Keep plugin and composition sequences intact
+ * and support hosts without Array.prototype.toSorted.
+ * @param source - Settings object owned by the caller.
+ * @returns Stable key order for shallow snapshot comparisons.
+ */
+function sortedKeys(source: object) {
+  const keys = Object.keys(source)
+
+  keys.sort()
+
+  return keys
+}
 
 /**
  * Snapshot primitive settings. Plugin overrides may contain arbitrary objects,
@@ -10,7 +24,7 @@ import type { UseGestureOptions } from './types.ts'
 function collectFields(object: object) {
   const values: unknown[] = []
 
-  for (const field of Object.keys(object)) {
+  for (const field of sortedKeys(object)) {
     const value: unknown = Reflect.get(object, field)
 
     if (value !== undefined) {
@@ -47,7 +61,7 @@ export function getPluginOptions(
 function createSnapshot(source: object, names: ReadonlySet<string>) {
   const values: unknown[] = []
 
-  for (const key of Object.keys(source)) {
+  for (const key of sortedKeys(source)) {
     const value: unknown = Reflect.get(source, key)
 
     if (value !== null && typeof value === 'object') {
@@ -67,10 +81,7 @@ function createSnapshot(source: object, names: ReadonlySet<string>) {
  * @param options - Current component props.
  * @returns Comparable values. Plugin definitions are compared by identity.
  */
-export function collectSettings<
-  TRaw,
-  TPlugins extends readonly PluginRegistration[],
->(options: UseGestureOptions<TRaw, TPlugins> | UseGestureOptions<TRaw>) {
+export function collectSettings<TRaw>(options: BindingSettings<TRaw>) {
   const { plugins, rules, clock, trace, ...preset } = options
   const names = new Set(plugins?.map(plugin => plugin.name))
   const values: unknown[] = [

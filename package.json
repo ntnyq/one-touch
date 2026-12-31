@@ -7,7 +7,8 @@
   },
   "type": "module",
   "scripts": {
-    "bench": "vitest bench --run --reporter=verbose benchmarks",
+    "bench": "vitest bench --run --reporter=verbose bench/ --exclude \"**/.artifacts/**\"",
+    "bench:update": "vitest bench --run --reporter=verbose bench/ --exclude \"**/.artifacts/**\"",
     "bench:wechat": "node packages/one-touch/tests/release/compare.ts",
     "build": "node scripts/run.ts build",
     "dev": "pnpm --parallel --filter './packages/**' run dev",
@@ -30,6 +31,7 @@
     "release:check": "run-s format:check lint typecheck build test:unit test:packages docs:build release:devices",
     "release:devices": "node packages/one-touch/tests/release/deviceCli.ts check",
     "release:version": "bumpp packages/*/*/package.json packages/one-touch/package.json",
+    "size": "node bench/size.ts",
     "test": "node scripts/run.ts test",
     "test:contracts": "vitest run scripts/exports.test.ts scripts/skills.test.ts skills/one-touch/examples",
     "test:coverage": "vitest run --coverage --coverage.include='packages/{*/*,one-touch}/src/**/*.ts' --coverage.reporter=text",

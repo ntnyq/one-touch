@@ -12,18 +12,18 @@ Import `INPUT_TYPE` from `one-touch/core` for the four phases `start`, `move`, `
 
 Import these names from `@one-touch/core` or `one-touch/core`.
 
-- **Functions** `createGesture`, `normalizeTouch`
+- **Functions** `createGesture`, `createSession`, `normalizeTouch`
 - **Constants** `INPUT_TYPE`
 - **Types** `CoreGestureOptions`, `GestureFrame`, `GestureInput`, `GestureInstance`, `GestureOptions`, `InputType`, `Point`, `TouchEventLike`, `TouchPoint`
 
-Here `GestureOptions` aliases `CoreGestureOptions`. The session returned by `createGesture()` has type `GestureInstance`. Use the root `one-touch` entry for built-in gesture callbacks.
+Use `createSession` and `CoreGestureOptions` from `one-touch/core` to receive frames. The existing core names `createGesture` and `GestureOptions` remain aliases. The root `createGesture` installs the preset. Use `createManager` from `one-touch/manager` to select recognizers.
 
 ## API
 
 Pass `gesture.getState()?.points ?? []` as the third argument to `normalizeTouch` to retain only contacts tracked here and new contacts from this start. Omitting it copies the full active list. Both adapters apply this filter automatically.
 
 - `normalizeTouch(type: InputType, event: TouchEventLike, previous?: readonly TouchPoint[])` returns a `GestureInput`. It copies identifier, clientX, clientY and optional force to id, x, y and pressure. Both touch lists accept array-like objects.
-- `createGesture<T>({ onInput })` creates a session. `feed(input)` returns the same `GestureFrame<T>` delivered to the callback, or undefined for ignored input. Supply the full active list in `points` and include lifted contacts in `changedPoints`.
+- `createSession<T>({ onInput })` creates a session. `feed(input)` returns the same `GestureFrame<T>` delivered to the callback, or undefined for ignored input. Supply the full active list in `points` and include lifted contacts in `changedPoints`.
 - `getState()` returns the active frame. `cancel()` sends a cancellation while `reset()` clears silently. `disable()` cancels and pauses input, `enable()` resumes it and `destroy()` stops it permanently.
 
 ## Example
@@ -31,9 +31,9 @@ Pass `gesture.getState()?.points ?? []` as the third argument to `normalizeTouch
 The last frame has no active contacts. Its center comes from the released contact. The session lasts 80 ms.
 
 ```ts
-import { createGesture, normalizeTouch } from 'one-touch/core'
+import { createSession, normalizeTouch } from 'one-touch/core'
 
-const session = createGesture({
+const session = createSession({
   onInput(frame) {
     if (frame.isLast) console.log(frame.center, frame.duration)
   },
@@ -66,7 +66,7 @@ Set `CoreGestureOptions.mapPoint?: (point: Point) => Point` to transform both `p
 
 ## Integration and upgrades
 
-Use `import type { GestureOptions } from 'one-touch/core'` for a session without recognizers. The same name at the root includes gesture callbacks.
+Use `import type { CoreGestureOptions } from 'one-touch/core'` for frame handlers.
 
 [Release checks and compatibility](../develop/release.md)
 
@@ -75,3 +75,9 @@ Use `import type { GestureOptions } from 'one-touch/core'` for a session without
 Read `TouchPoint.pressure` and optional `TouchPoint.pen` in `onInput`. Pen `tiltX`, `tiltY` and `twist` use degrees. Barrel pressure (`tangentialPressure`) ranges from −1 to 1. The DOM adapter fills missing pen axes with zero. Mapping, recording and replay preserve these fields.
 
 A synthetic start with `GestureInput.isHandoff === true` continues an existing drag. The flag is available on the starting `GestureFrame`. Omit it for physical presses. Recording and replay preserve the flag.
+
+## Input validation and recovery
+
+Both `points` and `changedPoints` require finite x and y, including the last release. Direct `feed` throws `RangeError` for nonfinite coordinates or timestamps before calling `mapPoint`. Mapped coordinates must also be finite. An ID may occur in both lists, but active IDs must be unique. A bare session keeps its last accepted frame on validation failure. If `onInput` throws, the frame has already been accepted. Resume with the same contacts or call `reset()` to discard them.
+
+`normalizeTouch` converts an invalid release or cancellation to an empty cancel frame when coordinates or time are nonfinite or active IDs repeat. A missing list or contact, or a list length outside the nonnegative safe integer range, triggers cancellation in any phase. The session reuses its last center, clears pending recognition and retains the host event in `rawEvent`. A manager clears its session and rethrows the original plugin or callback error.

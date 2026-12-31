@@ -32,20 +32,20 @@ feed.bench.ts
 
 ## Results
 
-A successful full run of `pnpm run bench` updates the results in both READMEs. Partial or failed runs preserve the previous results.
+The default run is read-only and excludes `.artifacts`. Use `pnpm run size` for the separate size report. A successful full run of `pnpm run bench:update` updates the results in both READMEs. Partial or failed runs preserve the previous results.
 
 <!-- bench:start -->
 
-Run at 2026-12-30T10:58:02.686Z with 50 warmup sessions and 200 measured sessions per workload.
+Run at 2026-12-30T18:05:53.812Z with 50 warmup sessions and 200 measured sessions per workload.
 
-Environment: Apple M5 Pro, darwin 27.2.0 (arm64), Node.js 24.24.0, Vitest 5.1.2, Rolldown 1.6.0.
+Environment: Apple M5 Pro, darwin 27.2.0 (arm64), Node.js 26.15.1, Vitest 5.1.2, Rolldown 1.6.0.
 
 | Entry point      | Workload           | gzip bytes | Samples | P95 (μs) |      Calls/s | Latency RME |
 | ---------------- | ------------------ | ---------: | ------: | -------: | -----------: | ----------: |
-| `one-touch/core` | Single-finger drag |        956 |   24400 |    0.167 | 8,915,014.83 |     ±11.71% |
-| `one-touch/core` | Two-finger pinch   |        956 |   24400 |    0.292 | 6,523,245.85 |      ±4.23% |
-| `one-touch`      | Single-finger drag |       8059 |   24400 |    1.333 | 1,333,067.51 |      ±6.06% |
-| `one-touch`      | Two-finger pinch   |       8059 |   24400 |    1.792 |   611,906.19 |      ±1.74% |
+| `one-touch/core` | Single-finger drag |       1167 |   24400 |    0.208 | 7,714,768.68 |      ±5.50% |
+| `one-touch/core` | Two-finger pinch   |       1167 |   24400 |    0.833 | 5,732,773.70 |      ±3.85% |
+| `one-touch`      | Single-finger drag |       8314 |   24400 |    1.292 | 1,089,485.20 |      ±3.50% |
+| `one-touch`      | Two-finger pinch   |       8314 |   24400 |    1.667 |   719,764.21 |      ±2.22% |
 
 <!-- bench:end -->
 

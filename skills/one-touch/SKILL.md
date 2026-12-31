@@ -9,8 +9,8 @@ Inspect the app's dependencies, installed exports and declarations first. Keep i
 
 ## Choose the session and input
 
-- Use `createGesture` from `one-touch` for standard gestures. With standalone packages use `createBasicGesture` from `@one-touch/recognizers`. The `one-touch/core` factory only tracks input. For an explicit plugin set use `createManager` from `one-touch/manager`.
-- Keep one instance and one input source per surface. Bind after mount. In React or Vue let `useGesture` own the instance. Forward original component events including cancellation when the host supplies touch lists.
+- Use `createGesture` from `one-touch` for standard gestures. With standalone packages use `createBasicGesture` from `@one-touch/recognizers`. For frames only, use `import { createSession, type CoreGestureOptions } from 'one-touch/core'`. The old core name `createGesture` remains available. For an explicit plugin set use `createManager` from `one-touch/manager`.
+- Keep one instance and one input source per surface. Bind after mount. In React or Vue let `useGesture` own the preset or pass an explicit plugin tuple to `usePluginGesture`. Forward original component events including cancellation when the host supplies touch lists.
 - Call `gesture.cancel()` on interruption or page hide. Use `reset()` for silent cleanup with subscriptions retained. For permanent disposal detach listeners before `destroy()` on manually owned instances. Dispose animation frames and independent listeners too.
 
 For a browser element, return the cleanup function to the caller.

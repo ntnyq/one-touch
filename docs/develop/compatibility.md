@@ -1,22 +1,22 @@
 # Platform compatibility
 
-Tests ran on an Apple M5 Pro with macOS 27.2.1 on arm64. Browser checks used headless Playwright. Component tests used Node.js 24.24.0 and Vitest 5.1.2. Declaration versions and runtime versions are listed separately.
+Tests ran on an Apple M5 Pro with macOS 27.2.1 on arm64. Browser checks used headless Playwright. Component tests used Node.js 26.15.1 and Vitest 5.1.2. Declaration versions and runtime versions are listed separately.
 
 The React CI matrix checks types, hooks, server rendering and integration examples against React 18 and 19. The workspace uses the `react19` catalog by default. The Taro React example stays on `react18` in both jobs.
 
-| Platform            | Environment or dependency                                        | Verification                                                                                         |
-| ------------------- | ---------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| Mobile web          | Chromium 161.0.8219.4, Firefox 162.0.1, WebKit 27.2              | Emulated tap, drag, resume and detach after synthetic pagehide                                       |
-| Vue and React       | Vue 3.5.48, React 18.3.1, happy-dom 20.14.6                      | Component updates, mapping and unmount                                                               |
-| WeChat mini program | DevTools 2.02.2612020, SDK 3.18.3, miniprogram-api-typings 4.1.3 | Simulator compile, tap, hold, scrolling and relaunch. Injected contact replacement and hide          |
-| WeChat mini game    | DevTools 2.02.2612020, SDK 3.18.3, minigame-api-typings 3.8.24   | Canvas 2D tap, drag and hold in the simulator. Automated cleanup checks                              |
-| Taro React          | Taro 4.3.3, Vite 4.5.14, React 18.3.1                            | weapp build, JSX type check, tap, hold and relaunch in WeChat DevTools                               |
-| Taro Vue            | Taro 4.3.3, Vite 4.5.14, Vue 3.5.48                              | weapp build, tap, hold and relaunch in WeChat DevTools                                               |
-| uni-app Vue 3       | uni-app 5.39, Vite 5.2.8, Vue 3.4.21                             | mp-weixin build, tap, hold and relaunch in WeChat DevTools                                           |
-| Alipay, Douyin, Mpx | Host and framework versions pending                              | Template event names, synthetic contact reordering, partial lift, hide and remount                   |
-| Canvas, WebGL       | WeChat mini game Canvas 2D, affine matrices                      | Simulator drawing, offset, pixel ratio, rotation, skew and inversion. WebGL triangle and reset tests |
-| Kuaishou, Baidu     | KSML, SWAN                                                       | Bundling, template bindings, contact replacement, hide and unload tested. Host runs pending          |
-| uni-app x           | UTS 3.0.0-alpha-5040220261229001                                 | Kotlin and Swift generation for the contact module and WebView input tested. Native runs pending     |
+| Platform            | Environment or dependency                                        | Verification                                                                                              |
+| ------------------- | ---------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| Mobile web          | Chromium 161.0.8219.4, Firefox 162.0.1, WebKit 27.2              | Tap, drag and pagehide cleanup. Chromium CDP also checks native scrolling, cancellation and viewport zoom |
+| Vue and React       | Vue 3.5.48, React 19.3.1, happy-dom 20.14.6                      | Component updates, mapping and unmount                                                                    |
+| WeChat mini program | DevTools 2.02.2612020, SDK 3.18.3, miniprogram-api-typings 4.1.3 | Simulator compile, tap, hold, scrolling and relaunch. Injected contact replacement and hide               |
+| WeChat mini game    | DevTools 2.02.2612020, SDK 3.18.3, minigame-api-typings 3.8.24   | Canvas 2D tap, drag and hold in the simulator. Automated cleanup checks                                   |
+| Taro React          | Taro 4.3.3, Vite 4.5.14, React 18.3.1                            | weapp build, JSX type check, tap, hold and relaunch in WeChat DevTools                                    |
+| Taro Vue            | Taro 4.3.3, Vite 4.5.14, Vue 3.5.48                              | weapp build, tap, hold and relaunch in WeChat DevTools                                                    |
+| uni-app Vue 3       | uni-app 5.39, Vite 5.2.8, Vue 3.4.21                             | mp-weixin build, tap, hold and relaunch in WeChat DevTools                                                |
+| Alipay, Douyin, Mpx | Host and framework versions pending                              | Template event names, synthetic contact reordering, partial lift, hide and remount                        |
+| Canvas, WebGL       | WeChat mini game Canvas 2D, affine matrices                      | Simulator drawing, offset, pixel ratio, rotation, skew and inversion. WebGL triangle and reset tests      |
+| Kuaishou, Baidu     | KSML, SWAN                                                       | Bundling, template bindings, contact replacement, hide and unload tested. Host runs pending               |
+| uni-app x           | UTS 3.0.0-alpha-5040220261229001                                 | Kotlin and Swift generation for the contact module and WebView input tested. Native runs pending          |
 
 Run `pnpm run example:h5` from the repository root and open the Vite URL ending in `/examples/h5/`. Tap inside the surface to read coordinates relative to its top left. See [benchmarks](benchmarks.md) for timing and coverage.
 
@@ -209,3 +209,13 @@ The generated app copies the module to `pages/native.uts`. Native UTS reports a 
 ## Final contact geometry
 
 TypeScript, native UTS and WXS measure the final coordinates before removing contacts. For a horizontal pair moving from (0, 10) to (0, 30) on lift, the center moves 10 px and the scale reaches 3. If either separation is below 0.000001 input units, that step contributes translation only. Compare raw values with WXS bounds and focal correction disabled. WXS commits the constrained view, UTS reports cumulative motion and TypeScript also exposes the matrix. For one finger, compare UTS release displacement with TypeScript movement.
+
+## Workspace verification after v0.0.1
+
+Chromium CDP touch input verifies vertical page movement, browser viewport zoom and horizontal actions. Chromium, Firefox and WebKit synthetic events verify rollback. Component tests cover React Strict Mode and Vue remounts. Taro and uni-app builds, simulator runs and physical host checks are tracked separately. The [npm release v0.0.1](https://www.npmjs.com/package/one-touch/v/0.0.1) predates these input and binding fixes. Use the workspace build for trials. WeChat device checks on iOS and Android are pending.
+
+## CommonJS consumers {#commonjs}
+
+Workspace archives publish ESM. CommonJS scripts on Node.js 22.24.0, 24.24.0 and 26.15.1 loaded the root entry, `one-touch/miniprogram` and `one-touch/devtools` using `require()`. Disabling synchronous ESM loading with `--no-experimental-require-module` produced `ERR_REQUIRE_ESM` for the root entry. Hosts with dynamic import support can use `const { createGesture } = await import('one-touch')` inside an async initializer.
+
+Run `pnpm run test:packages --disableConsoleIntercept` to repeat the offline installation and loading checks on your Node.js version. Mini program builds and simulator runs are tracked separately. Kuaishou and Baidu tests run generated JavaScript in a Node.js VM and check template event names, instance isolation, hide, cancellation, re-entry and unload. The uni-app x WebView replay checks that pan frames display cumulative displacement and cancellation restores the phase and center. Runs in Kuaishou and Baidu developer tools and the native uni-app x runtime are pending.

@@ -1,4 +1,9 @@
-export { createGesture, INPUT_TYPE, normalizeTouch } from '@one-touch/core'
+export {
+  createGesture,
+  createSession,
+  INPUT_TYPE,
+  normalizeTouch,
+} from '@one-touch/core'
 export type {
   CoreGestureOptions,
   GestureFrame,

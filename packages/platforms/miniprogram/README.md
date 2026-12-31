@@ -61,3 +61,9 @@ For uni-app x copy `native.uts` from the root of `@one-touch/miniprogram`. Impor
 ## Final contact geometry
 
 TypeScript, native UTS and WXS measure the final coordinates before removing contacts. For a horizontal pair moving from (0, 10) to (0, 30) on lift, the center moves 10 px and the scale reaches 3. If either separation is below 0.000001 input units, that step contributes translation only. Compare raw values with WXS bounds and focal correction disabled. WXS commits the constrained view, UTS reports cumulative motion and TypeScript also exposes the matrix. For one finger, compare UTS release displacement with TypeScript movement.
+
+## Interruptions
+
+`normalizeTouch` converts an invalid release or cancellation to an empty cancel frame when coordinates or time are nonfinite or active IDs repeat. A missing list or contact, or a list length outside the nonnegative safe integer range, triggers cancellation in any phase. The session reuses its last center, clears pending recognition and retains the host event in `rawEvent`. A manager clears its session and rethrows the original plugin or callback error.
+
+Forward all four events. On hide call `cancel()`. On unload destroy the instance. Mini game cleanup removes listeners and calls `cancel()` even if removal throws. DOM unbind resets silently.

@@ -1,6 +1,15 @@
 import { getCenter } from '@one-touch/math'
 import { INPUT_TYPE } from './constants.ts'
-import type { GestureFrame, GestureInput, TouchPoint } from './types.ts'
+import type { GestureFrame, GestureInput, Point, TouchPoint } from './types.ts'
+
+/**
+ * Check both axes before projection or center calculation.
+ * @param point - Raw or projected position.
+ * @returns Whether both coordinates are finite.
+ */
+export function isFinitePoint(point: Point) {
+  return Number.isFinite(point.x) && Number.isFinite(point.y)
+}
 
 /**
  * Retain arrival order across platform snapshots and discard lifted contacts.
@@ -12,7 +21,11 @@ function trackPoints(
   previous: readonly TouchPoint[],
   current: readonly TouchPoint[],
 ): TouchPoint[] {
-  const remaining = new Map(current.map(point => [point.id, point]))
+  const remaining = new Map<number, TouchPoint>()
+
+  for (const point of current) {
+    remaining.set(point.id, point)
+  }
 
   if (remaining.size !== current.length) {
     throw new RangeError('Duplicate touch identifier')
@@ -50,10 +63,6 @@ export function resolveFrame<TRaw>(
   input: GestureInput<TRaw>,
   active?: GestureFrame<TRaw>,
 ) {
-  if (!Number.isFinite(input.timeStamp)) {
-    throw new RangeError('Invalid timestamp')
-  }
-
   const points =
     input.type === INPUT_TYPE.cancel
       ? []

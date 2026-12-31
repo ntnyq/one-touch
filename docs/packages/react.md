@@ -6,8 +6,8 @@ Install `one-touch` in a React 18 or 19 project and import from `one-touch/react
 
 Import these names from `@one-touch/react` or `one-touch/react`.
 
-- **Functions** `useGesture`
-- **Types** `UseGestureOptions`, `GestureBinding`
+- **Functions** `useGesture`, `usePluginGesture`
+- **Types** `UseGestureOptions`, `PluginGestureOptions`, `GestureBinding`
 
 `useGesture` accepts `UseGestureOptions` and returns a `GestureBinding` with `ref`, `handlers` and `gesture`.
 
@@ -58,3 +58,45 @@ Keep `useGesture({ mapPoint })` stable across renders by memoizing the mapper wi
 Use React 18 or 19 as a peer and match `@types/react` to its major version in TypeScript projects. Import the hook from `one-touch/react` or `@one-touch/react`.
 
 [Release checks and compatibility](../develop/release.md)
+
+## Stable settings
+
+Changing callbacks, reordering option fields or creating a new array with the same plugin instances in the same order preserves contacts and timers. Replacing `mapPoint`, a plugin instance or a threshold silently reinstalls the manager. Plugin order and rule order matter. Switching browser targets silently resets the old binding. Call `gesture.cancel()` before detaching if the UI needs a rollback callback.
+
+Keep the coordinate system and extra recognizers stable during state updates.
+
+```tsx
+import type { Point } from 'one-touch'
+import { useGesture } from 'one-touch/react'
+import { createEdgeSwipe } from 'one-touch/recognizers'
+import { useCallback, useMemo } from 'react'
+
+export function useRow(left: number) {
+  const mapPoint = useCallback(
+    ({ x, y }: Point) => ({ x: x - left, y }),
+    [left],
+  )
+  const plugins = useMemo(() => [createEdgeSwipe()] as const, [])
+  return useGesture({ mapPoint, plugins })
+}
+```
+
+## Selecting recognizers
+
+React and Vue expose `usePluginGesture` alongside `useGesture`. Pass a stable `plugins` tuple to install exactly those recognizers. `PluginGestureOptions` infers callbacks and rule names from the tuple. Tap alone accepts a 9 px move by default. Adding Pan can suppress the same tap.
+
+```ts
+import { usePluginGesture } from 'one-touch/react'
+import { createTap } from 'one-touch/recognizers'
+
+const plugins = [createTap()] as const
+
+export function useTapSurface() {
+  return usePluginGesture({
+    plugins,
+    onTap: event => console.log(event.center),
+  })
+}
+```
+
+Reusing plugin instances preserves active contacts across callback updates. Replacing or reordering plugins rebuilds the manager and clears timers. Duplicate names fail at installation. Each mount owns its own state. For typed `extensions`, own a manager directly with `createManager`.

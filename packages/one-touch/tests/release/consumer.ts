@@ -1,10 +1,14 @@
 import { createGesture } from 'one-touch'
-import { createGesture as createSession } from 'one-touch/core'
+import { createGesture as legacySession, createSession } from 'one-touch/core'
+import type { CoreGestureOptions } from 'one-touch/core'
 import { createManager } from 'one-touch/manager'
 import type { Matrix } from 'one-touch/math'
 import { createPan } from 'one-touch/recognizers'
 
-const session = createSession()
+const options: CoreGestureOptions = {}
+const session: ReturnType<typeof legacySession> = createSession(options)
+
+legacySession(options).destroy()
 
 // @ts-expect-error Core sessions have no recognizer subscriptions.
 export type SessionListener = typeof session.subscribe

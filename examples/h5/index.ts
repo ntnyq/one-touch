@@ -46,8 +46,14 @@ const unbind = bindGesture(surface, gesture, {
 const stopTrackpad = bindTrackpad(
   surface,
   ({ deltaX, deltaY, scale }, event) => {
-    event.preventDefault?.()
+    if (event.cancelable === true) {
+      event.preventDefault?.()
+    }
+
     output.textContent = `Wheel ${deltaX} · ${deltaY} · ${scale.toFixed(2)}`
+  },
+  {
+    passive: false,
   },
 )
 

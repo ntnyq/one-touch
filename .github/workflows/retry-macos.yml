@@ -1,0 +1,61 @@
+name: Retry macOS CI
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+
+permissions:
+  actions: write
+  checks: read
+
+jobs:
+  retry:
+    if: >-
+      github.event.workflow_run.path == '.github/workflows/ci.yml' &&
+      github.event.workflow_run.conclusion == 'failure' &&
+      github.event.workflow_run.run_attempt < 3
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Retry only when macOS runners were unavailable
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+        shell: bash
+        run: |
+          run="repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID"
+          jobs=$(gh api "$run/attempts/$ATTEMPT/jobs?per_page=100")
+
+          # The retry endpoint includes every failed job, so check the entire attempt.
+          if ! jq -e '
+            .total_count == (.jobs | length) and
+            ([.jobs[] | select(.conclusion != "success")] |
+              length > 0 and all(
+                .conclusion == "cancelled" and
+                (.labels | index("macos-latest") != null) and
+                .runner_id == 0 and .steps == []
+              ))
+          ' <<< "$jobs" > /dev/null; then
+            echo "Skipping retry because other results require review."
+            exit 0
+          fi
+
+          for id in $(jq -r '.jobs[] | select(.conclusion == "cancelled") | .id' <<< "$jobs"); do
+            annotations=$(gh api "repos/$GITHUB_REPOSITORY/check-runs/$id/annotations")
+            if ! jq -e 'any(.[]; .annotation_level == "failure" and
+              (.message | startswith("The job was not acquired by Runner of type hosted"))
+            )' <<< "$annotations" > /dev/null; then
+              echo "Job $id has no runner allocation error. Skipping retry."
+              exit 0
+            fi
+          done
+
+          # A maintainer may have retried the run while the checks were in progress.
+          current=$(gh api "$run")
+          if jq -e --argjson attempt "$ATTEMPT" '
+            .run_attempt == $attempt and .conclusion == "failure"
+          ' <<< "$current" > /dev/null; then
+            gh api --method POST "$run/rerun-failed-jobs"
+          fi

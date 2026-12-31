@@ -25,3 +25,11 @@ features:
   - title: 按需使用
     details: 单独处理会话帧或计算几何数据，无需浏览器全局对象、DOM 类型或框架依赖。
 ---
+
+## 按需注册侧滑列表的识别器
+
+`createGesture` 默认安装内置识别器。按需打包时用 `createManager` 显式注册工厂，运行时 `disable()` 仍会保留代码。若抬手前有 9 px 的移动帧，默认 Pan 达到 8 px 阈值，即使只订阅 Tap 也会抑制点击。仅注册 Tap 时容差为 10 px。若位移仅在抬手时上报，两种配置都会触发 Tap。
+
+[在 Web 与微信复用侧滑列表](guide/quick-start.md)
+
+[npm 已发布 v0.0.1](https://www.npmjs.com/package/one-touch/v/0.0.1)。本次输入校验与绑定修复请使用工作区构建产物试用。微信 iOS 和 Android 真机验收待完成。

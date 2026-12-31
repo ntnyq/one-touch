@@ -8,6 +8,7 @@ export {
 export type {
   BindGestureOptions,
   GestureTarget,
+  WheelOptions,
   TrackpadSample,
   WheelSample,
   HoverSample,

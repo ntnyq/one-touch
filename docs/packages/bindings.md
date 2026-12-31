@@ -4,8 +4,8 @@
 
 ## Exports
 
-- **Functions** `createBinding`
-- **Types** `GestureBinding`, `UseGestureOptions`
+- **Functions** `createBinding`, `createPluginBinding`
+- **Types** `GestureBinding`, `UseGestureOptions`, `PluginGestureOptions`
 
 The controller exposes `binding: GestureBinding`, `update(options)` and `dispose()`. Pass `UseGestureOptions` to `update`.
 
@@ -37,3 +37,24 @@ Bindings forward `clock` and `trace`. Replacing a trace callback preserves the s
 For a custom adapter, install `@one-touch/bindings` directly. Keep the controller across renders and call `dispose()` on unmount.
 
 [Release checks and compatibility](../develop/release.md)
+
+## Stable settings
+
+Changing callbacks, reordering option fields or creating a new array with the same plugin instances in the same order preserves contacts and timers. Replacing `mapPoint`, a plugin instance or a threshold silently reinstalls the manager. Plugin order and rule order matter. Switching browser targets silently resets the old binding. Call `gesture.cancel()` before detaching if the UI needs a rollback callback.
+
+## Selecting recognizers
+
+Use `createPluginBinding<typeof plugins>()` with `PluginGestureOptions<typeof plugins>` for a custom adapter. Every update must supply the tuple.
+
+```ts
+import { createPluginBinding } from '@one-touch/bindings'
+import { createTap } from '@one-touch/recognizers'
+
+const plugins = [createTap()] as const
+const controller = createPluginBinding<typeof plugins>()
+controller.update({ plugins, onTap: event => console.log(event.center) })
+controller.binding.ref(document.body)
+controller.dispose()
+```
+
+Reusing plugin instances preserves active contacts across callback updates. Replacing or reordering plugins rebuilds the manager and clears timers. Duplicate names fail at installation. Each mount owns its own state. For typed `extensions`, own a manager directly with `createManager`.

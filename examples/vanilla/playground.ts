@@ -80,8 +80,10 @@ export const initialView = {
   scale: 1,
 }
 
+type Bounds = { left: number; top: number; width: number; height: number }
+
 export function createPreview(
-  bounds: () => { left: number; top: number; width: number; height: number },
+  bounds: () => Bounds,
   render: (view: View) => void,
   clock?: GestureClock,
 ) {
@@ -90,18 +92,7 @@ export function createPreview(
   const { interrupt, animate } = createAnimation(viewport, render)
 
   function zoom(scale: number, center?: Point, delta?: Point) {
-    const { left, top, width, height } = bounds()
-
-    render(
-      viewport.zoom(
-        scale,
-        center && {
-          x: center.x - left - width / 2,
-          y: center.y - top - height / 2,
-        },
-        delta,
-      ),
-    )
+    render(viewport.zoom(scale, center && localCenter(center, bounds()), delta))
   }
 
   function update(event: TransformEvent) {
@@ -138,6 +129,12 @@ export function createPreview(
 
   return {
     gesture: withInterruption(gesture, interrupt),
+    commit() {
+      start = viewport.getState()
+    },
+    translate(delta: Point) {
+      zoom(viewport.getState().scale, undefined, delta)
+    },
     resize(scale: number) {
       interrupt()
       gesture.cancel()
@@ -195,6 +192,13 @@ function withInterruption(gesture: GestureInstance, interrupt: () => void) {
     cancel: wrap(() => gesture.cancel()),
     reset: wrap(() => gesture.reset()),
     destroy: wrap(() => gesture.destroy()),
+  }
+}
+
+function localCenter(center: Point, { left, top, width, height }: Bounds) {
+  return {
+    x: center.x - left - width / 2,
+    y: center.y - top - height / 2,
   }
 }
 

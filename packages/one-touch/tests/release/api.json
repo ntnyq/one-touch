@@ -1,10 +1,15 @@
 {
   "@one-touch/bindings": {
-    "values": ["createBinding"],
-    "types": ["GestureBinding", "UseGestureOptions"]
+    "values": ["createBinding", "createPluginBinding"],
+    "types": ["GestureBinding", "PluginGestureOptions", "UseGestureOptions"]
   },
   "@one-touch/core": {
-    "values": ["INPUT_TYPE", "createGesture", "normalizeTouch"],
+    "values": [
+      "INPUT_TYPE",
+      "createGesture",
+      "createSession",
+      "normalizeTouch"
+    ],
     "types": [
       "CoreGestureOptions",
       "GestureFrame",
@@ -39,6 +44,7 @@
       "GestureTarget",
       "HoverSample",
       "TrackpadSample",
+      "WheelOptions",
       "WheelSample"
     ]
   },
@@ -78,7 +84,12 @@
     "types": ["MiniGameTarget"]
   },
   "one-touch/core": {
-    "values": ["INPUT_TYPE", "createGesture", "normalizeTouch"],
+    "values": [
+      "INPUT_TYPE",
+      "createGesture",
+      "createSession",
+      "normalizeTouch"
+    ],
     "types": [
       "CoreGestureOptions",
       "GestureFrame",
@@ -113,6 +124,7 @@
       "GestureTarget",
       "HoverSample",
       "TrackpadSample",
+      "WheelOptions",
       "WheelSample"
     ]
   },
@@ -200,8 +212,8 @@
     ]
   },
   "one-touch/react": {
-    "values": ["useGesture"],
-    "types": ["GestureBinding", "UseGestureOptions"]
+    "values": ["useGesture", "usePluginGesture"],
+    "types": ["GestureBinding", "PluginGestureOptions", "UseGestureOptions"]
   },
   "one-touch/recognizers": {
     "values": [
@@ -234,8 +246,8 @@
     ]
   },
   "one-touch/vue": {
-    "values": ["useGesture", "vGesture"],
-    "types": ["GestureBinding", "UseGestureOptions"]
+    "values": ["useGesture", "usePluginGesture", "vGesture"],
+    "types": ["GestureBinding", "PluginGestureOptions", "UseGestureOptions"]
   },
   "@one-touch/physics": {
     "values": [
@@ -282,8 +294,8 @@
     ]
   },
   "@one-touch/react": {
-    "values": ["useGesture"],
-    "types": ["GestureBinding", "UseGestureOptions"]
+    "values": ["useGesture", "usePluginGesture"],
+    "types": ["GestureBinding", "PluginGestureOptions", "UseGestureOptions"]
   },
   "@one-touch/recognizers": {
     "values": [
@@ -332,7 +344,7 @@
     "types": ["PlaywrightDriver", "PlaywrightDriverOptions"]
   },
   "@one-touch/vue": {
-    "values": ["useGesture", "vGesture"],
-    "types": ["GestureBinding", "UseGestureOptions"]
+    "values": ["useGesture", "usePluginGesture", "vGesture"],
+    "types": ["GestureBinding", "PluginGestureOptions", "UseGestureOptions"]
   }
 }

@@ -1,5 +1,5 @@
 import { createPlaywrightDriver } from '@one-touch/test-utils/playwright'
-import type { consumeScroll as scrollHelper } from 'one-touch/dom'
+import type { bindWheel, consumeScroll as scrollHelper } from 'one-touch/dom'
 import { expect, test } from './fixtures.ts'
 
 test.beforeEach(async ({ page }) => {
@@ -443,4 +443,62 @@ test('accumulates fractional motion before handing off at a geometric boundary',
   )
   expect(result.position).toBeCloseTo(99, 1)
   expect(result.end).toBeCloseTo(99, 8)
+})
+
+test('keeps wheel passive by default and permits explicit cancellation', async ({
+  page,
+}) => {
+  const result = await page.evaluate(async () => {
+    const path = '/examples/h5/scroll.ts'
+    const mod: unknown = await import(path)
+
+    // oxlint-disable-next-line unicorn/consistent-function-scoping -- Runs inside the browser.
+    function hasWheel(
+      value: unknown,
+    ): value is { bindWheel: typeof bindWheel } {
+      return (
+        typeof value === 'object'
+        && value !== null
+        && 'bindWheel' in value
+        && typeof value.bindWheel === 'function'
+      )
+    }
+
+    if (!hasWheel(mod)) {
+      throw new Error('Missing wheel binding')
+    }
+
+    const element = document.createElement('div')
+
+    document.body.append(element)
+    const dispatch = (cancelable: boolean) =>
+      element.dispatchEvent(
+        new WheelEvent('wheel', {
+          cancelable,
+        }),
+      )
+    const passive = mod.bindWheel(element, event => event.preventDefault?.())
+    const allowed = dispatch(true)
+
+    passive()
+    const active = mod.bindWheel(
+      element,
+      event => {
+        if (event.cancelable === true) {
+          event.preventDefault?.()
+        }
+      },
+      {
+        passive: false,
+      },
+    )
+    const blocked = dispatch(true)
+    const fixed = dispatch(false)
+
+    active()
+
+    return [allowed, blocked, fixed, dispatch(true)]
+  })
+
+  expect(result).toStrictEqual([true, false, true, true])
 })

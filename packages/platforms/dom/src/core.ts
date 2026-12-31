@@ -1,5 +1,6 @@
 import { normalizeTouch, INPUT_TYPE } from '@one-touch/core'
 import type {
+  GestureInput,
   GestureInstance,
   InputType,
   TouchEventLike,
@@ -21,8 +22,31 @@ export interface GestureTarget {
   readonly style: { touchAction: string }
   /**
    * Register a listener on this interaction area.
+   * @param type - Browser event name.
+   * @param listener - Receives the original host event.
+   * @param options - Optional passive policy for wheel input.
+   * @example
+   * ```typescript
+   * import type { GestureTarget } from 'one-touch/dom'
+   * const target: GestureTarget = document.body
+   * target.addEventListener('wheel', console.log, { passive: true })
+   * target.removeEventListener('wheel', console.log)
+   * ```
    */
-  addEventListener(type: string, listener: (event: unknown) => void): void
+  addEventListener(
+    type: string,
+    listener: (event: unknown) => void,
+    options?: { passive?: boolean },
+  ): void
+  /**
+   * Hosting window for mouse interruption when focus leaves the page.
+   */
+  readonly ownerDocument?: {
+    readonly defaultView: Pick<
+      GestureTarget,
+      'addEventListener' | 'removeEventListener'
+    > | null
+  }
   /**
    * Remove the same listener on cleanup.
    */
@@ -63,6 +87,10 @@ interface PointerSample extends Partial<NonNullable<TouchPoint['pen']>> {
    * Changed button, zero for primary mouse down.
    */
   button: number
+  /**
+   * Bit mask of held buttons when reported by the host.
+   */
+  buttons?: number
   /**
    * Horizontal viewport position in CSS pixels.
    */
@@ -114,19 +142,10 @@ function createCapture(target: GestureTarget) {
     captured.forEach(release)
   }
 
-  function sync(pointers: ReadonlyMap<number, TouchPoint>) {
-    for (const capturedId of captured) {
-      if (!pointers.has(capturedId)) {
-        release(capturedId)
-      }
-    }
-  }
-
   return {
     capture,
     release,
     clear,
-    sync,
   }
 }
 
@@ -155,17 +174,26 @@ function pointerPoint(event: PointerSample): TouchPoint {
 }
 
 /**
- * Build complete contact snapshots from individual pointer updates.
- * @param target - Element receiving pointer input.
- * @param gesture - Session supplying the current contact snapshot.
- * @returns Pointer event forwarding and capture cleanup.
+ * Reconcile locally captured contacts with the session after external resets.
+ * @param gesture - Source of live contact identifiers.
+ * @param release - Drop capture when an identifier disappears.
+ * @returns Raw viewport samples, mouse identifiers and a synchronization callback.
  */
-function createPointers(target: GestureTarget, gesture: GestureInstance) {
-  const { capture, release, clear, sync } = createCapture(target)
-
+function createContacts(
+  gesture: GestureInstance,
+  release: (id: number) => void,
+) {
   // Retain viewport samples for stationary fingers. Session points may already
   // have been transformed into scene coordinates.
   const pointers = new Map<number, TouchPoint>()
+
+  const mice = new Set<number>()
+
+  function remove(id: number) {
+    mice.delete(id)
+    pointers.delete(id)
+    release(id)
+  }
 
   function syncPointers() {
     // Read the session each time so reset and disable also discard old contacts.
@@ -173,64 +201,184 @@ function createPointers(target: GestureTarget, gesture: GestureInstance) {
 
     for (const id of pointers.keys()) {
       if (!active.some(point => point.id === id)) {
-        pointers.delete(id)
+        remove(id)
       }
     }
-
-    sync(pointers)
   }
 
-  function handle(type: InputType, event: PointerSample) {
-    const id = event.pointerId
-
+  function interruptMouse() {
     syncPointers()
 
-    if (type === INPUT_TYPE.start) {
-      if (
-        pointers.has(id)
-        || (event.pointerType === 'mouse' && event.button !== PRIMARY_BUTTON)
-      ) {
-        return
+    if (mice.size) {
+      try {
+        gesture.cancel()
+      } finally {
+        syncPointers()
       }
+    }
+  }
 
-      capture(id)
-    } else if (!pointers.has(id)) {
-      // Includes the automatic lostpointercapture following pointerup.
-      return
+  return {
+    interruptMouse,
+    remove,
+    pointers,
+    mice,
+    syncPointers,
+  }
+}
+
+/**
+ * Discard a rejected terminal sample when the browser has retired the contact.
+ * A callback error after acceptance leaves the new frame intact.
+ * @param gesture - Session bound to the browser surface.
+ * @param input - Pointer or touch snapshot in viewport coordinates.
+ */
+function feedSample(gesture: GestureInstance, input: GestureInput) {
+  if (input.type !== INPUT_TYPE.end && input.type !== INPUT_TYPE.cancel) {
+    gesture.feed(input)
+
+    return
+  }
+
+  const before = gesture.getState()
+
+  try {
+    gesture.feed(input)
+  } catch (error) {
+    if (before && gesture.getState() === before) {
+      gesture.reset()
     }
 
-    const point = pointerPoint(event)
+    throw error
+  }
+}
 
-    if (type === INPUT_TYPE.cancel) {
-      clear()
-    } else if (type === INPUT_TYPE.end) {
-      pointers.delete(id)
-      release(id)
-    } else {
+/**
+ * Build complete contact snapshots from individual pointer updates.
+ * @param target - Element receiving pointer input.
+ * @param gesture - Session supplying the current contact snapshot.
+ * @returns Pointer event forwarding and capture cleanup.
+ */
+function createPointers(target: GestureTarget, gesture: GestureInstance) {
+  const { capture, release, clear } = createCapture(target)
+
+  const contacts = createContacts(gesture, release)
+  const { pointers, mice, syncPointers } = contacts
+
+  function handle(type: InputType, event: unknown) {
+    syncPointers()
+
+    try {
+      if (isPointer(event)) {
+        if (!acceptsPointer(type, event, pointers)) {
+          return
+        }
+
+        if (type === INPUT_TYPE.move && lostPrimaryButton(event, mice)) {
+          gesture.cancel()
+
+          return
+        }
+
+        if (validSample(event)) {
+          forward(type, event)
+
+          return
+        }
+      }
+
+      if (type === INPUT_TYPE.end || type === INPUT_TYPE.cancel) {
+        gesture.cancel()
+      }
+    } finally {
+      // Managers reset on errors. Bare sessions may retain accepted contacts.
+      syncPointers()
+    }
+  }
+
+  function forward(type: InputType, event: PointerSample) {
+    const point = pointerPoint(event)
+    const { id } = point
+
+    if (type === INPUT_TYPE.end) {
+      contacts.remove(id)
+    } else if (type !== INPUT_TYPE.cancel) {
+      if (type === INPUT_TYPE.start) {
+        if (event.pointerType === 'mouse') {
+          mice.add(id)
+        }
+
+        capture(id)
+      }
+
       pointers.set(id, point)
     }
 
-    gesture.feed({
+    feedSample(gesture, {
       type,
       points: [...pointers.values()],
       changedPoints: [point],
       timeStamp: event.timeStamp,
       rawEvent: event,
     })
-
-    if (!gesture.getState()) {
-      pointers.clear()
-      clear()
-    }
   }
 
   return {
     handle,
+    interruptMouse: contacts.interruptMouse,
     clear() {
+      mice.clear()
       pointers.clear()
       clear()
     },
   }
+}
+
+/**
+ * A missed mouseup can leave secondary buttons held. Bit zero tracks primary.
+ * @param event - Movement sample from an active pointer.
+ * @param mice - Identifiers recorded on mouse down.
+ * @returns Whether the host explicitly reports a released primary button.
+ */
+function lostPrimaryButton(event: PointerSample, mice: ReadonlySet<number>) {
+  return (
+    mice.has(event.pointerId)
+    && typeof event.buttons === 'number'
+    && (event.buttons & 1) === 0
+  )
+}
+
+/**
+ * Ignore repeated downs, secondary mouse buttons and late capture loss.
+ * @param type - Phase derived from the listener.
+ * @param event - Incoming sample.
+ * @param pointers - Contacts retained by this binding.
+ * @returns Whether the event belongs to this session.
+ */
+function acceptsPointer(
+  type: InputType,
+  event: PointerSample,
+  pointers: ReadonlyMap<number, TouchPoint>,
+) {
+  const known = pointers.has(event.pointerId)
+
+  return type === INPUT_TYPE.start
+    ? !known
+        && (event.pointerType !== 'mouse' || event.button === PRIMARY_BUTTON)
+    : known
+}
+
+/**
+ * Check host numbers before forwarding, keeping application errors observable.
+ * @param event - Pointer sample with a known identifier.
+ * @returns Whether coordinates and timestamp can form a frame.
+ */
+function validSample(event: PointerSample) {
+  return (
+    Number.isFinite(event.clientX)
+    && Number.isFinite(event.clientY)
+    && Number.isFinite(event.timeStamp)
+  )
 }
 
 /**
@@ -239,7 +387,12 @@ function createPointers(target: GestureTarget, gesture: GestureInstance) {
  * @returns Whether the event carries a pointer identifier.
  */
 function isPointer(event: unknown): event is PointerSample {
-  return typeof event === 'object' && event !== null && 'pointerId' in event
+  return (
+    typeof event === 'object'
+    && event !== null
+    && 'pointerId' in event
+    && Number.isFinite(event.pointerId)
+  )
 }
 
 /**
@@ -254,6 +407,69 @@ function isTouch(event: unknown): event is TouchEventLike {
     && 'touches' in event
     && 'changedTouches' in event
   )
+}
+
+/**
+ * Explicit policies in binding order for each element.
+ */
+const policies = new WeakMap<
+  GestureTarget,
+  {
+    initial: string
+    written: string
+    owners: { value: string }[]
+  }
+>()
+
+/**
+ * Preserve external edits and restore the newest surviving policy.
+ * @param target - Element sharing the inline style.
+ * @param value - Explicit touch-action policy.
+ * @returns Cleanup for this binding only.
+ */
+function applyPolicy(target: GestureTarget, value: string) {
+  const { style } = target
+  let state = policies.get(target)
+
+  if (!state || state.written !== style.touchAction) {
+    state = {
+      initial: style.touchAction,
+      written: style.touchAction,
+      owners: [],
+    }
+    policies.set(target, state)
+  }
+
+  const owner = {
+    value,
+  }
+
+  state.owners.push(owner)
+  style.touchAction = value
+  state.written = style.touchAction
+
+  return () => {
+    if (policies.get(target) !== state) {
+      return
+    }
+
+    const index = state.owners.indexOf(owner)
+
+    state.owners.splice(index, 1)
+
+    if (index !== state.owners.length) {
+      return
+    }
+
+    if (!state.owners.length || style.touchAction !== state.written) {
+      policies.delete(target)
+    }
+
+    if (style.touchAction === state.written) {
+      style.touchAction = state.owners.at(-1)?.value ?? state.initial
+      state.written = style.touchAction
+    }
+  }
 }
 
 /**
@@ -277,14 +493,12 @@ export function bindGesture(
   gesture: GestureInstance,
   options: BindGestureOptions = {},
 ) {
-  const { style } = target
-  const previous = style.touchAction
+  const restore =
+    options.touchAction === undefined
+      ? undefined
+      : applyPolicy(target, options.touchAction)
   const listeners = new Map<string, (event: unknown) => void>()
   const pointers = createPointers(target, gesture)
-
-  if (options.touchAction !== undefined) {
-    style.touchAction = options.touchAction
-  }
 
   function listen(name: string, listener: (event: unknown) => void) {
     listeners.set(name, listener)
@@ -292,14 +506,15 @@ export function bindGesture(
   }
 
   function createPointerHandler(type: InputType) {
-    return (event: unknown) => {
-      if (isPointer(event)) {
-        pointers.handle(type, event)
-      }
-    }
+    return (event: unknown) => pointers.handle(type, event)
   }
 
+  const host = target.ownerDocument?.defaultView
+
   if ('onpointerdown' in target) {
+    listen('contextmenu', pointers.interruptMouse)
+    listen('blur', pointers.interruptMouse)
+    host?.addEventListener('blur', pointers.interruptMouse)
     listen('pointerdown', createPointerHandler(INPUT_TYPE.start))
     listen('pointermove', createPointerHandler(INPUT_TYPE.move))
     listen('pointerup', createPointerHandler(INPUT_TYPE.end))
@@ -309,10 +524,15 @@ export function bindGesture(
     for (const type of Object.values(INPUT_TYPE)) {
       listen(`touch${type}`, event => {
         if (!isTouch(event)) {
+          if (type === INPUT_TYPE.end || type === INPUT_TYPE.cancel) {
+            gesture.cancel()
+          }
+
           return
         }
 
-        gesture.feed(
+        feedSample(
+          gesture,
           normalizeTouch(type, event, gesture.getState()?.points ?? []),
         )
       })
@@ -328,13 +548,15 @@ export function bindGesture(
       target.removeEventListener(name, listener)
     }
 
+    if (listeners.has('blur')) {
+      host?.removeEventListener('blur', pointers.interruptMouse)
+    }
+
     listeners.clear()
     pointers.clear()
 
     // Restore the element even if a custom recognizer throws during reset.
-    if (options.touchAction !== undefined) {
-      style.touchAction = previous
-    }
+    restore?.()
 
     gesture.reset()
   }

@@ -1,12 +1,7 @@
 import { createBinding } from '@one-touch/bindings'
 import type { GestureBinding, UseGestureOptions } from '@one-touch/bindings'
 import type { PluginRegistration } from '@one-touch/manager'
-import { useEffect, useLayoutEffect, useState } from 'react'
-
-/**
- * Commit browser callbacks before paint without requesting layout on the server.
- */
-const useCommit = 'document' in globalThis ? useLayoutEffect : useEffect
+import { useController } from './controller.ts'
 
 /**
  * Own one gesture session for the lifetime of a React component.
@@ -29,12 +24,5 @@ export function useGesture<
   TRaw,
   TPlugins extends readonly PluginRegistration[],
 >(options?: UseGestureOptions<TRaw, TPlugins>) {
-  const [controller] = useState(() => createBinding<TRaw, TPlugins>())
-
-  useCommit(() => {
-    controller.update(options ?? {})
-  })
-  useCommit(() => controller.dispose, [controller])
-
-  return controller.binding
+  return useController(createBinding<TRaw, TPlugins>, options ?? {})
 }

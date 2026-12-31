@@ -1,4 +1,5 @@
 import { fileURLToPath } from 'node:url'
+import UnoCSS from 'unocss/vite'
 import { defineConfig } from 'vitepress'
 import type { DefaultTheme } from 'vitepress'
 
@@ -7,58 +8,132 @@ import type { DefaultTheme } from 'vitepress'
  */
 const SITE_ORIGIN = 'https://one-touch.ntnyq.dev'
 
-function sections(zh: boolean) {
-  const page = (path: string, enText: string, zhText = enText) => ({
-    text: zh ? zhText : enText,
+/**
+ * Keep both labels with the relative path until navigation selects a locale.
+ */
+function createPage({
+  path,
+  enText,
+  zhText = enText,
+}: {
+  path: string
+  enText: string
+  zhText?: string
+}) {
+  return {
+    text: {
+      en: enText,
+      zh: zhText,
+    },
     link: path,
-  })
-
-  return [
-    {
-      directory: 'guide',
-      text: zh ? '指南' : 'Guide',
-      items: [
-        page('quick-start', 'Quick start', '快速开始'),
-        page('playground', 'Playground', '交互示例'),
-        page('composition', 'Composition', '手势组合'),
-        page('api', 'API'),
-      ],
-    },
-    {
-      directory: 'packages',
-      text: zh ? '包文档' : 'Packages',
-      items: [
-        'one-touch',
-        'core',
-        'manager',
-        'plugin',
-        'recognizers',
-        'math',
-        'physics',
-        'dom',
-        'miniprogram',
-        'vue',
-        'react',
-        'bindings',
-        'devtools',
-        'test-utils',
-      ].map(name => page(name, name)),
-    },
-    {
-      directory: 'develop',
-      text: zh ? '开发' : 'Development',
-      items: [
-        page('monorepo', 'Workspace', '工作区'),
-        page('compatibility', 'Platform compatibility', '平台兼容矩阵'),
-        page('benchmarks', 'Benchmarks', '性能基准'),
-        page('release', 'Release checks', '发布检查'),
-        page('roadmap', 'Roadmap', '开发规划'),
-        page('plugin-api', 'Plugin API', '插件接口'),
-        page('plugin-protocol', 'Extension protocol', '扩展协议'),
-      ],
-    },
-  ]
+  }
 }
+
+/**
+ * Shared navigation order for both documentation languages.
+ */
+const sections = [
+  {
+    directory: 'guide',
+    text: {
+      en: 'Guide',
+      zh: '指南',
+    },
+    items: [
+      createPage({
+        path: 'quick-start',
+        enText: 'Quick start',
+        zhText: '快速开始',
+      }),
+      createPage({
+        path: 'playground',
+        enText: 'Playground',
+        zhText: '交互示例',
+      }),
+      createPage({
+        path: 'composition',
+        enText: 'Composition',
+        zhText: '手势组合',
+      }),
+      createPage({
+        path: 'api',
+        enText: 'API',
+      }),
+    ],
+  },
+  {
+    directory: 'packages',
+    text: {
+      en: 'Packages',
+      zh: '包文档',
+    },
+    items: [
+      'one-touch',
+      'core',
+      'manager',
+      'plugin',
+      'recognizers',
+      'math',
+      'physics',
+      'dom',
+      'miniprogram',
+      'vue',
+      'react',
+      'bindings',
+      'devtools',
+      'test-utils',
+    ].map(name =>
+      createPage({
+        path: name,
+        enText: name,
+      }),
+    ),
+  },
+  {
+    directory: 'develop',
+    text: {
+      en: 'Development',
+      zh: '开发',
+    },
+    items: [
+      createPage({
+        path: 'monorepo',
+        enText: 'Workspace',
+        zhText: '工作区',
+      }),
+      createPage({
+        path: 'compatibility',
+        enText: 'Platform compatibility',
+        zhText: '平台兼容矩阵',
+      }),
+      createPage({
+        path: 'benchmarks',
+        enText: 'Benchmarks',
+        zhText: '性能基准',
+      }),
+      createPage({
+        path: 'release',
+        enText: 'Release checks',
+        zhText: '发布检查',
+      }),
+      createPage({
+        path: 'roadmap',
+        enText: 'Roadmap',
+        zhText: '开发规划',
+      }),
+      createPage({
+        path: 'plugin-api',
+        enText: 'Plugin API',
+        zhText: '插件接口',
+      }),
+      createPage({
+        path: 'plugin-protocol',
+        enText: 'Extension protocol',
+        zhText: '扩展协议',
+      }),
+    ],
+  },
+]
 
 /**
  * Build section links and directory-specific sidebars for one locale.
@@ -66,11 +141,13 @@ function sections(zh: boolean) {
  * @returns Navigation and sidebar links for one language.
  */
 function navigation(zh: boolean) {
+  const locale = zh ? 'zh' : 'en'
   const prefix = zh ? '/zh/' : '/'
   const nav: DefaultTheme.NavItem[] = []
   const sidebar: DefaultTheme.SidebarMulti = {}
 
-  for (const { directory, text, items } of sections(zh)) {
+  for (const { directory, text: labels, items } of sections) {
+    const text = labels[locale]
     const base = `${prefix}${directory}/`
     const first = items[0]
 
@@ -87,7 +164,7 @@ function navigation(zh: boolean) {
       {
         text,
         items: items.map(item => ({
-          text: item.text,
+          text: item.text[locale],
           link: base + item.link,
         })),
       },
@@ -107,6 +184,7 @@ function navigation(zh: boolean) {
 
 export default defineConfig({
   vite: {
+    plugins: [UnoCSS()],
     resolve: {
       // The guide runs against workspace sources before package builds.
       alias: ['index', 'dom', 'physics', 'devtools'].map(entry => ({

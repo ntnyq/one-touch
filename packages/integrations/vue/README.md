@@ -8,9 +8,9 @@ Install `one-touch` in a Vue 3 project using Vue 3.3 or later and import from `o
 
 Import these names from `@one-touch/vue` or `one-touch/vue`.
 
-- **Functions** `useGesture`
+- **Functions** `useGesture`, `usePluginGesture`
 - **Directive** `vGesture`
-- **Types** `UseGestureOptions`, `GestureBinding`
+- **Types** `UseGestureOptions`, `PluginGestureOptions`, `GestureBinding`
 
 `useGesture()` also works without arguments. Its `GestureBinding.ref` accepts Vue template refs and detaches on `null` or a non-element component instance.
 
@@ -88,3 +88,27 @@ Both `useGesture` and `vGesture` accept `mapPoint`. Reuse the mapper across reac
 Use the app’s Vue 3.3+ runtime within the 3.x series. In a browser template, use the returned ref or `vGesture` on each surface to avoid duplicate input.
 
 [Release checks and compatibility](https://one-touch.ntnyq.dev/develop/release)
+
+## Stable settings
+
+Changing callbacks, reordering option fields or creating a new array with the same plugin instances in the same order preserves contacts and timers. Replacing `mapPoint`, a plugin instance or a threshold silently reinstalls the manager. Plugin order and rule order matter. Switching browser targets silently resets the old binding. Call `gesture.cancel()` before detaching if the UI needs a rollback callback.
+
+## Selecting recognizers
+
+React and Vue expose `usePluginGesture` alongside `useGesture`. Pass a stable `plugins` tuple to install exactly those recognizers. `PluginGestureOptions` infers callbacks and rule names from the tuple. Tap alone accepts a 9 px move by default. Adding Pan can suppress the same tap.
+
+```ts
+import { createTap } from 'one-touch/recognizers'
+import { usePluginGesture } from 'one-touch/vue'
+
+const plugins = [createTap()] as const
+
+export function useTapSurface() {
+  return usePluginGesture({
+    plugins,
+    onTap: event => console.log(event.center),
+  })
+}
+```
+
+Reusing plugin instances preserves active contacts across callback updates. Replacing or reordering plugins rebuilds the manager and clears timers. Duplicate names fail at installation. Each mount owns its own state. For typed `extensions`, own a manager directly with `createManager`.

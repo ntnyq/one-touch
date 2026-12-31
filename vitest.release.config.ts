@@ -9,7 +9,9 @@ export default defineConfig({
       {
         test: {
           globalSetup: `${release}/pack.ts`,
-          include: [`${release}/{packages,examples,wechat}.release.ts`],
+          include: [
+            `${release}/{packages,examples,wechat,installation}.release.ts`,
+          ],
           name: 'packed',
           testTimeout: 30_000,
         },

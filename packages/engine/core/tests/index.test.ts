@@ -337,3 +337,110 @@ it('leaves the last accepted state intact when projection fails', () => {
   ).toThrow(error)
   expect(gesture.getState()).toBe(previous)
 })
+
+it.each([NaN, Infinity, -Infinity])(
+  'rejects raw %s before mapping either list',
+  value => {
+    const mapPoint = vi.fn<() => Point>(() => a)
+
+    for (const gesture of [
+      createGesture(),
+      createGesture({
+        mapPoint,
+      }),
+    ]) {
+      expect(() =>
+        gesture.feed(
+          createInput(
+            'start',
+            0,
+            [
+              {
+                ...a,
+                x: value,
+              },
+            ],
+            [a],
+          ),
+        ),
+      ).toThrow(RangeError)
+      const first = gesture.feed(createInput('start', 0, [a], [a]))
+
+      expect(() =>
+        gesture.feed(
+          createInput(
+            'end',
+            1,
+            [],
+            [
+              {
+                ...a,
+                y: value,
+              },
+            ],
+          ),
+        ),
+      ).toThrow(RangeError)
+      expect(gesture.getState()).toBe(first)
+
+      expect(gesture.feed(createInput('cancel', 2, []))?.center).toStrictEqual({
+        x: 0,
+        y: 0,
+      })
+    }
+
+    expect(mapPoint).toHaveBeenCalledTimes(2)
+  },
+)
+
+it('rejects nonfinite mapper results for a final contact', () => {
+  const mapPoint = vi.fn<(point: Point) => Point>(point => point)
+  const gesture = createGesture({
+    mapPoint,
+  })
+  const start = gesture.feed(createInput('start', 0, [a]))
+
+  mapPoint.mockReturnValueOnce({
+    x: Infinity,
+    y: 0,
+  })
+  expect(() => gesture.feed(createInput('end', 10, [], [a]))).toThrow(
+    'Invalid mapped coordinates',
+  )
+  expect(gesture.getState()).toBe(start)
+  gesture.cancel()
+  expect(gesture.getState()).toBeUndefined()
+})
+
+it('cancels sparse terminal samples and duplicate active contacts', () => {
+  const contact = {
+    identifier: 1,
+    clientX: 1,
+    clientY: 0,
+  }
+
+  for (const touches of [[contact, contact], Array<typeof contact>(1)]) {
+    const event = {
+      touches,
+      changedTouches: [contact],
+      timeStamp: 1,
+    }
+    const frame = normalizeTouch('end', event)
+
+    expect(frame.type).toBe('cancel')
+    expect(frame.rawEvent).toBe(event)
+    expect(frame.changedPoints).toStrictEqual([])
+  }
+})
+
+it.each([NaN, -1, 0.5])('cancels an invalid host list length of %s', length => {
+  const event = {
+    timeStamp: 10,
+    touches: {
+      length,
+    },
+    changedTouches: [],
+  }
+
+  expect(normalizeTouch('end', event).type).toBe('cancel')
+})

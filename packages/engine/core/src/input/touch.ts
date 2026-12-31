@@ -1,4 +1,5 @@
 import { INPUT_TYPE } from '../constants.ts'
+import { isFinitePoint } from '../session.ts'
 import type { GestureInput, InputType, TouchPoint } from '../types.ts'
 
 /**
@@ -66,7 +67,7 @@ function toPoint(touch: ClientTouch): TouchPoint {
  * @param type - Phase supplied by the event handler.
  * @param event - Touch event from one interaction region.
  * @param previous - Previously tracked contacts. Pass an empty array when idle to scope global touch lists to this area.
- * @returns Snapshot retaining the original event reference.
+ * @returns Snapshot retaining the original event. Invalid terminal samples cancel the session.
  * @example
  * ```typescript
  * import { INPUT_TYPE, normalizeTouch } from 'one-touch'
@@ -80,8 +81,12 @@ export function normalizeTouch<TRaw extends TouchEventLike>(
   event: TRaw,
   previous?: readonly TouchPoint[],
 ): GestureInput<TRaw> {
-  const changedPoints = Array.from(event.changedTouches, toPoint)
-  let points = Array.from(event.touches, toPoint)
+  const changedPoints = readList(event.changedTouches)
+  let points = readList(event.touches)
+
+  if (!changedPoints || !points) {
+    return cancellation(event)
+  }
 
   if (previous) {
     // Only a start can admit new identifiers from a page-wide touch list.
@@ -96,11 +101,75 @@ export function normalizeTouch<TRaw extends TouchEventLike>(
     points = points.filter(point => ids.has(point.id))
   }
 
-  return {
+  const input = {
     type,
     timeStamp: event.timeStamp,
     points,
     changedPoints,
     rawEvent: event,
+  }
+
+  if (
+    (type === INPUT_TYPE.end || type === INPUT_TYPE.cancel)
+    && !validRelease(input)
+  ) {
+    return cancellation(event)
+  }
+
+  return input
+}
+
+/**
+ * Check only scoped contacts so unrelated page touches cannot cancel a gesture.
+ * @param input - Host sample after filtering.
+ * @returns Whether the terminal frame can safely be forwarded.
+ */
+function validRelease({ timeStamp, points, changedPoints }: GestureInput) {
+  return (
+    Number.isFinite(timeStamp)
+    && points.every(isFinitePoint)
+    && changedPoints.every(isFinitePoint)
+    && (points.length < 2
+      || new Set(points.map(point => point.id)).size === points.length)
+  )
+}
+
+/**
+ * Read host lists defensively, including sparse array-like values.
+ * @param list - Native touches or changed touches.
+ * @returns A snapshot, or undefined for a missing list or contact.
+ */
+function readList(list: ArrayLike<ClientTouch | null> | undefined) {
+  if (!list || !Number.isSafeInteger(list.length) || list.length < 0) {
+    return undefined
+  }
+
+  const points: TouchPoint[] = []
+
+  for (let i = 0; i < list.length; i++) {
+    const touch = list[i]
+
+    if (!touch) {
+      return undefined
+    }
+
+    points.push(toPoint(touch))
+  }
+
+  return points
+}
+
+/**
+ * Reuse the last accepted center and time through the core cancel fallback.
+ * @param rawEvent - Unusable host sample.
+ * @returns Empty cancellation with the original event attached.
+ */
+function cancellation<TRaw>(rawEvent: TRaw): GestureInput<TRaw> {
+  return {
+    type: INPUT_TYPE.cancel,
+    timeStamp: 0,
+    points: [],
+    changedPoints: [],
+    rawEvent,
   }
 }

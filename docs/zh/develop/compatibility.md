@@ -1,22 +1,22 @@
 # 平台兼容矩阵
 
-本轮在 Apple M5 Pro、macOS 27.2.1、arm64 上验证。浏览器通过 Playwright 无头运行，组件测试使用 Node.js 24.24.0 与 Vitest 5.1.2。表中区分实际运行的版本与类型声明版本。
+本轮在 Apple M5 Pro、macOS 27.2.1、arm64 上验证。浏览器通过 Playwright 无头运行，组件测试使用 Node.js 26.15.1 与 Vitest 5.1.2。表中区分实际运行的版本与类型声明版本。
 
 CI 分别在 React 18 和 19 下检查类型、Hook、服务端渲染和集成示例。工作区默认使用 `react19` 版本目录，两组任务中的 Taro React 示例均使用 `react18` 版本目录。
 
-| 平台              | 环境或依赖版本                                                        | 验证范围                                                                 |
-| ----------------- | --------------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| H5                | Chromium 161.0.8219.4、Firefox 162.0.1、WebKit 27.2                   | 模拟点击、拖动、派发 pagehide 后恢复或解绑                               |
-| Vue 与 React      | Vue 3.5.48、React 18.3.1、happy-dom 20.14.6                           | 组件更新、坐标映射、卸载                                                 |
-| 微信小程序        | 开发者工具 2.02.2612020、基础库 3.18.3、miniprogram-api-typings 4.1.3 | 模拟器编译、点击、长按、滚动、重启，注入换指与隐藏事件                   |
-| 微信小游戏        | 开发者工具 2.02.2612020、基础库 3.18.3、minigame-api-typings 3.8.24   | 模拟器 Canvas 2D 点击、拖动、长按，自动测试验证解绑                      |
-| Taro React        | Taro 4.3.3、Vite 4.5.14、React 18.3.1                                 | weapp 编译、JSX 类型检查、微信模拟器点击、长按与重启                     |
-| Taro Vue          | Taro 4.3.3、Vite 4.5.14、Vue 3.5.48                                   | weapp 编译、微信模拟器点击、长按与重启                                   |
-| uni-app Vue 3     | uni-app 5.39、Vite 5.2.8、Vue 3.4.21                                  | mp-weixin 编译、微信模拟器点击、长按与重启                               |
-| 支付宝、抖音、Mpx | 宿主和框架版本待记录                                                  | 模板事件名、模拟触点换序、部分抬指、隐藏与卸载后重入                     |
-| Canvas、WebGL     | 微信小游戏 Canvas 2D、二维仿射矩阵                                    | 模拟器绘制、偏移、像素比、旋转、错切和逆变换，WebGL 三角形渲染与重置测试 |
-| 快手、百度        | KSML、SWAN                                                            | 已验证打包、模板绑定、换指、隐藏和卸载，待宿主运行                       |
-| uni-app x         | UTS 3.0.0-alpha-5040220261229001                                      | 触点模块已转译为 Kotlin 和 Swift，已测试 WebView 输入，待原生运行        |
+| 平台              | 环境或依赖版本                                                        | 验证范围                                                                     |
+| ----------------- | --------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| H5                | Chromium 161.0.8219.4、Firefox 162.0.1、WebKit 27.2                   | 点击、拖动、pagehide 后恢复或解绑。Chromium CDP 另测原生滚动、取消与视口缩放 |
+| Vue 与 React      | Vue 3.5.48、React 19.3.1、happy-dom 20.14.6                           | 组件更新、坐标映射、卸载                                                     |
+| 微信小程序        | 开发者工具 2.02.2612020、基础库 3.18.3、miniprogram-api-typings 4.1.3 | 模拟器编译、点击、长按、滚动、重启，注入换指与隐藏事件                       |
+| 微信小游戏        | 开发者工具 2.02.2612020、基础库 3.18.3、minigame-api-typings 3.8.24   | 模拟器 Canvas 2D 点击、拖动、长按，自动测试验证解绑                          |
+| Taro React        | Taro 4.3.3、Vite 4.5.14、React 18.3.1                                 | weapp 编译、JSX 类型检查、微信模拟器点击、长按与重启                         |
+| Taro Vue          | Taro 4.3.3、Vite 4.5.14、Vue 3.5.48                                   | weapp 编译、微信模拟器点击、长按与重启                                       |
+| uni-app Vue 3     | uni-app 5.39、Vite 5.2.8、Vue 3.4.21                                  | mp-weixin 编译、微信模拟器点击、长按与重启                                   |
+| 支付宝、抖音、Mpx | 宿主和框架版本待记录                                                  | 模板事件名、模拟触点换序、部分抬指、隐藏与卸载后重入                         |
+| Canvas、WebGL     | 微信小游戏 Canvas 2D、二维仿射矩阵                                    | 模拟器绘制、偏移、像素比、旋转、错切和逆变换，WebGL 三角形渲染与重置测试     |
+| 快手、百度        | KSML、SWAN                                                            | 已验证打包、模板绑定、换指、隐藏和卸载，待宿主运行                           |
+| uni-app x         | UTS 3.0.0-alpha-5040220261229001                                      | 触点模块已转译为 Kotlin 和 Swift，已测试 WebView 输入，待原生运行            |
 
 在仓库根目录执行 `pnpm run example:h5`，打开 Vite 输出的地址，路径为 `/examples/h5/`。点击区域内任意位置，输出相对区域左上角的坐标。对照[性能基准](benchmarks.md)查看处理时间和覆盖率。
 
@@ -209,3 +209,13 @@ uni-app x 从 `@one-touch/miniprogram` 包根目录复制 `native.uts`，在本�
 ## 抬指坐标与变换结果
 
 TypeScript、原生 UTS 和 WXS 在移除触点前计算最终坐标。双指横坐标从 0、10 直接变为 0、30 后抬起时，中心右移 10 px，缩放为 3 倍。前后任一帧的双指间距小于 0.000001 个输入单位时，该步只累计平移。对比原始数值时关闭 WXS 边界和焦点修正。WXS 提交受约束的视图，UTS 返回累计运动量，TypeScript 还提供矩阵。单指场景对比 UTS 结束事件的位移与 TypeScript 的累计位移。
+
+## v0.0.1 发布后的工作区验证范围
+
+Chromium CDP 触控输入验证页面纵滚、浏览器视口缩放和横滑操作。Chromium、Firefox、WebKit 合成事件验证取消回滚。组件测试覆盖 React 严格模式和 Vue 重挂载。Taro 与 uni-app 的构建、模拟器运行和真机结果分别记录。[npm 已发布 v0.0.1](https://www.npmjs.com/package/one-touch/v/0.0.1)。本次输入校验与绑定修复请使用工作区构建产物试用。微信 iOS 和 Android 真机验收待完成。
+
+## CommonJS 消费端 {#commonjs}
+
+当前工作区的发布包提供 ESM。Node.js 22.24.0、24.24.0 和 26.15.1 下的 CommonJS 脚本均能通过 `require()` 加载根入口、`one-touch/miniprogram` 和 `one-touch/devtools`。使用 `--no-experimental-require-module` 禁用同步加载 ESM 后，根入口返回 `ERR_REQUIRE_ESM`。支持动态导入的宿主可在异步初始化函数中使用 `const { createGesture } = await import('one-touch')`。
+
+运行 `pnpm run test:packages --disableConsoleIntercept` 复查当前 Node.js 的离线安装与加载。小程序构建和模拟器结果单独记录。快手与百度的页面回放在 Node.js 虚拟机中执行生成的 JavaScript，检查模板事件名、双实例隔离、隐藏、取消、重入和卸载。uni-app x 的 WebView 回放检查拖动帧显示累计位移，取消后恢复显示阶段与中心点。快手、百度开发者工具和 uni-app x 原生运行待验证。

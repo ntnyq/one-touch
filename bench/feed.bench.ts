@@ -279,7 +279,10 @@ async function prepareReadme(filename: string, lines: string[]) {
 }
 
 afterAll(async () => {
-  if (rows.length !== entries.length * workloads.length) {
+  if (
+    process.env['npm_lifecycle_event'] !== 'bench:update'
+    || rows.length !== entries.length * workloads.length
+  ) {
     return
   }
 

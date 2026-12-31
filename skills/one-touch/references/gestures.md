@@ -30,3 +30,5 @@ gesture.updateOptions({ pan: { threshold: 12 }, doubleTap: { interval: 240 } })
 Plain settings merge one level deep, retaining the axis. Update only installed recognizers. `tap` owns `doubleTap`. A real change cancels active input and pending singles and holds, then runs plugin setup again. Read `gesture.extensions` again. Empty or unchanged settings preserve the session. Use `subscribe` for listener changes and call the returned function to unsubscribe. Replace the manager to change plugins, rules, clock or mapping. In frameworks update `useGesture` options.
 
 Use `disable('pan')` and `enable('pan')` for a single recognizer or `pause()` and `resume()` for all input. Changes in participation interrupt the session. Settings updates retain exclusions, pause state and subscriptions.
+
+The default `createGesture` installs the preset. Use `createManager` with explicit factories to reduce the bundle. Runtime `disable()` keeps the code. With a 9 px move before release, the default 8 px Pan suppresses Tap even if only Tap has a listener. Tap alone accepts up to 10 px. With the same displacement reported only at release, both configurations emit Tap.

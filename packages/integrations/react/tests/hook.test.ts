@@ -3,11 +3,12 @@
 import { createTestClock } from '@one-touch/test-utils'
 import { createDOMDriver } from '@one-touch/test-utils/dom'
 import { createMiniProgramDriver } from '@one-touch/test-utils/miniprogram'
-import { createElement, StrictMode } from 'react'
+import { createTap } from 'one-touch/recognizers'
+import { createElement, StrictMode, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { createRoot } from 'react-dom/client'
 import { assert, expect, it, vi } from 'vitest'
-import { useGesture } from '../src/index.ts'
+import { usePluginGesture, useGesture } from '../src/index.ts'
 import type { GestureBinding } from '../src/index.ts'
 
 const touch = {
@@ -196,4 +197,133 @@ it('maps framework touches before notifying React callbacks', () => {
   })
   flushSync(() => root.unmount())
   expect(bindings.at(-1)?.handlers.onTouchStart(start)).toBeUndefined()
+})
+
+it('keeps one pan across twenty state updates with reordered settings', () => {
+  const root = createRoot(document.createElement('div'))
+  const log: string[] = []
+  let binding: GestureBinding | undefined
+
+  function Surface() {
+    const [count, setCount] = useState(0)
+
+    binding = useGesture({
+      ...orderedSettings(count),
+      onPanStart: () => log.push('start'),
+      onPan: () => setCount(count + 1),
+      onPanEnd: () => log.push(`end ${String(count)}`),
+      onPanCancel: () => log.push('cancel'),
+    })
+
+    return null
+  }
+
+  flushSync(() =>
+    root.render(createElement(StrictMode, null, createElement(Surface))),
+  )
+  assert.isDefined(binding)
+  const { handlers } = binding
+
+  handlers.onTouchStart(start)
+
+  for (let i = 1; i <= 20; i++) {
+    const point = {
+      ...touch,
+      clientX: 20 + i,
+    }
+
+    flushSync(() =>
+      handlers.onTouchMove({
+        timeStamp: i,
+        touches: [point],
+        changedTouches: [point],
+      }),
+    )
+  }
+
+  handlers.onTouchEnd({
+    timeStamp: 21,
+    touches: [],
+    changedTouches: [
+      {
+        ...touch,
+        clientX: 40,
+      },
+    ],
+  })
+  expect(log).toStrictEqual(['start', 'end 20'])
+  root.unmount()
+})
+
+function orderedSettings(count: number) {
+  const tap = {
+    tolerance: 10,
+  }
+  const pan =
+    count % 2
+      ? {
+          threshold: 4,
+          shouldLockAxis: true,
+        }
+      : {
+          shouldLockAxis: true,
+          threshold: 4,
+        }
+
+  return count % 2
+    ? {
+        tap,
+        pan,
+      }
+    : {
+        pan,
+        tap,
+      }
+}
+
+it('keeps a Tap-only press through StrictMode callback replacement', () => {
+  const root = createRoot(document.createElement('div'))
+  const plugin = createTap()
+  const calls: number[] = []
+  const bindings: GestureBinding[] = []
+
+  function Surface({ value }: { value: number }) {
+    const binding = usePluginGesture({
+      plugins: [plugin],
+      onTap: event => calls.push(event.center.x + value),
+    })
+
+    bindings.push(binding)
+
+    return null
+  }
+
+  function render(value: number) {
+    flushSync(() =>
+      root.render(
+        createElement(
+          StrictMode,
+          null,
+          createElement(Surface, {
+            value,
+          }),
+        ),
+      ),
+    )
+  }
+
+  render(1)
+  const binding = bindings.at(-1)
+
+  assert.isDefined(binding)
+  binding.handlers.onTouchStart(start)
+  render(2)
+  binding.handlers.onTouchEnd({
+    ...start,
+    timeStamp: 10,
+    touches: [],
+  })
+  expect(calls).toStrictEqual([6])
+  root.unmount()
+  expect(binding.handlers.onTouchStart(start)).toBeUndefined()
 })

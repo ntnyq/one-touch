@@ -1,32 +1,66 @@
 # Benchmarks
 
-Run `pnpm run bench` at the repository root. The script prints the CPU, kernel, architecture, Node.js and Rolldown versions, warmup count and measured rounds. The table compares stages 8 and 9 with the current workspace on the same machine and inputs.
+Run `pnpm run bench` at the repository root. The script prints the CPU, kernel, architecture, Node.js and Rolldown versions, warmup count and measured rounds. The table compares the workspace before and after input validation changes on the same machine and inputs.
 
 | Entry            | Stage   | gzip bytes | Drag P95 (μs) | Pinch P95 (μs) |
 | ---------------- | ------- | ---------: | ------------: | -------------: |
-| `one-touch/core` | 8       |        857 |         0.291 |          0.209 |
-| `one-touch/core` | 9       |        956 |         0.208 |          0.292 |
-| `one-touch`      | 8       |       6540 |         1.333 |          2.000 |
-| `one-touch`      | 9       |       6661 |         1.292 |          1.833 |
-| `one-touch/core` | Current |        956 |         0.167 |          0.292 |
-| `one-touch`      | Current |       8059 |         1.333 |          1.792 |
+| `one-touch/core` | Before  |        956 |         0.167 |          0.250 |
+| `one-touch/core` | After   |       1142 |         0.208 |          0.291 |
+| `one-touch`      | Before  |       8147 |         1.292 |          1.625 |
+| `one-touch`      | After   |       8298 |         1.333 |          1.625 |
+| `one-touch/core` | Current |       1167 |         0.208 |          0.833 |
+| `one-touch`      | Current |       8314 |         1.292 |          1.667 |
 
-The current preset has 133 bytes left under 8 KiB. Run `pnpm run bench --exclude "**/.artifacts/**"` to exclude prior build workspaces. Scheduling affects microsecond measurements. Device results are pending.
+The first four rows cover the initial validation change. The final two rows show the latest run. The full preset is 3,974 B below the 12 KiB gzip budget. CI warns above 12 KiB for the preset or 3 KiB for core and reports pull request deltas against the base checkout. Scheduling affects these short runs. Device measurements are pending.
+
+`pnpm run bench` excludes `.artifacts` and leaves results unchanged. Use `pnpm run bench:update` to refresh both benchmark READMEs. Run `pnpm run size` separately for size or pass a reference checkout as an argument. The following consumers export only a factory without DOM or framework bindings. Compare them with each other, separately from full exports above.
+
+| Factory                       | Before (gzip B) | After (gzip B) |
+| ----------------------------- | --------------: | -------------: |
+| Default                       |            7984 |           8016 |
+| Tap                           |            5840 |           5870 |
+| Pan                           |            5975 |           6010 |
+| Tap + Pan                     |            6298 |           6327 |
+| Pinch + Rotate                |            6245 |           6281 |
+| Tap + LongPress + Pan + Swipe |            6635 |           6664 |
 
 ## Method
 
-- Apple M5 Pro, macOS 27.2.1, Darwin 27.2.0, arm64, Node.js 24.24.0, pnpm 12.31.0.
+- Apple M5 Pro, macOS 27.2.1, Darwin 27.2.0, arm64, Node.js 26.15.1, pnpm 12.31.0.
 - Rolldown 1.6.0 builds each source entry as a standalone minified ESM bundle with dependencies and all runtime exports. Compression uses gzip level 9. The root includes the default preset. Platform adapters have separate entry points.
 - Warm up for 50 sessions and measure 200 per workload. Each session has a start, 120 moves and an end. Timestamp intervals are 8 ms for one finger and 33 ms for two. The runner feeds precomputed traces without wall-clock delays.
 - Sort 24,400 samples per workload and take the 23,180th value. Time synchronous `feed` with default coordinates. Exclude setup, teardown, host event forwarding, layout and rendering.
 
 ## Coverage
 
-Run `pnpm run test:coverage` for Vitest 5.1.2 V8 coverage of `packages/{*/*,one-touch}/src/**/*.ts`. The suite contains 388 tests in 46 files. The 95% target is evaluated against core line coverage, with branch coverage shown separately.
+Run `pnpm run test:coverage` for Vitest 5.1.2 V8 coverage of `packages/{*/*,one-touch}/src/**/*.ts`. The suite contains 556 tests in 53 files. The 95% target is evaluated against core line coverage, with branch coverage shown separately.
 
 | Scope                      | Statements | Branches | Functions |  Lines |
 | -------------------------- | ---------: | -------: | --------: | -----: |
-| `packages/engine/core/src` |     98.33% |   97.82% |      100% | 98.27% |
-| All packages               |     90.83% |   89.21% |    90.76% | 91.09% |
+| `packages/engine/core/src` |     98.46% |   98.07% |      100% | 98.43% |
+| All packages               |     91.50% |   89.81% |    91.62% | 91.70% |
 
 Keep the output, versions, traces and build settings for subsequent runs. See [platform compatibility](compatibility.md) for host environments and device checks.
+
+## Framework bundles
+
+Run `pnpm run size` to compare the same Tap listener with each framework externalized. Both variants include browser and component adapters. Rolldown checks that the explicit bundle retains only Tap among the recognizer factories. Values are gzip bytes at level 9. The first column predates the mouse interruption changes. Savings compare the two current columns.
+
+| Framework | Previous preset | Current preset | Tap only | Savings |
+| --------- | --------------: | -------------: | -------: | ------: |
+| React     |            9979 |          10244 |     8118 |   20.8% |
+| Vue       |           10040 |          10316 |     8194 |   20.6% |
+
+The full core entry grew from 1,142 to 1,149 B with the `createSession` alias. With touch list length validation, the core entry measures 1,167 B and the root measures 8,314 B.
+
+## Installation size {#installation}
+
+Each empty project declared a single dependency under Node.js 26.15.1 and pnpm 12.31.0. The offline install used local archives, a hoisted layout and no automatic peer installation. The totals sum regular files in installed one-touch packages, including declarations and documentation, excluding caches, lockfiles and archives.
+
+| Direct dependency        | Usage                                               | Packages including entry | File bytes |
+| ------------------------ | --------------------------------------------------- | -----------------------: | ---------: |
+| `one-touch`              | `createGesture()` and platform subpaths             |                       13 |     468230 |
+| `@one-touch/recognizers` | `createBasicGesture()` with the same default preset |                        5 |     236082 |
+| `@one-touch/core`        | `createSession()` for raw frames                    |                        2 |      41796 |
+
+Run `pnpm run test:packages --disableConsoleIntercept` for current totals. Importing `one-touch/core` still installs the aggregate package. Depend directly on the scoped package to reduce installed files. Use the gzip measurements above for browser transfer size.

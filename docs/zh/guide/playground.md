@@ -1,7 +1,7 @@
 ---
 layout: page
 sidebar: false
-title: Playground
+title: 交互示例
 description: 体验图片预览、轮播、抽屉和滑动删除，逐帧回放轨迹、对比识别器组合并导出 Vitest 测试。
 ---
 
@@ -9,4 +9,4 @@ description: 体验图片预览、轮播、抽屉和滑动删除，逐帧回放�
 import Playground from '../../.vitepress/playground/Playground.vue'
 </script>
 
-<Playground zh />
+<Playground />
