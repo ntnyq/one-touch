@@ -14,7 +14,11 @@
       "one-touch/*": ["./packages/one-touch/src/*.ts"]
     }
   },
-  "include": ["**/*", "docs/.vitepress/config.ts"],
+  "include": [
+    "**/*",
+    "docs/.vitepress/config.ts",
+    "docs/.vitepress/playground/**/*.ts"
+  ],
   "exclude": [
     ".artifacts",
     "examples/wechat",

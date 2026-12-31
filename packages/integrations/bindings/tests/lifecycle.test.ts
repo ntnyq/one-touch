@@ -142,6 +142,7 @@ it('preserves disabled input across changes to recognizer settings', () => {
 declare module '@one-touch/plugin' {
   interface GestureOptionsMap {
     sensitivity: number
+    thresholds: object
   }
 }
 
@@ -175,6 +176,61 @@ it('passes top-level plugin values and reinstalls only on changes', () => {
   })
   controller.dispose()
   expect(values).toStrictEqual([0, 3])
+})
+
+it('compares plain plugin options by field and other objects by reference', () => {
+  class Thresholds {
+    min = 3
+  }
+
+  const installed: (object | undefined)[] = []
+  const plugin = definePlugin({
+    name: 'thresholds',
+    events: [],
+    setup({ options }) {
+      installed.push(options)
+
+      return {
+        onFrame() {},
+      }
+    },
+  })
+  const plugins = [plugin] as const
+  const controller = createBinding<unknown, typeof plugins>()
+  const update = (thresholds: object) =>
+    controller.update({
+      plugins,
+      thresholds,
+    })
+
+  update({
+    min: 2,
+  })
+  update({
+    min: 2,
+  })
+  update({
+    min: 3,
+  })
+  expect(installed).toHaveLength(2)
+
+  const instances = [
+    new Map([['min', 2]]),
+    new Map([['min', 3]]),
+    new Set([3]),
+    new Set([3]),
+    new Thresholds(),
+    new Thresholds(),
+  ]
+
+  for (const instance of instances) {
+    update(instance)
+    update(instance)
+    expect(installed.at(-1)).toBe(instance)
+  }
+
+  expect(installed).toHaveLength(2 + instances.length)
+  controller.dispose()
 })
 
 it('updates trace callbacks while keeping the current gesture and injected timer', () => {

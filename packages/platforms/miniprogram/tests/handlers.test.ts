@@ -1,5 +1,6 @@
-import { createGesture } from '@one-touch/core'
-import { expect, expectTypeOf, it } from 'vitest'
+import { createGesture, createSession } from '@one-touch/core'
+import type { Point } from '@one-touch/core'
+import { expect, expectTypeOf, it, vi } from 'vitest'
 import { createTouchHandlers } from '../src/index.ts'
 
 const touch = {
@@ -309,4 +310,65 @@ it('keeps captured samples independent when a host reuses a contact object', () 
 
   expect(first?.changedPoints[0]?.x).toBe(1)
   expect(next?.changedPoints[0]?.x).toBe(30)
+})
+
+it.each(['onTouchEnd', 'onTouchCancel'] as const)(
+  'starts fresh after mapPoint rejects %s',
+  handler => {
+    const failure = new Error('projection')
+    const mapPoint = vi.fn<(point: Point) => Point>(point => point)
+    const gesture = createSession({
+      mapPoint,
+    })
+    const handlers = createTouchHandlers(gesture)
+
+    handlers.onTouchStart(event)
+    mapPoint.mockImplementationOnce(() => {
+      throw failure
+    })
+    expect(() =>
+      handlers[handler]({
+        ...event,
+        touches: [],
+      }),
+    ).toThrow(expect.toSatisfy(error => error === failure))
+    expect(
+      handlers.onTouchStart({
+        ...event,
+        timeStamp: event.timeStamp + 590,
+      }),
+    ).toMatchObject({
+      isFirst: true,
+      duration: 0,
+    })
+  },
+)
+
+it('keeps the remaining contact when onInput throws after a partial lift', () => {
+  const onInput = vi.fn<() => void>()
+  const gesture = createSession({
+    onInput,
+  })
+  const handlers = createTouchHandlers(gesture)
+  const second = {
+    ...touch,
+    identifier: 2,
+  }
+  const touches = [touch, second]
+
+  handlers.onTouchStart({
+    ...event,
+    touches,
+    changedTouches: touches,
+  })
+  onInput.mockImplementationOnce(() => {
+    throw new Error('accepted release')
+  })
+  expect(() =>
+    handlers.onTouchEnd({
+      ...event,
+      touches: [second],
+    }),
+  ).toThrow('accepted release')
+  expect(gesture.getState()?.points.map(point => point.id)).toStrictEqual([2])
 })

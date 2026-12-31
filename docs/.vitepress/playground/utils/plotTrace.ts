@@ -1,3 +1,5 @@
+import { INPUT_TYPE } from 'one-touch'
+import type { TouchPoint } from 'one-touch'
 import type { RecordingFrames, TracePlotPoint } from '../types/inspector'
 
 /**
@@ -28,12 +30,16 @@ export function buildTracePlot(
   const segments: string[] = []
   let activePoints: TracePlotPoint[] = []
 
-  for (const frame of frames.slice(0, lastFrameIndex + 1)) {
-    activePoints = frame.points.map(point => ({
+  function project(point: TouchPoint): TracePlotPoint {
+    return {
       id: point.id,
       x: 240 + (point.x - minX - traceWidth / 2) * scale,
       y: 100 + (point.y - minY - traceHeight / 2) * scale,
-    }))
+    }
+  }
+
+  for (const frame of frames.slice(0, lastFrameIndex + 1)) {
+    activePoints = frame.points.map(project)
 
     for (const point of activePoints) {
       const position = `${point.x},${point.y}`
@@ -46,10 +52,23 @@ export function buildTracePlot(
       lastPositionById.set(point.id, position)
     }
 
-    for (const contactId of lastPositionById.keys()) {
-      if (!activePoints.some(point => point.id === contactId)) {
-        lastPositionById.delete(contactId)
+    const liftedPoints =
+      frame.type === INPUT_TYPE.end ? frame.changedPoints : []
+
+    for (const [contactId, previousPosition] of lastPositionById) {
+      if (activePoints.some(point => point.id === contactId)) {
+        continue
       }
+
+      const lifted = liftedPoints.find(point => point.id === contactId)
+
+      if (lifted) {
+        const { x, y } = project(lifted)
+
+        segments.push(`${previousPosition} ${x},${y}`)
+      }
+
+      lastPositionById.delete(contactId)
     }
   }
 

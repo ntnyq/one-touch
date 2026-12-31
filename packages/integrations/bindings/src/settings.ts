@@ -16,8 +16,23 @@ function sortedKeys(source: object) {
 }
 
 /**
- * Snapshot primitive settings. Plugin overrides may contain arbitrary objects,
- * so compare their first-level fields without traversing application data.
+ * Check whether enumerable fields describe the option value. Collections and
+ * class instances can store state outside those fields.
+ * @param value - Top-level option supplied by the caller.
+ * @returns Whether to compare the option by its first-level fields.
+ */
+function isPlainObject(value: unknown): value is object {
+  if (value === null || typeof value !== 'object') {
+    return false
+  }
+
+  const prototype = Reflect.getPrototypeOf(value)
+
+  return prototype === null || prototype === Object.prototype
+}
+
+/**
+ * Snapshot plain options without traversing nested application data.
  * @param object - One recognizer's options.
  * @returns Ordered field names and values.
  */
@@ -53,9 +68,9 @@ export function getPluginOptions(
 }
 
 /**
- * Compare object fields and primitive plugin values across renders.
+ * Compare plain options by field and other plugin objects by reference.
  * @param source - Top-level gesture settings.
- * @param names - Registered custom plugins that may accept primitive values.
+ * @param names - Registered plugins whose options may have any value.
  * @returns Comparable keys and values without callback identities.
  */
 function createSnapshot(source: object, names: ReadonlySet<string>) {
@@ -64,7 +79,7 @@ function createSnapshot(source: object, names: ReadonlySet<string>) {
   for (const key of sortedKeys(source)) {
     const value: unknown = Reflect.get(source, key)
 
-    if (value !== null && typeof value === 'object') {
+    if (isPlainObject(value)) {
       const entries = collectFields(value)
 
       values.push(key, entries.length, ...entries)

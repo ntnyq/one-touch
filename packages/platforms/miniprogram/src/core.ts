@@ -23,10 +23,26 @@ import type {
  */
 export function createTouchHandlers<TRaw>(gesture: GestureInstance<TRaw>) {
   function forward(type: InputType) {
-    return (event: TRaw & TouchEventLike) =>
-      gesture.feed(
-        normalizeTouch(type, event, gesture.getState()?.points ?? []),
-      )
+    return (event: TRaw & TouchEventLike) => {
+      const before = gesture.getState()
+      const input = normalizeTouch(type, event, before?.points ?? [])
+
+      if (type !== INPUT_TYPE.end && type !== INPUT_TYPE.cancel) {
+        return gesture.feed(input)
+      }
+
+      try {
+        return gesture.feed(input)
+      } catch (error) {
+        // A rejected release leaves stale contacts. An accepted partial lift
+        // already has a new frame, even if its callback threw.
+        if (before && gesture.getState() === before) {
+          gesture.reset()
+        }
+
+        throw error
+      }
+    }
   }
 
   return {

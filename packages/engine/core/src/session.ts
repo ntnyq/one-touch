@@ -12,6 +12,24 @@ export function isFinitePoint(point: Point) {
 }
 
 /**
+ * Isolate frame data from platforms that reuse pen samples.
+ * @param point - Contact reported by the input source.
+ * @returns A snapshot that preserves the absence of pen data.
+ */
+function snapshotPoint(point: TouchPoint): TouchPoint {
+  return point.pen
+    ? {
+        ...point,
+        pen: {
+          ...point.pen,
+        },
+      }
+    : {
+        ...point,
+      }
+}
+
+/**
  * Retain arrival order across platform snapshots and discard lifted contacts.
  * @param previous - Previously active contacts.
  * @param current - Active contacts reported by the platform.
@@ -37,17 +55,13 @@ function trackPoints(
     const point = remaining.get(id)
 
     if (point) {
-      points.push({
-        ...point,
-      })
+      points.push(snapshotPoint(point))
       remaining.delete(id)
     }
   }
 
   for (const point of remaining.values()) {
-    points.push({
-      ...point,
-    })
+    points.push(snapshotPoint(point))
   }
 
   return points
@@ -90,9 +104,7 @@ function createFrame<TRaw>(
   points: TouchPoint[],
   active?: GestureFrame<TRaw>,
 ) {
-  const changedPoints = input.changedPoints.map(point => ({
-    ...point,
-  }))
+  const changedPoints = input.changedPoints.map(snapshotPoint)
   // System interruptions can clear both lists. Reuse the last known center.
   const position =
     getCenter(points) ?? getCenter(changedPoints) ?? active?.center

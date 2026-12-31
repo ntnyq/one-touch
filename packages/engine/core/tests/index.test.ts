@@ -71,6 +71,30 @@ it('preserves zero pressure, native event types and lifted array-like contacts',
     .toEqualTypeOf<GestureInput<typeof raw>>()
 })
 
+it('snapshots pen data when the input source reuses a sample', () => {
+  const gesture = createGesture()
+  const pen = {
+    tiltX: 0,
+    tiltY: 0,
+    twist: 5,
+    tangentialPressure: 0,
+  }
+  const sample = {
+    ...a,
+    pen,
+  }
+  const first = gesture.feed(createInput('start', 0, [sample]))
+
+  pen.twist = 87
+  const moved = gesture.feed(createInput('move', 1, [sample]))
+
+  pen.twist = 90
+  expect(first?.points[0]?.pen?.twist).toBe(5)
+  expect(first?.changedPoints[0]?.pen?.twist).toBe(5)
+  expect(moved?.points[0]?.pen?.twist).toBe(87)
+  expect(moved?.changedPoints[0]?.pen?.twist).toBe(87)
+})
+
 it('tracks arrival order, partial lifts and identifier reuse', () => {
   const gesture = createGesture()
   const first = gesture.feed(createInput('start', 10, [b]))

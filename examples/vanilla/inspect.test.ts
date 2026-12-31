@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest'
+import { buildTracePlot } from '../../docs/.vitepress/playground/utils/plotTrace.ts'
 import { runGenerated } from '../../scripts/runGenerated.ts'
 import { compareRun, generateTest } from './inspect.ts'
 import { defaults, modes } from './inspectPreset.ts'
@@ -177,3 +178,88 @@ it.each([-1, Infinity, NaN])(
     expect(() => compareRun('{}', 8, value)).toThrow('Invalid thresholds')
   },
 )
+
+it('draws the release position with or without an intermediate move', () => {
+  const point = {
+    id: 1,
+    x: 0,
+    y: 0,
+  }
+  const moved = {
+    ...point,
+    x: 50,
+  }
+  const start = {
+    type: 'start',
+    timeStamp: 0,
+    points: [point],
+    changedPoints: [point],
+  } as const
+  const move = {
+    type: 'move',
+    timeStamp: 1,
+    points: [moved],
+    changedPoints: [moved],
+  } as const
+  const end = {
+    type: 'end',
+    timeStamp: 2,
+    points: [],
+    changedPoints: [
+      {
+        ...point,
+        x: 100,
+      },
+    ],
+  } as const
+
+  expect(buildTracePlot([start, end], 1)).toStrictEqual({
+    segments: ['30,100 450,100'],
+    activePoints: [],
+  })
+  expect(buildTracePlot([start, move, end], 2).segments).toStrictEqual([
+    '30,100 240,100',
+    '240,100 450,100',
+  ])
+})
+
+it('matches lifted contacts by id when release order differs', () => {
+  const a = {
+    id: 1,
+    x: 0,
+    y: 0,
+  }
+  const b = {
+    id: 2,
+    x: 100,
+    y: 0,
+  }
+  const plot = buildTracePlot(
+    [
+      {
+        type: 'start',
+        timeStamp: 0,
+        points: [a, b],
+        changedPoints: [a, b],
+      },
+      {
+        type: 'end',
+        timeStamp: 1,
+        points: [],
+        changedPoints: [
+          {
+            ...b,
+            x: 75,
+          },
+          {
+            ...a,
+            x: 25,
+          },
+        ],
+      },
+    ],
+    1,
+  )
+
+  expect(plot.segments).toStrictEqual(['30,100 135,100', '450,100 345,100'])
+})
