@@ -2,6 +2,8 @@
 
 Install `one-touch` in a Vue 3 project using Vue 3.3 or later and import from `one-touch/vue`. You can also install and import `@one-touch/vue` directly.
 
+If `vGesture` fails to mount, it disposes the controller and rethrows the mount error. Unmount removes the directive binding even if plugin cleanup throws. Scoped composables also clear their element reference during disposal.
+
 ## Exports
 
 Import these names from `@one-touch/vue` or `one-touch/vue`.
@@ -88,6 +90,10 @@ Use the app’s Vue 3.3+ runtime within the 3.x series. In a browser template, u
 [Release checks and compatibility](../develop/release.md)
 
 ## Stable settings
+
+Bindings compare plain plugin options by their first-level fields using `Object.is`. Replace nested objects and arrays with new references to apply changes. Editing a nested value in place keeps the current installation.
+
+Composables and `v-gesture` track reactive fields read during binding. They skip recursive traversal of plugin data.
 
 Changing callbacks, reordering option fields or creating a new array with the same plugin instances in the same order preserves contacts and timers. Replacing `mapPoint`, a plugin instance or a threshold silently reinstalls the manager. Plugin order and rule order matter. Switching browser targets silently resets the old binding. Call `gesture.cancel()` before detaching if the UI needs a rollback callback.
 

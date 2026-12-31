@@ -1,5 +1,11 @@
 # Input sources
 
+The session freezes each accepted frame, its center, both contact lists, each contact and its pen data. Copy values before editing them. The original input and `rawEvent` stay under the caller’s control.
+
+`mapPoint` runs once per entry in each list. The same ID can have different coordinates in the two lists. Manual cancellation reuses the mapped coordinates.
+
+Unbind before calling `bindGesture` or `bindMiniGame` again with the same target and session. Duplicate pairs throw. Multiple sessions can share a target.
+
 ## Browser
 
 [Mount a horizontal drag](../examples/dom.ts) with `const dispose = mountDrag(element, x => { element.style.translate = x + 'px' })`. Start at zero and call `dispose()` when removing the element. The example rolls back interrupted moves.
@@ -130,7 +136,7 @@ Updates emit `pan`, `longPress` or `transform`. On the last lift the first match
 
 For horizontal rows, set `pan-y pinch-zoom` before contact and check ancestor policies. The latest explicit binding wins. Removing it restores the previous active policy, then the original inline style after the last removal. Omitted options have no effect. Cleanup preserves external style changes. When a bare session rejects a release or cancellation during coordinate mapping, `bindGesture` resets the stale contacts and rethrows the original error. If `onInput` throws after a partial release was accepted, the remaining contacts stay active. Invalid pointer releases cancel the active gesture. After dispatch, even on errors, only contacts still active in the session retain capture.
 
-`normalizeTouch` converts an invalid release or cancellation to an empty cancel frame when coordinates or time are nonfinite or active IDs repeat. A missing list or contact, or a list length outside the nonnegative safe integer range, triggers cancellation in any phase. The session reuses its last center, clears pending recognition and retains the host event in `rawEvent`. A manager clears its session and rethrows the original plugin or callback error.
+`normalizeTouch` checks timestamps, coordinates, IDs and supplied pressure for finite numbers. Each list must contain distinct IDs and have a nonnegative safe integer length with no missing contacts. Missing events or lists also fail validation. For invalid `start` and `move`, the session ignores the empty input and keeps the previous frame. Invalid `end` and `cancel` produce an empty cancellation using the last center. The manager clears pending recognition. The input retains the host event in `rawEvent`. Plugin and callback errors still clear the manager session and propagate to the caller.
 
 ## Wheel and mouse input
 

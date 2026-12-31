@@ -23,8 +23,11 @@ export function mountTap(element: HTMLElement, onTap: () => void) {
   const gesture = createGesture({ onTap })
   const unbind = bindGesture(element, gesture)
   return () => {
-    unbind()
-    gesture.destroy()
+    try {
+      unbind()
+    } finally {
+      gesture.destroy()
+    }
   }
 }
 ```

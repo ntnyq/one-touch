@@ -1,22 +1,31 @@
-# @one-touch/vue
+<p align="center"><img src="https://one-touch.ntnyq.dev/logo.svg" width="96" height="96" alt="OneTouch"></p>
 
-English · [简体中文](README.zh-CN.md)
+<h1 align="center">@one-touch/vue</h1>
 
-Install `one-touch` in a Vue 3 project using Vue 3.3 or later and import from `one-touch/vue`. You can also install and import `@one-touch/vue` directly.
+<p align="center">Bind gestures in Vue with composables or a directive.</p>
 
-## Exports
+<p align="center">
+  <a href="https://www.npmjs.com/package/@one-touch/vue"><img src="https://img.shields.io/npm/v/@one-touch/vue.svg" alt="NPM VERSION"></a>
+  <a href="https://www.npmjs.com/package/@one-touch/vue"><img src="https://img.shields.io/npm/dy/@one-touch/vue.svg" alt="NPM DOWNLOADS"></a>
+  <a href="https://github.com/ntnyq/one-touch/blob/main/LICENSE"><img src="https://img.shields.io/github/license/ntnyq/one-touch.svg" alt="LICENSE"></a>
+</p>
 
-Import these names from `@one-touch/vue` or `one-touch/vue`.
+<p align="center">
+  English ·
+  <a href="README.zh-CN.md">简体中文</a> ·
+  <a href="https://one-touch.ntnyq.dev/">Documentation</a> ·
+  <a href="https://one-touch.ntnyq.dev/packages/vue">API Reference</a>
+</p>
 
-- **Functions** `useGesture`, `usePluginGesture`
-- **Directive** `vGesture`
-- **Types** `UseGestureOptions`, `PluginGestureOptions`, `GestureBinding`
+## Installation
 
-`useGesture()` also works without arguments. Its `GestureBinding.ref` accepts Vue template refs and detaches on `null` or a non-element component instance.
+```sh
+pnpm add @one-touch/vue
+```
 
-## useGesture
+Requires Vue 3.3 or later in the 3.x series.
 
-Call `useGesture(options, target?)` once per surface inside `setup`. This component tracks horizontal drags while keeping vertical browser scrolling.
+## Usage
 
 ```vue
 <script setup lang="ts">
@@ -29,16 +38,12 @@ const x = ref(0)
 const { gesture } = useGesture(
   {
     touchAction: 'pan-y',
-    onPan({ movement }) {
-      x.value = committed + movement.x
-    },
+    onPan: ({ movement }) => (x.value = committed + movement.x),
     onPanEnd({ movement }) {
       committed += movement.x
       x.value = committed
     },
-    onPanCancel() {
-      x.value = committed
-    },
+    onPanCancel: () => (x.value = committed),
   },
   surface,
 )
@@ -50,11 +55,9 @@ const { gesture } = useGesture(
 </template>
 ```
 
-Options and targets accept plain values, refs or getters. Replacing the element removes its listeners and restores its original `touch-action`. To use a callback ref, omit the target and pair `const { ref: bind } = useGesture(options)` with `<div :ref="bind" />`.
+The component cleans up on unmount. To select recognizers, pass a stable `plugins` tuple to `usePluginGesture`.
 
-## v-gesture
-
-Import `vGesture` in `<script setup>` for a local directive. Several elements can share the same options while tracking contacts independently.
+## Directive
 
 ```vue
 <script setup lang="ts">
@@ -71,44 +74,10 @@ const options: UseGestureOptions = {
 </template>
 ```
 
-## Component events and cleanup
+Bindings compare plain plugin options by their first-level fields using `Object.is`. Replace nested objects and arrays with new references to apply changes. Editing a nested value in place keeps the current installation.
 
-For Taro Vue and uni-app, bind the four callbacks from `useGesture(options).handlers` as shown in the [component example](https://one-touch.ntnyq.dev/packages/miniprogram). Use one input source per surface. The directive targets browser elements.
+Composables and `v-gesture` track reactive fields read during binding. They skip recursive traversal of plugin data.
 
-The session starts on mount and ends on unmount or when its enclosing `effectScope` stops. Server rendering skips plugin setup. Updating callbacks preserves active gestures. Changing thresholds or [composition rules](https://one-touch.ntnyq.dev/guide/composition) starts a fresh session. Call `gesture.cancel()` to clear pending events when hiding a page.
+## License
 
-Create the recorder once in setup and pass `onInput: recorder.onInput` to `useGesture` or the directive. Save the capture before unmount. See [Recording, playback and debugging](https://one-touch.ntnyq.dev/packages/devtools).
-
-## Reactive coordinate mapping
-
-Both `useGesture` and `vGesture` accept `mapPoint`. Reuse the mapper across reactive callback updates. Replacing the function clears active input. A stopped scope no longer forwards touches.
-
-## Integration and upgrades
-
-Use the app’s Vue 3.3+ runtime within the 3.x series. In a browser template, use the returned ref or `vGesture` on each surface to avoid duplicate input.
-
-[Release checks and compatibility](https://one-touch.ntnyq.dev/develop/release)
-
-## Stable settings
-
-Changing callbacks, reordering option fields or creating a new array with the same plugin instances in the same order preserves contacts and timers. Replacing `mapPoint`, a plugin instance or a threshold silently reinstalls the manager. Plugin order and rule order matter. Switching browser targets silently resets the old binding. Call `gesture.cancel()` before detaching if the UI needs a rollback callback.
-
-## Selecting recognizers
-
-React and Vue expose `usePluginGesture` alongside `useGesture`. Pass a stable `plugins` tuple to install exactly those recognizers. `PluginGestureOptions` infers callbacks and rule names from the tuple. Tap alone accepts a 9 px move by default. Adding Pan can suppress the same tap.
-
-```ts
-import { createTap } from 'one-touch/recognizers'
-import { usePluginGesture } from 'one-touch/vue'
-
-const plugins = [createTap()] as const
-
-export function useTapSurface() {
-  return usePluginGesture({
-    plugins,
-    onTap: event => console.log(event.center),
-  })
-}
-```
-
-Reusing plugin instances preserves active contacts across callback updates. Replacing or reordering plugins rebuilds the manager and clears timers. Duplicate names fail at installation. Each mount owns its own state. For typed `extensions`, own a manager directly with `createManager`.
+[MIT](https://github.com/ntnyq/one-touch/blob/main/LICENSE) © [ntnyq](https://github.com/ntnyq)

@@ -9,6 +9,7 @@ import type {
 } from '@one-touch/plugin'
 import { ADVANCED_DEFAULTS, GESTURE_EVENTS, PHASE_INDEX } from '../constants.ts'
 import { createContact } from '../shared/contact.ts'
+import { assertLimits } from '../shared/limits.ts'
 
 /**
  * Count non-overlapping runs of nearby taps.
@@ -28,20 +29,8 @@ export function createMultiTap(options: AdvancedOptions['multiTap'] = {}) {
     events,
     options,
     setup({ options: settings, emit, fail }) {
-      const defaults = ADVANCED_DEFAULTS.multiTap
-
-      const {
-        count = defaults.count,
-        interval = defaults.interval,
-        distance: radius = defaults.distance,
-        tolerance = defaults.tolerance,
-        maxDuration = defaults.maxDuration,
-      } = settings ?? {}
-
-      if (!Number.isSafeInteger(count) || count < 1) {
-        throw new RangeError('Expected a positive tap count')
-      }
-
+      const { count, interval, radius, tolerance, maxDuration } =
+        resolveTaps(settings)
       let previous: TapCandidate | undefined
       let tapCount = 0
       const contact = createContact()
@@ -118,6 +107,8 @@ export function createDoubleTapPan(
 function trackDrag(context: DoubleTapPanContext) {
   const { fail } = context
   const limits = resolveDragLimits(context.options)
+
+  assertLimits(limits)
   const contact = createContact()
   let previous: TapCandidate | undefined
   let isSecondTap = false
@@ -240,12 +231,20 @@ function createMoveHandler({ emit }: DoubleTapPanContext, threshold: number) {
 function resolveDragLimits(settings: AdvancedOptions['doubleTapPan'] = {}) {
   const defaults = ADVANCED_DEFAULTS.doubleTapPan
 
+  const {
+    interval = defaults.interval,
+    distance = defaults.distance,
+    tolerance = defaults.tolerance,
+    maxDuration = defaults.maxDuration,
+    threshold = defaults.threshold,
+  } = settings
+
   return {
-    interval: settings.interval ?? defaults.interval,
-    distance: settings.distance ?? defaults.distance,
-    tolerance: settings.tolerance ?? defaults.tolerance,
-    maxDuration: settings.maxDuration ?? defaults.maxDuration,
-    threshold: settings.threshold ?? defaults.threshold,
+    interval,
+    distance,
+    tolerance,
+    maxDuration,
+    threshold,
   }
 }
 
@@ -321,5 +320,41 @@ function interruptDrag(
     emit(GESTURE_EVENTS.doubleTapPan[PHASE_INDEX.cancel], sample.event)
   } else {
     fail('Drag interrupted')
+  }
+}
+
+/**
+ * Capture validated multiTap options for this installation.
+ * @param settings - Effective manager overrides.
+ * @returns Resolved limits and tracking policy.
+ */
+function resolveTaps(settings: AdvancedOptions['multiTap'] | undefined) {
+  const defaults = ADVANCED_DEFAULTS.multiTap
+
+  const {
+    count = defaults.count,
+    interval = defaults.interval,
+    distance: radius = defaults.distance,
+    tolerance = defaults.tolerance,
+    maxDuration = defaults.maxDuration,
+  } = settings ?? {}
+
+  assertLimits({
+    maxDuration,
+    tolerance,
+    distance: radius,
+    interval,
+  })
+
+  if (!Number.isSafeInteger(count) || count < 1) {
+    throw new RangeError('Expected a positive tap count')
+  }
+
+  return {
+    count,
+    interval,
+    radius,
+    tolerance,
+    maxDuration,
   }
 }

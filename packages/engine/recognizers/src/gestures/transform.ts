@@ -1,5 +1,5 @@
 import { INPUT_TYPE } from '@one-touch/core'
-import { defineRecognizer } from '@one-touch/plugin'
+import { defineRecognizer, POINTER_COUNT } from '@one-touch/plugin'
 import type {
   BuiltinOptions,
   PluginContext,
@@ -34,11 +34,8 @@ export function createTransform(options: BuiltinOptions['transform'] = {}) {
       (typeof events)[number],
       TRaw
     >): PluginHooks<TRaw> {
-      const {
-        minPointers = GESTURE_DEFAULTS.transform.minPointers,
-        maxPointers = GESTURE_DEFAULTS.transform.maxPointers,
-        shouldPreserveMotion = GESTURE_DEFAULTS.transform.shouldPreserveMotion,
-      } = settings ?? {}
+      const { minPointers, maxPointers, shouldPreserveMotion } =
+        resolveTracking(settings)
       let last: TransformEvent<TRaw> | undefined
       let start = 0
 
@@ -82,4 +79,33 @@ export function createTransform(options: BuiltinOptions['transform'] = {}) {
       }
     },
   })
+}
+
+/**
+ * Capture validated transform options for this installation.
+ * @param settings - Effective manager overrides.
+ * @returns Resolved limits and tracking policy.
+ */
+function resolveTracking(settings: BuiltinOptions['transform'] | undefined) {
+  const {
+    minPointers = GESTURE_DEFAULTS.transform.minPointers,
+    maxPointers = GESTURE_DEFAULTS.transform.maxPointers,
+    shouldPreserveMotion = GESTURE_DEFAULTS.transform.shouldPreserveMotion,
+  } = settings ?? {}
+  const counts = Object.values(POINTER_COUNT)
+
+  if (
+    !counts.includes(minPointers)
+    || !counts.includes(maxPointers)
+    || minPointers > maxPointers
+    || typeof shouldPreserveMotion !== 'boolean'
+  ) {
+    throw new RangeError('Invalid transform tracking options')
+  }
+
+  return {
+    minPointers,
+    maxPointers,
+    shouldPreserveMotion,
+  }
 }

@@ -169,9 +169,17 @@ export function createController<TRaw, TOptions extends BindingSettings<TRaw>>(
 
     try {
       browser.clear()
-    } finally {
-      previous?.manager.destroy()
+    } catch (error) {
+      try {
+        previous?.manager.destroy()
+      } catch {
+        // Keep the first detach failure observable.
+      }
+
+      throw error
     }
+
+    previous?.manager.destroy()
   }
 
   function update(options: TOptions) {
@@ -208,10 +216,8 @@ export function createController<TRaw, TOptions extends BindingSettings<TRaw>>(
     dispose()
   }
 
-  const { gesture, isDisabled } = createControls<TRaw>(
-    () => active?.manager,
-    destroy,
-  )
+  const read = () => active?.manager
+  const { gesture, isDisabled } = createControls<TRaw>(read, destroy)
   const binding: GestureBinding<TRaw> = {
     gesture,
     handlers: createTouchHandlers(gesture),
@@ -295,12 +301,16 @@ function createBrowserTarget<TRaw>() {
 
   function ref(element: GestureTarget | null) {
     if (target === element) {
+      attach()
+
       return
     }
 
-    detach?.()
+    const unbind = detach
+
     detach = undefined
     target = element
+    unbind?.()
     attach()
   }
 

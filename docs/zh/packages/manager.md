@@ -2,6 +2,8 @@
 
 使用 [Vue](vue.md) 或 [React](react.md) 时，直接向 `useGesture` 传入 `rules`。规则内容相同的组件更新会保留当前竞争结果。
 
+`reset()` 和 `destroy()` 会尝试取消所有定时器并清理全部插件，再抛出第一个异常。追踪回调的异常不会覆盖更早的异常。重置抛错后仍可开始新会话，销毁后管理器永久停用。
+
 ## 导出
 
 以下成员可从 `@one-touch/manager` 或 `one-touch/manager` 导入。
@@ -47,6 +49,10 @@ const unsubscribe = manager.subscribe('pinch', event =>
 ```
 
 ## 配置与生命周期
+
+创建管理器时，顶层同名配置整体替换插件工厂配置。后续调用 `updateOptions()` 时，普通对象按字段浅合并，包括原型为 `null` 的对象。嵌套值整体替换。
+
+管理器使用宿主定时器时，调度超过 2,147,483,647 毫秒的任务会抛出 `RangeError`。注入的 `clock` 可支持更长的有限延迟。
 
 - `plugins` 决定可订阅的事件、回调、配置和 `extensions`。同一份插件列表可以传给多个管理器。
 - `rules` 接收互不重叠的[组合规则](../guide/composition.md)。参数使用插件名，每个规则独立决定结果。

@@ -45,3 +45,12 @@ Verify framework compilers and event forwarding in the Taro React, Taro Vue and 
 Run `pnpm run release:check` to check source, documentation, archives, examples and device records for both platforms. See [release checks and device sign-off](release.md) for the version and tag workflow.
 
 Run `pnpm run test:contracts` for the skill examples and bilingual export lists. CI also checks the same API manifest against packed runtime entries and declarations with `pnpm run test:packages`.
+
+## Browser tests {#browser-tests}
+
+Run `pnpm run test:e2e` at the repository root. The suite covers the main document. Use unit tests for millisecond timing thresholds.
+
+- Synthetic events reach the target element directly and do not trigger native scrolling. With CDP, the browser determines the target from the coordinates and assigns pointer IDs. When some fingers lift, send Chromium the contacts that just lifted. When the last finger lifts, send an empty list. Verify this behavior after browser upgrades.
+- Replacing a DOM node interrupts an active gesture. A synthetic `pagehide` event tests the page's event handler. Verify touch input on physical devices and browser back/forward cache behavior separately.
+
+The tests use the public driver entry point `@one-touch/test-utils/playwright`. The `e2e/fixtures.ts` module is for this repository's tests only. Playwright is a development dependency of the workspace root only.

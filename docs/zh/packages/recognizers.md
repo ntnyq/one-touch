@@ -8,6 +8,13 @@
 
 页面隐藏时调用 `cancel()`，中断连续手势并清除待确认的单击。H5 解绑调用 `reset()`，静默清理长按和单击定时器。组件卸载时调用 `destroy()`，复用组件时创建新实例。
 
+识别器在初始化时校验并保存配置。创建管理器或调用 `updateOptions()` 时，无效配置会抛出 `RangeError`。更新失败时保留当前会话。调整已安装的识别器阈值请调用 `updateOptions()`。
+
+- 距离、速度、移动容差、最长持续时间和激活阈值等比较参数接受非负数及正无穷。使用 `threshold: 0` 取消激活距离要求，使用 `threshold: Infinity` 阻止有限幅度的运动触发识别。
+- 定时器延迟和 `doubleTap.interval` 须为非负有限数，`pressRepeat.interval` 须为正有限数。`multiTap` 和 `doubleTapPan` 的间隔仅用于比较时间戳，允许 `Infinity`。
+- 捏合的 `minScale` 须为非负有限数，`maxScale` 须大于零且不小于 `minScale`，默认范围为 0 到 `Infinity`。变换的触点数上下限仅可取 1 或 2，且下限不得超过上限。
+- `edgeSwipe.boundary` 接受任意有限坐标，包括负数。`multiTap.count` 须为正安全整数，`multiFingerSwipe.pointers` 须为至少 2 的安全整数。
+
 ## 导出
 
 以下成员可从 `@one-touch/recognizers` 或 `one-touch/recognizers` 导入。

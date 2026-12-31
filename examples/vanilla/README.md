@@ -1,9 +1,20 @@
-<p align="center"><img src="../../docs/public/logo.svg" width="96" height="96" alt="OneTouch"></p>
+# Vanilla example
 
-# @one-touch/vanilla
+English · [简体中文](README.zh-CN.md)
 
-English · [简体中文](README.zh-CN.md) · [Documentation](https://one-touch.ntnyq.dev/)
+Run the Node.js example from the repository root to check cancellation, disposal, two-contact geometry and release timing.
 
-Run `pnpm run example` from the repository root to run the example directly from workspace sources. It verifies session cancellation, destruction, two-contact geometry and release timing in Node.js.
+```sh
+pnpm run example
+```
 
-Run `pnpm run docs:dev` and open `/guide/playground`. All four scenes use the gesture logic in [playground.ts](playground.ts). Run `pnpm exec vitest run examples/vanilla/playground.test.ts` to check input sequences and cleanup.
+## Playground
+
+The four scenes share [playground.ts](playground.ts). Run the tests and start the documentation server.
+
+```sh
+pnpm exec vitest run examples/vanilla/playground.test.ts
+pnpm run docs:dev
+```
+
+Open `/guide/playground` · [Playground guide](https://one-touch.ntnyq.dev/guide/playground)

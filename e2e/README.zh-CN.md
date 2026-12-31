@@ -27,9 +27,4 @@ pnpm run test:e2e --repeat-each=2
 
 从 `./fixtures.ts` 导入 `test` 和 `expect`。通过 `await drive(locator)` 获得当前项目对应的驱动器。测试结束后自动销毁。各操作按顺序等待完成，同一页面的 CDP 输入共享触点状态，一次使用一个驱动器。
 
-- 驱动器通过 `@one-touch/test-utils` 生成输入帧和轨迹。默认以首次按下时的元素左上角为原点，单位为 CSS 像素。直接调用 `createPlaywrightDriver` 可指定 `coordinates: 'viewport'`，使用主页面视口坐标并自行销毁。当前用例仅覆盖主文档。
-- `advance(ms)` 等待实际时间。合成事件使用轨迹的逻辑时间戳，CDP 事件由浏览器计时。页面定时器始终正常运行。精确到毫秒的阈值断言放在单元测试中。
-- 合成事件直接送达指定元素，浏览器不会据此执行原生滚动。CDP 按坐标命中元素，浏览器自行分配指针编号。部分抬指时向 Chromium 传入离开的触点，最后一指离开时发送空列表。升级浏览器后需复查该行为。
-- 节点替换会中断已有手势。合成的 `pagehide` 验证页面处理逻辑。真机触摸和浏览器往返缓存仍需独立验证。
-
-测试通过公开入口 `@one-touch/test-utils/playwright` 使用驱动器。`./fixtures.ts` 仅供仓库测试使用。Playwright 只声明在工作区根目录的开发依赖中。
+[Playwright 驱动、坐标与计时](https://one-touch.ntnyq.dev/zh/packages/test-utils) · [浏览器测试说明](https://one-touch.ntnyq.dev/zh/develop/monorepo#browser-tests)

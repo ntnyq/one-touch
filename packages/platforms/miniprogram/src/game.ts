@@ -16,7 +16,13 @@ export type MiniGameTarget<TRaw = unknown> = {
 }
 
 /**
+ * Track active pairs independently of the host event payload type.
+ */
+const bindings = new WeakMap<object, WeakSet<object>>()
+
+/**
  * Connect one global mini game input source to a dedicated session.
+ * @throws If this session is already bound to the host.
  * @param target - Host implementing paired onTouch and offTouch methods.
  * @param gesture - Caller-owned gesture session.
  * @returns Idempotent cleanup that cancels the session and removes its listeners.
@@ -35,6 +41,12 @@ export function bindMiniGame<TRaw>(
   target: MiniGameTarget<TRaw>,
   gesture: GestureInstance<TRaw>,
 ) {
+  const sessions = bindings.get(target) ?? new WeakSet<object>()
+
+  if (sessions.has(gesture)) {
+    throw new Error('Gesture already bound to target')
+  }
+
   const handlers = createTouchHandlers(gesture)
   const removals: (() => void)[] = []
   let isBound = true
@@ -47,10 +59,38 @@ export function bindMiniGame<TRaw>(
     }
   }
 
-  function detach() {
-    isBound = false
-    const errors: unknown[] = []
+  bindings.set(target, sessions)
+  sessions.add(gesture)
 
+  try {
+    const start = listen('onTouchStart')
+    const move = listen('onTouchMove')
+    const end = listen('onTouchEnd')
+    const cancel = listen('onTouchCancel')
+
+    // A host can register a listener before reporting a failure.
+    removals.push(() => target.offTouchStart(start))
+    target.onTouchStart(start)
+    removals.push(() => target.offTouchMove(move))
+    target.onTouchMove(move)
+    removals.push(() => target.offTouchEnd(end))
+    target.onTouchEnd(end)
+    removals.push(() => target.offTouchCancel(cancel))
+    target.onTouchCancel(cancel)
+  } catch (error) {
+    isBound = false
+    release([error])
+  }
+
+  return () => {
+    if (isBound) {
+      isBound = false
+      removals.push(() => gesture.cancel())
+      release()
+    }
+  }
+
+  function release(errors: unknown[] = []) {
     for (const remove of removals) {
       try {
         remove()
@@ -59,44 +99,10 @@ export function bindMiniGame<TRaw>(
       }
     }
 
+    sessions.delete(gesture)
+
     if (errors.length) {
       throw errors[0]
-    }
-  }
-
-  try {
-    const start = listen('onTouchStart')
-    const move = listen('onTouchMove')
-    const end = listen('onTouchEnd')
-    const cancel = listen('onTouchCancel')
-
-    target.onTouchStart(start)
-    removals.push(() => target.offTouchStart(start))
-    target.onTouchMove(move)
-    removals.push(() => target.offTouchMove(move))
-    target.onTouchEnd(end)
-    removals.push(() => target.offTouchEnd(end))
-    target.onTouchCancel(cancel)
-    removals.push(() => target.offTouchCancel(cancel))
-  } catch (error) {
-    try {
-      detach()
-    } catch {
-      // Preserve the registration error after attempting all removals.
-    }
-
-    throw error
-  }
-
-  return () => {
-    if (!isBound) {
-      return
-    }
-
-    try {
-      detach()
-    } finally {
-      gesture.cancel()
     }
   }
 }

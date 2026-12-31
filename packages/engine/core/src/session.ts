@@ -17,16 +17,17 @@ export function isFinitePoint(point: Point) {
  * @returns A snapshot that preserves the absence of pen data.
  */
 function snapshotPoint(point: TouchPoint): TouchPoint {
-  return point.pen
-    ? {
-        ...point,
-        pen: {
-          ...point.pen,
-        },
-      }
-    : {
-        ...point,
-      }
+  const copy = {
+    ...point,
+  }
+
+  if (point.pen) {
+    copy.pen = Object.freeze({
+      ...point.pen,
+    })
+  }
+
+  return Object.freeze(copy)
 }
 
 /**
@@ -120,13 +121,14 @@ function createFrame<TRaw>(
   const frame: GestureFrame<TRaw> = {
     ...input,
     timeStamp,
-    points,
-    changedPoints,
-    center: position,
+    points: Object.freeze(points),
+    changedPoints: Object.freeze(changedPoints),
+    center: Object.freeze(position),
     duration: active ? active.duration + (timeStamp - active.timeStamp) : 0,
     isFirst: !active,
     isLast: !points.length,
   }
 
-  return frame
+  // Only session-owned data is frozen. The host retains ownership of rawEvent.
+  return Object.freeze(frame)
 }

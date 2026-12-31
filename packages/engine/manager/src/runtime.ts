@@ -1,7 +1,7 @@
 import { createGesture, INPUT_TYPE } from '@one-touch/core'
 import type { GestureFrame } from '@one-touch/core'
 import type { PluginHooks } from '@one-touch/plugin'
-import { cleanupHooks } from './cleanup.ts'
+import { attemptCleanup, cleanupHooks } from './cleanup.ts'
 import { createComposition } from './composition.ts'
 import type { Participant } from './composition.ts'
 import { TRACE } from './constants.ts'
@@ -269,39 +269,43 @@ export class Runtime<TPlugins extends readonly PluginRegistration[], TRaw> {
     this.isCleaning = true
     this.isDestroyed = shouldDestroy
 
-    if (shouldDestroy) {
-      this.session.destroy()
-    } else {
-      this.session.reset()
+    const errors: unknown[] = []
+
+    try {
+      if (shouldDestroy) {
+        this.session.destroy()
+      } else {
+        this.session.reset()
+      }
+
+      for (const stop of this.timers) {
+        attemptCleanup(stop, errors)
+      }
+
+      this.timers.clear()
+
+      for (const group of this.groups) {
+        group.renew()
+      }
+
+      for (const { member } of this.participants.values()) {
+        member.tasks.clear()
+      }
+
+      cleanupHooks(this.hooks, shouldDestroy, errors)
+
+      if (shouldDestroy) {
+        this.listeners.clear()
+        this.hooks.length = 0
+        this.values.clear()
+        this.participants.clear()
+        this.groups.length = 0
+      }
+    } finally {
+      this.isCleaning = false
     }
 
-    for (const stop of this.timers) {
-      stop()
-    }
-
-    this.timers.clear()
-
-    for (const group of this.groups) {
-      group.renew()
-    }
-
-    for (const { member } of this.participants.values()) {
-      member.tasks.clear()
-    }
-
-    const errors = cleanupHooks(this.hooks, shouldDestroy)
-
-    if (shouldDestroy) {
-      this.listeners.clear()
-      this.hooks.length = 0
-      this.values.clear()
-      this.participants.clear()
-      this.groups.length = 0
-    }
-
-    this.isCleaning = false
-
-    this.traceCleanup(shouldDestroy, shouldTrace)
+    attemptCleanup(() => this.traceCleanup(shouldDestroy, shouldTrace), errors)
 
     if (errors.length) {
       throw errors[0]
@@ -360,17 +364,24 @@ export class Runtime<TPlugins extends readonly PluginRegistration[], TRaw> {
   }
 
   /**
+   * Suppress plugin work during teardown and after a synchronous interruption.
+   */
+  private isInactive() {
+    return (
+      this.isCleaning
+      || this.isDestroyed
+      || (this.isRunning && this.isInterrupted)
+    )
+  }
+
+  /**
    * Keep delayed work within the manager lifetime.
    * @param delay - Nonnegative milliseconds.
    * @param run - Task to invoke.
    * @returns Idempotent timer cancellation.
    */
   schedule(delay: number, run: () => void) {
-    if (
-      this.isCleaning
-      || this.isDestroyed
-      || (this.isRunning && this.isInterrupted)
-    ) {
+    if (this.isInactive()) {
       return () => {}
     }
 
@@ -477,12 +488,7 @@ export class Runtime<TPlugins extends readonly PluginRegistration[], TRaw> {
       return this.schedule(delay, run)
     }
 
-    if (
-      member.hasFailed
-      || this.isCleaning
-      || this.isDestroyed
-      || (this.isRunning && this.isInterrupted)
-    ) {
+    if (member.hasFailed || this.isInactive()) {
       return () => {}
     }
 
@@ -519,11 +525,7 @@ export class Runtime<TPlugins extends readonly PluginRegistration[], TRaw> {
     const keys = this.registry.get(name)
     const entry = this.participants.get(name)
 
-    if (
-      this.isDestroyed
-      || this.isCleaning
-      || (this.isRunning && this.isInterrupted)
-    ) {
+    if (this.isInactive()) {
       return
     }
 
@@ -590,6 +592,11 @@ export class Runtime<TPlugins extends readonly PluginRegistration[], TRaw> {
  * @returns Cancellation function.
  */
 function scheduleTimer(delay: number, run: () => void) {
+  // Host timers can truncate delays beyond the signed 32-bit millisecond range.
+  if (delay > 2147483647) {
+    throw new RangeError('Host timer delay too large')
+  }
+
   const id = setTimeout(run, delay)
 
   return () => clearTimeout(id)

@@ -8,6 +8,10 @@ Install the public package with `pnpm add one-touch`.
 
 Call `bindGesture(target, gesture, options?)` after mounting the element. It returns an idempotent cleanup function. Elements with pointer support use Pointer Events exclusively. Other elements use Touch Events. The module is safe to import during SSR.
 
+If registration fails, the binding removes listeners and restores its scrolling policy. Unbinding disables callbacks immediately and attempts all removals, pointer releases, style restoration and session reset before rethrowing the first error. Use `finally` to destroy a manually owned session.
+
+Invalid pointer coordinates, pressure or pen axes cause starts and moves to be ignored and releases to cancel the session. Wheel and hover listeners discard malformed samples. For missing or nonfinite deltas, `consumeScroll` returns `{ x: 0, y: 0 }` without reading layout or writing scroll offsets.
+
 ## Exports
 
 Import these names from `@one-touch/dom` or `one-touch/dom`.
@@ -29,8 +33,11 @@ export function mount(surface: HTMLElement) {
   })
   const unbind = bindGesture(surface, gesture, { touchAction: 'none' })
   return () => {
-    unbind()
-    gesture.destroy()
+    try {
+      unbind()
+    } finally {
+      gesture.destroy()
+    }
   }
 }
 ```
@@ -87,6 +94,8 @@ Import `consumeScroll` from `one-touch/dom` or `@one-touch/dom`. Use `accepts: (
 `consumeScroll` chooses x on a tie. It accumulates fractional CSS pixels per element and axis, returning excess only at the geometric edge. Pass the original router delta to each scroller. Each press starts fresh, even for a late parent. Stationary moves retain fractions. External scrolling replaces the cached position. Outside the router, send a zero vector once at the start of each press.
 
 ## Shared elements and capture
+
+Calling `bindGesture` twice for the same element and session throws before listeners or styles change. Unbind before rebinding. Different sessions may share an element.
 
 For horizontal rows, set `pan-y pinch-zoom` before contact and check ancestor policies. The latest explicit binding wins. Removing it restores the previous active policy, then the original inline style after the last removal. Omitted options have no effect. Cleanup preserves external style changes. Invalid pointer releases cancel the active gesture. After dispatch, even on errors, only contacts still active in the session retain capture.
 

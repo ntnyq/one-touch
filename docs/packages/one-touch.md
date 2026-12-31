@@ -8,6 +8,8 @@ Install the published package once with `pnpm add one-touch`. The root entry com
 
 Bind an H5 element with [bindGesture](./dom.md). For WeChat, Taro React, Taro Vue and uni-app Vue 3, forward component events with [createTouchHandlers](./miniprogram.md). Use one binding per surface.
 
+`createGesture()` validates recognizer settings at setup. Invalid thresholds or timer delays throw `RangeError`. Change installed settings with `updateOptions()`. Rejected updates preserve the active session.
+
 ## Root exports
 
 - **Functions** `normalizeTouch`, `createGesture`
@@ -107,6 +109,8 @@ gesture.updateOptions({ pan: { threshold: 12 } })
 
 ## Interaction controls
 
+Treat input frames as read-only. Use `updateOptions()` to merge one level of recognizer settings. Unbind before attaching the same instance to the same target again.
+
 Use `gesture.once(name, listener)` to subscribe once. The preset exposes `onMultiTouchStart` and `onMultiTouchEnd` when crossing two active contacts. Import `createViewport` from `one-touch/physics`, `createNestedGesture` from `one-touch/manager`, `createMultiTouch` from `one-touch/recognizers` and `inspectRecording` from `one-touch/devtools`.
 
 ## Pen and trackpad input
@@ -184,7 +188,7 @@ Keep CSS defaults on buttons. For a vertical drawer inside a horizontal scroller
 
 Both `points` and `changedPoints` require finite x and y, including the last release. Direct `feed` throws `RangeError` for nonfinite coordinates or timestamps before calling `mapPoint`. Mapped coordinates must also be finite. An ID may occur in both lists, but active IDs must be unique. A bare session keeps its last accepted frame on validation failure. If `onInput` throws, the frame has already been accepted. Resume with the same contacts or call `reset()` to discard them.
 
-`normalizeTouch` converts an invalid release or cancellation to an empty cancel frame when coordinates or time are nonfinite or active IDs repeat. A missing list or contact, or a list length outside the nonnegative safe integer range, triggers cancellation in any phase. The session reuses its last center, clears pending recognition and retains the host event in `rawEvent`. A manager clears its session and rethrows the original plugin or callback error.
+`normalizeTouch` checks timestamps, coordinates, IDs and supplied pressure for finite numbers. Each list must contain distinct IDs and have a nonnegative safe integer length with no missing contacts. Missing events or lists also fail validation. For invalid `start` and `move`, the session ignores the empty input and keeps the previous frame. Invalid `end` and `cancel` produce an empty cancellation using the last center. The manager clears pending recognition. The input retains the host event in `rawEvent`. Plugin and callback errors still clear the manager session and propagate to the caller.
 
 When a bare session rejects a release or cancellation during coordinate mapping, `bindGesture` resets the stale contacts and rethrows the original error. If `onInput` throws after a partial release was accepted, the remaining contacts stay active.
 

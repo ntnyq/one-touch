@@ -2,6 +2,8 @@
 
 [Vue](vue.md) and [React](react.md) manage this lifecycle for you. Install `@one-touch/bindings` directly when building an adapter for another framework.
 
+After a registration failure, calling `binding.ref(element)` again retries attachment. If detachment throws, `dispose()` still destroys the manager and rethrows the first error.
+
 ## Exports
 
 - **Functions** `createBinding`, `createPluginBinding`
@@ -39,6 +41,8 @@ For a custom adapter, install `@one-touch/bindings` directly. Keep the controlle
 [Release checks and compatibility](../develop/release.md)
 
 ## Stable settings
+
+Bindings compare plain plugin options by their first-level fields using `Object.is`. Replace nested objects and arrays with new references to apply changes. Editing a nested value in place keeps the current installation.
 
 Changing callbacks, reordering option fields or creating a new array with the same plugin instances in the same order preserves contacts and timers. Replacing `mapPoint`, a plugin instance or a threshold silently reinstalls the manager. Plugin order and rule order matter. Switching browser targets silently resets the old binding. Call `gesture.cancel()` before detaching if the UI needs a rollback callback.
 

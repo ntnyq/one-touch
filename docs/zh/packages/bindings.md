@@ -2,6 +2,8 @@
 
 框架适配器共用此包。使用 [Vue](vue.md) 或 [React](react.md) 时由对应入口管理生命周期。开发其他框架适配器时，可直接安装 `@one-touch/bindings`。
 
+注册失败后，再次调用 `binding.ref(element)` 可重试绑定。解除绑定抛错时，`dispose()` 仍会销毁管理器并重新抛出第一个异常。
+
 ## 导出
 
 - **函数** `createBinding`、`createPluginBinding`
@@ -39,6 +41,8 @@ export function mount(element: HTMLElement) {
 [发布检查与兼容性](../develop/release.md)
 
 ## 配置稳定性
+
+绑定使用 `Object.is` 比较普通插件配置对象的第一层字段。更新嵌套对象或数组时请传入新引用。原地修改嵌套值会保留当前安装的插件。
 
 更换回调、调整选项字段顺序或用新数组按原顺序传入相同插件实例时，保留触点和计时器。替换 `mapPoint`、插件实例或阈值时，绑定会静默重建管理器。插件和规则的顺序参与比较。切换浏览器目标会静默重置旧绑定。需要回滚界面时，在解绑前调用 `gesture.cancel()`。
 

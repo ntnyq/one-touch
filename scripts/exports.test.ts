@@ -34,22 +34,16 @@ function checkList(
 
 const contracts = new Map(Object.entries(api))
 
-for (const [name, dir] of packagePaths) {
+for (const name of packagePaths.keys()) {
   const entry = name === 'one-touch' ? name : `@one-touch/${name}`
 
-  for (const [prefix, suffix] of [
-    ['docs', ''],
-    ['docs/zh', '.zh-CN'],
-  ] as const) {
-    for (const path of [
-      `${dir}/README${suffix}.md`,
-      `${prefix}/packages/${name}.md`,
-    ]) {
-      it(`matches published exports in ${path}`, () => {
-        expect.hasAssertions()
-        checkPage(path, name, entry)
-      })
-    }
+  for (const prefix of ['docs', 'docs/zh']) {
+    const path = `${prefix}/packages/${name}.md`
+
+    it(`matches published exports in ${path}`, () => {
+      expect.hasAssertions()
+      checkPage(path, name, entry)
+    })
   }
 }
 

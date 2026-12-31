@@ -460,3 +460,312 @@ it('preserves the plugin error when reset also fails and accepts a fresh session
   expect(manager.feed(start)?.isFirst).toBe(true)
   manager.destroy()
 })
+
+function exerciseCleanupFailure(method: 'reset' | 'destroy') {
+  const calls: string[] = []
+  const failure = new Error('timer')
+  const manager = createManager({
+    plugins: [
+      definePlugin({
+        name: 'probe',
+        events: [],
+        setup({ schedule }) {
+          schedule(1, () => {})
+          schedule(2, () => {})
+
+          return {
+            onFrame() {
+              calls.push('frame')
+            },
+            [method]() {
+              calls.push('hook')
+
+              throw new Error('hook')
+            },
+          }
+        },
+      }),
+    ],
+    clock: {
+      getTime: () => 0,
+      schedule(delay) {
+        return () => {
+          calls.push(String(delay))
+
+          if (delay === 1) {
+            throw failure
+          }
+        }
+      },
+    },
+    trace(event) {
+      if (event.kind === method) {
+        calls.push('trace')
+
+        throw new Error('trace')
+      }
+    },
+  })
+
+  expect(() => manager[method]()).toThrow(
+    expect.toSatisfy(error => error === failure),
+  )
+  expect(calls).toStrictEqual(['1', '2', 'hook', 'trace'])
+
+  return manager
+}
+
+it('recovers after reset encounters timer, hook and trace failures', () => {
+  const manager = exerciseCleanupFailure('reset')
+
+  expect(manager.feed(start)?.isFirst).toBe(true)
+  manager.destroy()
+})
+
+it('remains disposed after destroy encounters timer, hook and trace failures', () => {
+  const manager = exerciseCleanupFailure('destroy')
+
+  manager.destroy()
+  expect(manager.feed(start)).toBeUndefined()
+})
+
+it('preserves the hook error when cleanup tracing fails', () => {
+  const failure = new Error('hook')
+  const manager = createManager({
+    plugins: [
+      definePlugin({
+        name: 'probe',
+        events: [],
+        setup() {
+          return {
+            onFrame() {},
+            reset() {
+              throw failure
+            },
+          }
+        },
+      }),
+    ],
+    trace() {
+      throw new Error('trace')
+    },
+  })
+
+  expect(() => manager.reset()).toThrow(
+    expect.toSatisfy(error => error === failure),
+  )
+})
+
+declare module '@one-touch/plugin' {
+  interface GestureOptionsMap {
+    revisionProbe: { revision: number }
+  }
+  interface GestureExtensionMap {
+    revisionProbe: { revision: number }
+  }
+}
+
+it('rolls back extensions on cancellation failure and disposes each installation once', () => {
+  const error = new Error('cancel')
+  const disposed: number[] = []
+  const dispose = vi.fn<() => void>().mockImplementationOnce(() => {
+    throw new Error('rollback')
+  })
+  const revisionProbe = definePlugin({
+    name: 'revisionProbe',
+    events: [],
+    setup({ options }) {
+      const { revision = 0 } = {
+        ...options,
+      }
+
+      return {
+        extension: {
+          revision,
+        },
+        onFrame() {},
+        destroy() {
+          disposed.push(revision)
+
+          dispose()
+        },
+      }
+    },
+  })
+  const onInput = vi.fn<() => void>()
+  const manager = createManager({
+    plugins: [revisionProbe],
+    onInput,
+  })
+  const original = manager.extensions.revisionProbe
+
+  manager.feed(start)
+  onInput.mockImplementationOnce(() => {
+    throw error
+  })
+  expect(() =>
+    manager.updateOptions({
+      revisionProbe: {
+        revision: 1,
+      },
+    }),
+  ).toThrow(error)
+  expect(manager.extensions.revisionProbe).toBe(original)
+  expect(disposed).toStrictEqual([1])
+  expect(manager.feed(start)?.isFirst).toBe(true)
+  manager.updateOptions({
+    revisionProbe: {
+      revision: 2,
+    },
+  })
+  expect(manager.extensions.revisionProbe.revision).toBe(2)
+  expect(original.revision).toBe(0)
+  expect(disposed).toStrictEqual([1, 0])
+  manager.destroy()
+  manager.destroy()
+  expect(disposed).toStrictEqual([1, 0, 2])
+})
+
+it('replaces factory options on creation and shallowly merges subsequent patches', () => {
+  const installed: unknown[] = []
+  const plugin = definePlugin({
+    name: 'pan',
+    events: [],
+    options: {
+      axis: 'x',
+      threshold: 12,
+    },
+    setup({ options }) {
+      installed.push(options)
+
+      return {
+        onFrame() {},
+      }
+    },
+  })
+  const manager = createManager({
+    plugins: [plugin],
+    pan: {
+      threshold: 4,
+    },
+  })
+
+  const patch = {
+    axis: 'y',
+  } as const
+
+  Object.setPrototypeOf(patch, null)
+  manager.updateOptions({
+    pan: patch,
+  })
+  const frame = manager.feed(start)
+
+  manager.updateOptions({
+    pan: {
+      threshold: 4,
+    },
+  })
+  expect(manager.getState()).toBe(frame)
+  expect(installed).toStrictEqual([
+    {
+      threshold: 4,
+    },
+    {
+      threshold: 4,
+      axis: 'y',
+    },
+  ])
+  manager.destroy()
+})
+
+it('prevents host timer overflow while allowing longer injected deadlines', () => {
+  const run = vi.fn<() => void>()
+  const plugin = definePlugin({
+    name: 'timer',
+    events: [],
+    setup({ schedule }) {
+      return {
+        onFrame() {
+          schedule(2147483648, run)
+        },
+      }
+    },
+  })
+  const host = createManager({
+    plugins: [plugin],
+  })
+  const clock = createTestClock()
+  const logical = createManager({
+    plugins: [plugin],
+    clock,
+  })
+
+  try {
+    expect(() => host.feed(start)).toThrow(RangeError)
+    expect(host.getState()).toBeUndefined()
+    logical.feed(start)
+    clock.advance(2147483647)
+    expect(run).not.toHaveBeenCalled()
+    clock.advance(1)
+    expect(run).toHaveBeenCalledOnce()
+  } finally {
+    host.destroy()
+    logical.destroy()
+  }
+})
+
+declare module '@one-touch/plugin' {
+  interface GestureOptionsMap {
+    nestedLimits: { axis?: string; range?: { min?: number; max?: number } }
+  }
+}
+
+it('replaces nested option values as a unit and skips a patch with identical references', () => {
+  const installed: unknown[] = []
+  const plugin = definePlugin({
+    name: 'nestedLimits',
+    events: [],
+    options: {
+      axis: 'x',
+      range: {
+        min: 1,
+        max: 10,
+      },
+    },
+    setup({ options }) {
+      installed.push(options)
+
+      return {
+        onFrame() {},
+      }
+    },
+  })
+  const manager = createManager({
+    plugins: [plugin],
+  })
+  const range = {
+    max: 5,
+  }
+
+  manager.updateOptions({
+    nestedLimits: {
+      range,
+    },
+  })
+  const frame = manager.feed(start)
+
+  manager.updateOptions({
+    nestedLimits: {
+      range,
+    },
+  })
+  expect(manager.getState()).toBe(frame)
+  expect(installed).toHaveLength(2)
+  expect(installed[1]).toStrictEqual({
+    axis: 'x',
+    range: {
+      max: 5,
+    },
+  })
+  manager.destroy()
+})

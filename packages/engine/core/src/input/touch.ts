@@ -67,7 +67,7 @@ function toPoint(touch: ClientTouch): TouchPoint {
  * @param type - Phase supplied by the event handler.
  * @param event - Touch event from one interaction region.
  * @param previous - Previously tracked contacts. Pass an empty array when idle to scope global touch lists to this area.
- * @returns Snapshot retaining the original event. Invalid terminal samples cancel the session.
+ * @returns Snapshot retaining the original event. Invalid starts and moves are empty. Invalid terminal samples cancel the session.
  * @example
  * ```typescript
  * import { INPUT_TYPE, normalizeTouch } from 'one-touch'
@@ -81,11 +81,15 @@ export function normalizeTouch<TRaw extends TouchEventLike>(
   event: TRaw,
   previous?: readonly TouchPoint[],
 ): GestureInput<TRaw> {
+  if (!isHostEvent(event)) {
+    return invalidSample(type, event)
+  }
+
   const changedPoints = readList(event.changedTouches)
   let points = readList(event.touches)
 
   if (!changedPoints || !points) {
-    return cancellation(event)
+    return invalidSample(type, event)
   }
 
   if (previous) {
@@ -109,26 +113,30 @@ export function normalizeTouch<TRaw extends TouchEventLike>(
     rawEvent: event,
   }
 
+  // Check coordinates after scoping so unrelated page contacts cannot interrupt input.
   if (
-    (type === INPUT_TYPE.end || type === INPUT_TYPE.cancel)
-    && !validRelease(input)
+    !Number.isFinite(input.timeStamp)
+    || !validContacts(points)
+    || !validContacts(changedPoints)
   ) {
-    return cancellation(event)
+    return invalidSample(type, event)
   }
 
   return input
 }
 
 /**
- * Check only scoped contacts so unrelated page touches cannot cancel a gesture.
- * @param input - Host sample after filtering.
- * @returns Whether the terminal frame can safely be forwarded.
+ * Check the host fields used by recognizers before copying them to a frame.
+ * @param points - Active or changed contacts in the same snapshot.
+ * @returns Whether coordinates and supplied pressures are finite and identifiers are unique.
  */
-function validRelease({ timeStamp, points, changedPoints }: GestureInput) {
+function validContacts(points: readonly TouchPoint[]) {
   return (
-    Number.isFinite(timeStamp)
-    && points.every(isFinitePoint)
-    && changedPoints.every(isFinitePoint)
+    points.every(
+      point =>
+        isFinitePoint(point)
+        && (point.pressure === undefined || Number.isFinite(point.pressure)),
+    )
     && (points.length < 2
       || new Set(points.map(point => point.id)).size === points.length)
   )
@@ -137,7 +145,7 @@ function validRelease({ timeStamp, points, changedPoints }: GestureInput) {
 /**
  * Read host lists defensively, including sparse array-like values.
  * @param list - Native touches or changed touches.
- * @returns A snapshot, or undefined for a missing list or contact.
+ * @returns A snapshot, or undefined for a malformed list or identifier.
  */
 function readList(list: ArrayLike<ClientTouch | null> | undefined) {
   if (!list || !Number.isSafeInteger(list.length) || list.length < 0) {
@@ -153,23 +161,44 @@ function readList(list: ArrayLike<ClientTouch | null> | undefined) {
       return undefined
     }
 
-    points.push(toPoint(touch))
+    const point = toPoint(touch)
+
+    // An invalid ID cannot distinguish an unrelated contact from a tracked one.
+    if (!Number.isFinite(point.id)) {
+      return undefined
+    }
+
+    points.push(point)
   }
 
   return points
 }
 
 /**
- * Reuse the last accepted center and time through the core cancel fallback.
+ * Empty starts and moves are ignored by the session. A rejected release
+ * cancels the session because the host has retired the contact.
+ * @param type - Host phase before normalization.
  * @param rawEvent - Unusable host sample.
- * @returns Empty cancellation with the original event attached.
+ * @returns Empty input with the original event attached.
  */
-function cancellation<TRaw>(rawEvent: TRaw): GestureInput<TRaw> {
+function invalidSample<TRaw>(
+  type: InputType,
+  rawEvent: TRaw,
+): GestureInput<TRaw> {
   return {
-    type: INPUT_TYPE.cancel,
+    type: type === INPUT_TYPE.end ? INPUT_TYPE.cancel : type,
     timeStamp: 0,
     points: [],
     changedPoints: [],
     rawEvent,
   }
+}
+
+/**
+ * Native bridges can deliver null even when a component declares a touch event.
+ * @param event - Unchecked host value.
+ * @returns Whether contact lists can be read.
+ */
+function isHostEvent(event: unknown) {
+  return typeof event === 'object' && event !== null
 }

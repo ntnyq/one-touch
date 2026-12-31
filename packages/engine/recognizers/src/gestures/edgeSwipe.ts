@@ -2,6 +2,7 @@ import { EDGE, defineRecognizer } from '@one-touch/plugin'
 import type { AdvancedOptions } from '@one-touch/plugin'
 import { ADVANCED_DEFAULTS, GESTURE_EVENTS } from '../constants.ts'
 import { createContact } from '../shared/contact.ts'
+import { assertLimits } from '../shared/limits.ts'
 import type { MotionEvent } from '../types.ts'
 
 /**
@@ -22,16 +23,8 @@ export function createEdgeSwipe(options: AdvancedOptions['edgeSwipe'] = {}) {
     events,
     options,
     setup({ options: settings, emit, fail }) {
-      const defaults = ADVANCED_DEFAULTS.edgeSwipe
-
-      const {
-        edge = defaults.edge,
-        boundary = defaults.boundary,
-        inset = defaults.inset,
-        distance = defaults.distance,
-        velocity = defaults.velocity,
-        maxDuration = defaults.maxDuration,
-      } = settings ?? {}
+      const { edge, boundary, inset, distance, velocity, maxDuration } =
+        resolveEdge(settings)
       const isHorizontalSwipe = edge === EDGE.left || edge === EDGE.right
       const sign = [EDGE.left, EDGE.top].some(side => side === edge) ? 1 : -1
       const contact = createContact()
@@ -83,4 +76,42 @@ export function createEdgeSwipe(options: AdvancedOptions['edgeSwipe'] = {}) {
       }
     },
   })
+}
+
+/**
+ * Capture validated edgeSwipe options for this installation.
+ * @param settings - Effective manager overrides.
+ * @returns Resolved limits and tracking policy.
+ */
+function resolveEdge(settings: AdvancedOptions['edgeSwipe'] | undefined) {
+  const defaults = ADVANCED_DEFAULTS.edgeSwipe
+
+  const {
+    edge = defaults.edge,
+    boundary = defaults.boundary,
+    inset = defaults.inset,
+    distance = defaults.distance,
+    velocity = defaults.velocity,
+    maxDuration = defaults.maxDuration,
+  } = settings ?? {}
+
+  assertLimits({
+    inset,
+    distance,
+    velocity,
+    maxDuration,
+  })
+
+  if (!Number.isFinite(boundary) || !Object.values(EDGE).includes(edge)) {
+    throw new RangeError('Invalid swipe edge or boundary')
+  }
+
+  return {
+    edge,
+    boundary,
+    inset,
+    distance,
+    velocity,
+    maxDuration,
+  }
 }

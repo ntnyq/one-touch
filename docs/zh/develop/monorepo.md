@@ -53,3 +53,12 @@ packages/
 运行 `pnpm run release:check` 检查源码、文档、压缩包、示例和两端真机记录。详见[发布检查与真机验收](release.md)。
 
 执行 `pnpm run test:contracts` 运行技能示例并核对双语导出列表。CI 还通过 `pnpm run test:packages` 对照同一份 API 清单检查打包后的运行时入口与类型声明。
+
+## 浏览器测试 {#browser-tests}
+
+从仓库根目录运行 `pnpm run test:e2e`。当前测试覆盖主文档。精确到毫秒的阈值断言放在单元测试中。
+
+- 合成事件直接送达指定元素，浏览器不会据此执行原生滚动。CDP 按坐标命中元素，浏览器自行分配指针编号。部分抬指时向 Chromium 传入离开的触点，最后一指离开时发送空列表。升级浏览器后需复查该行为。
+- 节点替换会中断已有手势。合成的 `pagehide` 验证页面处理逻辑。真机触摸和浏览器往返缓存仍需独立验证。
+
+测试通过公开入口 `@one-touch/test-utils/playwright` 使用驱动器。`e2e/fixtures.ts` 仅供仓库测试使用。Playwright 只声明在工作区根目录的开发依赖中。

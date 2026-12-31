@@ -5,6 +5,7 @@ import type {
   PluginHooks,
 } from '@one-touch/plugin'
 import { GESTURE_DEFAULTS, GESTURE_EVENTS, PHASE_INDEX } from '../constants.ts'
+import { assertLimits } from '../shared/limits.ts'
 import { createPair, createPairHooks } from '../shared/multiTouch.ts'
 
 /**
@@ -35,6 +36,13 @@ export function createTwoFingerPan(
       (typeof events)[number],
       TRaw
     >): PluginHooks<TRaw> {
+      const { threshold = GESTURE_DEFAULTS.twoFingerPan.threshold } =
+        settings ?? {}
+
+      assertLimits({
+        threshold,
+      })
+
       return createPairHooks(
         getShared(createPair<TRaw>),
         (
@@ -61,10 +69,7 @@ export function createTwoFingerPan(
           }
 
           return {
-            canStart:
-              Math.hypot(movement.x, movement.y)
-              >= (settings?.threshold
-                ?? GESTURE_DEFAULTS.twoFingerPan.threshold),
+            canStart: Math.hypot(movement.x, movement.y) >= threshold,
             send: phase => emit(events[phase], payload),
           }
         },

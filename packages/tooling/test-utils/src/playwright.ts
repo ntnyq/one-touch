@@ -2,7 +2,7 @@ import type { GestureInput } from '@one-touch/core'
 import { createActions } from './actions.ts'
 import { createTestClock } from './clock.ts'
 import { PLAYWRIGHT_DEFAULTS } from './playwright/constants.ts'
-import { createTransport } from './playwright/transport.ts'
+import { createTransport, cleanupAfterFailure } from './playwright/transport.ts'
 import type { Locator, Page } from './playwright/transport.ts'
 import type { PlaywrightDriverOptions } from './playwright/types.ts'
 import type { DragOptions, DriverPoint, TapOptions } from './types.ts'
@@ -68,13 +68,18 @@ function createSession(transport: Awaited<ReturnType<typeof createTransport>>) {
   let isBusy = false
   let isDestroyed = false
 
-  async function run(action: () => void) {
+  async function run(action: () => void, durationMs = 0) {
     if (isDestroyed) {
       throw new Error('Driver destroyed')
     }
 
     if (isBusy) {
       throw new Error('Concurrent input')
+    }
+
+    // Reject delays outside the host timer range before changing contacts.
+    if (durationMs > 2147483647) {
+      throw new RangeError('Playwright duration too large')
     }
 
     isBusy = true
@@ -84,15 +89,13 @@ function createSession(transport: Awaited<ReturnType<typeof createTransport>>) {
       action()
 
       try {
-        await deliver(
-          frames,
-          start,
-          model.clock.getTime() - start,
-          transport.send,
-        )
+        const duration = model.clock.getTime() - start
+
+        await deliver(frames, start, duration, transport.send)
       } catch (error) {
         model.reset()
-        await transport.abort()
+
+        await cleanupAfterFailure(transport.abort)
 
         throw error
       }
@@ -100,6 +103,12 @@ function createSession(transport: Awaited<ReturnType<typeof createTransport>>) {
       frames.length = 0
       isBusy = false
     }
+  }
+
+  async function close() {
+    isDestroyed = true
+    model.destroy()
+    await transport.close()
   }
 
   async function destroy() {
@@ -115,11 +124,13 @@ function createSession(transport: Awaited<ReturnType<typeof createTransport>>) {
       if (!transport.isPageClosed()) {
         await run(model.cancel)
       }
-    } finally {
-      isDestroyed = true
-      model.destroy()
-      await transport.close()
+    } catch (error) {
+      await cleanupAfterFailure(close)
+
+      throw error
     }
+
+    await close()
   }
 
   return {
@@ -223,7 +234,7 @@ export async function createPlaywrightDriver<TPage extends Page<TPage>>(
      * await driver.destroy()
      * ```
      */
-    advance: (ms: number) => run(() => model.advance(ms)),
+    advance: (ms: number) => run(() => model.advance(ms), ms),
     /**
      * Press and release one contact.
      * @param options - Contact and hold duration in milliseconds (default 10).
@@ -235,7 +246,9 @@ export async function createPlaywrightDriver<TPage extends Page<TPage>>(
      * await driver.destroy()
      * ```
      */
-    tap: (options?: TapOptions) => run(() => model.tap(options)),
+    tap(options?: TapOptions) {
+      return run(() => model.tap(options), options?.duration)
+    },
     /**
      * Press, move in a straight line and release one contact.
      * @param options - Endpoints and timing. Defaults to 10 moves over 200 milliseconds.
@@ -247,7 +260,9 @@ export async function createPlaywrightDriver<TPage extends Page<TPage>>(
      * await driver.destroy()
      * ```
      */
-    drag: (options: DragOptions) => run(() => model.drag(options)),
+    drag(options: DragOptions) {
+      return run(() => model.drag(options), options.duration)
+    },
     /**
      * Cancel all active contacts in one frame. Idle drivers send no input.
      * @example

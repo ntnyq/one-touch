@@ -8,6 +8,10 @@
 
 `bindGesture(target, gesture, options?)` 在元素挂载后绑定事件，返回可重复调用的解绑函数。支持指针事件的元素只监听 Pointer Events，其他元素使用 Touch Events。可以在服务端导入模块。
 
+注册失败时，绑定会移除监听器并恢复滚动策略。解绑时立即停用回调，依次尝试移除所有监听器、释放指针捕获、恢复样式和重置会话，再抛出第一个异常。手动管理的会话请在 `finally` 中销毁。
+
+指针坐标、压力或触控笔轴数据无效时，忽略按下和移动，抬起时取消会话。滚轮和悬停监听器会丢弃无效样本。位移缺失或包含非有限数时，`consumeScroll` 返回 `{ x: 0, y: 0 }`，跳过布局读取和滚动位置写入。
+
 ## 导出
 
 以下成员可从 `@one-touch/dom` 或 `one-touch/dom` 导入。
@@ -29,8 +33,11 @@ export function mount(surface: HTMLElement) {
   })
   const unbind = bindGesture(surface, gesture, { touchAction: 'none' })
   return () => {
-    unbind()
-    gesture.destroy()
+    try {
+      unbind()
+    } finally {
+      gesture.destroy()
+    }
   }
 }
 ```
@@ -87,6 +94,8 @@ export function mountDesktop(surface: HTMLElement) {
 横纵位移相等时 `consumeScroll` 选择横轴。每个元素按轴累计小数像素，到达几何边界时才移交余量。将路由提供的原始位移对象直接传给各层容器。每次按下独立累计，父容器中途接管时也从当前滚动位置开始。静止帧保留余量，外部滚动后以新位置为准。独立调用时，每次按下先传一次零向量。
 
 ## 共享元素与指针捕获
+
+对同一元素和同一实例重复调用 `bindGesture` 会在修改监听器或样式前抛错。重新绑定前请先解绑。多个实例可以绑定同一元素。
 
 横向侧滑列表在按下前设置 `pan-y pinch-zoom`，同时检查祖先元素的策略。同一元素以最后一次显式绑定为准，解绑后依次恢复仍有效的策略和最初的内联值。省略选项不参与覆盖，解绑保留外部代码的样式修改。无效的指针抬起样本会取消当前手势。事件分发结束或抛错时，仅保留会话中仍活动的指针捕获。
 

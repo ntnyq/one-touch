@@ -31,6 +31,12 @@ The first four rows cover the initial validation change. The final two rows show
 - Warm up for 50 sessions and measure 200 per workload. Each session has a start, 120 moves and an end. Timestamp intervals are 8 ms for one finger and 33 ms for two. The runner feeds precomputed traces without wall-clock delays.
 - Sort 24,400 samples per workload and take the 23,180th value. Time synchronous `feed` with default coordinates. Exclude setup, teardown, host event forwarding, layout and rendering.
 
+The runner checks each return value and fails if a frame is rejected.
+
+The console output includes the runtime environment, `gzipBytes` for each entry point and a Vitest statistics table. The table reports throughput (`hz`) in calls per second and latency in milliseconds. For each workload, `drag8msP95us` or `pinch33msP95us` reports the 95th percentile in microseconds.
+
+Use the same device, runtime environment, build settings and input traces when comparing versions.
+
 ## Coverage
 
 Run `pnpm run test:coverage` for Vitest 5.1.2 V8 coverage of `packages/{*/*,one-touch}/src/**/*.ts`. The suite contains 556 tests in 53 files. The 95% target is evaluated against core line coverage, with branch coverage shown separately.

@@ -372,3 +372,106 @@ it('keeps the remaining contact when onInput throws after a partial lift', () =>
   ).toThrow('accepted release')
   expect(gesture.getState()?.points.map(point => point.id)).toStrictEqual([2])
 })
+
+it.each(['onTouchEnd', 'onTouchCancel'] as const)(
+  'ignores invalid touch samples until %s',
+  terminal => {
+    const gesture = createGesture()
+    const handlers = createTouchHandlers(gesture)
+
+    for (const raw of [
+      null,
+      {},
+      {
+        ...event,
+        timeStamp: NaN,
+      },
+      {
+        ...event,
+        touches: [null],
+      },
+      {
+        ...event,
+        touches: [touch, touch],
+      },
+      {
+        ...event,
+        changedTouches: [
+          {
+            ...touch,
+            identifier: NaN,
+          },
+        ],
+      },
+      {
+        ...event,
+        changedTouches: [
+          {
+            ...touch,
+            clientX: Infinity,
+          },
+        ],
+      },
+      {
+        ...event,
+        touches: [
+          {
+            ...touch,
+            force: NaN,
+          },
+        ],
+      },
+    ]) {
+      const first = handlers.onTouchStart(event)
+
+      expect(first?.isFirst).toBe(true)
+
+      for (const handler of [handlers.onTouchStart, handlers.onTouchMove]) {
+        expect(Reflect.apply(handler, undefined, [raw])).toBeUndefined()
+        expect(gesture.getState()).toBe(first)
+      }
+
+      expect(Reflect.apply(handlers[terminal], undefined, [raw])).toMatchObject(
+        {
+          type: 'cancel',
+        },
+      )
+      expect(gesture.getState()).toBeUndefined()
+    }
+  },
+)
+
+it('checks identifiers before scoping a partial move or release', () => {
+  const gesture = createGesture()
+  const handlers = createTouchHandlers(gesture)
+  const second = {
+    ...touch,
+    identifier: 2,
+  }
+  const touches = [touch, second]
+  const first = handlers.onTouchStart({
+    ...event,
+    touches,
+    changedTouches: touches,
+  })
+  const malformed = {
+    ...second,
+    identifier: NaN,
+  }
+
+  expect(first?.points).toHaveLength(2)
+  expect(
+    handlers.onTouchMove({
+      ...event,
+      touches: [touch, malformed],
+    }),
+  ).toBeUndefined()
+  expect(gesture.getState()).toBe(first)
+  expect(
+    handlers.onTouchEnd({
+      ...event,
+      touches: [malformed],
+    })?.type,
+  ).toBe('cancel')
+  expect(gesture.getState()).toBeUndefined()
+})

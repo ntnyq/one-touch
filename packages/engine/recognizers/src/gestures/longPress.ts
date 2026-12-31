@@ -7,6 +7,7 @@ import type {
 } from '@one-touch/plugin'
 import { GESTURE_DEFAULTS, GESTURE_EVENTS } from '../constants.ts'
 import { createContact } from '../shared/contact.ts'
+import { assertHold } from '../shared/limits.ts'
 
 /**
  * Services and event names available to the long press recognizer.
@@ -47,6 +48,8 @@ export function createLongPress(options: BuiltinOptions['longPress'] = {}) {
         delay = GESTURE_DEFAULTS.longPress.delay,
         tolerance = GESTURE_DEFAULTS.longPress.tolerance,
       } = settings ?? {}
+
+      assertHold(delay, tolerance)
       let stop: (() => void) | undefined
       let latest: GestureFrame<TRaw> | undefined
 

@@ -9,26 +9,7 @@ pnpm run bench
 pnpm run bench -t 'core > drag8ms'
 ```
 
-第一条命令运行全部用例，第二条只测量核心入口的单指拖动。Vitest 通过 `*.bench.ts` 发现基准测试，常规单元测试使用 `pnpm run test:unit`。
-
-## 测试结构
-
-[feed.bench.ts](./feed.bench.ts) 按入口分组，每个入口使用相同的两条预生成轨迹。每个用例通过 Vitest 测试上下文的 `bench` 注册并运行 `feed`。
-
-```text
-feed.bench.ts
-├── core                 one-touch/core
-│   ├── drag8ms          单指拖动
-│   └── pinch33ms        双指缩放
-└── index                one-touch（默认手势组合）
-    ├── drag8ms          单指拖动
-    └── pinch33ms        双指缩放
-```
-
-- `loadBundle` 在每组的 `beforeAll` 中用 Rolldown 将入口及依赖打包为单个压缩 ESM，记录 gzip 级别 9 的体积并加载 `createGesture`。
-- `trace` 生成一次会话的 122 帧输入，包含起始帧、120 个移动帧和结束帧。8 ms 和 33 ms 是相邻帧的时间戳间隔，执行时无需等待。
-- 每次迭代计时一次同步 `gesture.feed(frame)`。基准任务的 `beforeEach` 在首帧创建实例并逐帧准备输入，`afterEach` 检查返回值并在末帧销毁实例。输入被拒绝时用例失败。
-- 每个用例预热 50 次会话，随后测量 200 次会话，共 24,400 个计时样本。打包、加载、创建和销毁均在计时范围外。
+[测量方法与指标](https://one-touch.ntnyq.dev/zh/develop/benchmarks)
 
 ## 测试结果
 
@@ -48,9 +29,3 @@ feed.bench.ts
 | `one-touch`      | 双指缩放 |      8314 |  24400 |     1.667 |      719,764.21 |   ±2.22% |
 
 <!-- bench:end -->
-
-## 指标说明
-
-输出包含运行环境、各入口的 `gzipBytes` 和 Vitest 统计表。表中 `hz` 表示每秒调用次数，耗时单位为毫秒。`drag8msP95us` 和 `pinch33msP95us` 取各自升序样本中的第 23,180 个值，转换为微秒。
-
-比较不同版本时，请保持设备、运行环境、构建参数和轨迹一致。

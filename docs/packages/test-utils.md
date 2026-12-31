@@ -31,7 +31,7 @@ driver.destroy()
 
 - `press(point?)` and `move(point)` accept one `DriverPoint` or an array per frame. Defaults are `id: 1`, `x: 0`, `y: 0` in pixels. Supply optional `pressure` per sample.
 - `release(id?)` accepts one ID (default 1) or an array. Lifted points remain in `changedPoints`. Duplicate presses and unknown moves or releases throw before changing the batch.
-- `createTap(options?)` takes `TapOptions` with point fields and a 10 ms default duration. `drag({ from, to, id, duration, steps })` takes `DragOptions` with required endpoints, default ID 1, 200 ms and 10 linear moves.
+- `tap(options?)` takes `TapOptions` with point fields and a 10 ms default duration. `drag({ from, to, id, duration, steps })` takes `DragOptions` with required endpoints, default ID 1, 200 ms and 10 linear moves.
 - `cancel()` sends a cancellation for all active contacts. The direct driver's `reset()` silently resets the session without rewinding time. Its idempotent `destroy()` disposes the gesture and clears tasks. Further input throws.
 
 `createTestClock()` returns a `TestClock` starting at zero. Use `getTime()`, `schedule(delay, run)` (returns a cancellation function), `getPendingCount()` and `clear()`. Both clock and driver accept finite nonnegative milliseconds in `advance(ms)`. Due tasks run before input, in registration order for ties, with a limit of 10,000 tasks per advance.
@@ -77,6 +77,8 @@ gesture.destroy()
 Platform drivers provide the same input controls. They create a clock if omitted. Share it with the manager for timed gestures. Both `reset()` and `destroy()` cancel active contacts. The caller owns binding cleanup, manager disposal and any remaining scheduled work.
 
 ## Playwright
+
+The Playwright driver rejects `advance`, `tap` and `drag` durations above 2,147,483,647 ms with `RangeError` before changing contacts or sending input. Use a logical clock for longer delays.
 
 Use an existing Playwright project. This example uses `@playwright/test` with `baseURL` set to the server hosting the H5 example. The driver accepts a main-document `Locator` structurally and adds no test runner dependency.
 

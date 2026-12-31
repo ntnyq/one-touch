@@ -8,6 +8,7 @@ import type {
 } from '@one-touch/plugin'
 import { GESTURE_DEFAULTS, GESTURE_EVENTS } from '../constants.ts'
 import { createContact } from '../shared/contact.ts'
+import { assertLimits, assertDelay } from '../shared/limits.ts'
 
 /**
  * Match taps across sessions and delay single taps until the pair window expires.
@@ -54,6 +55,11 @@ function createTapHooks<TRaw>(
     interval = GESTURE_DEFAULTS.doubleTap.interval,
     distance: radius = GESTURE_DEFAULTS.doubleTap.distance,
   } = doubleTap
+
+  assertDelay(interval)
+  assertLimits({
+    distance: radius,
+  })
   let pendingTap: GestureFrame<TRaw> | undefined
   let stop: (() => void) | undefined
 
@@ -118,6 +124,11 @@ function trackTap<TRaw>(
     maxDuration = GESTURE_DEFAULTS.tap.maxDuration,
     tolerance = GESTURE_DEFAULTS.tap.tolerance,
   } = settings ?? {}
+
+  assertLimits({
+    maxDuration,
+    tolerance,
+  })
   let isRejected = false
 
   return {

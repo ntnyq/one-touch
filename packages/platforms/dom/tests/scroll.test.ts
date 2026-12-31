@@ -107,3 +107,42 @@ it('retains fractional pixels until a real boundary and prefers horizontal ties'
   })
   expect(el.scrollLeft).toBe(2)
 })
+
+it('ignores invalid deltas before reading layout or writing scroll positions', () => {
+  const el = {
+    scrollTop: 10,
+    scrollLeft: 10,
+    clientWidth: 50,
+    clientHeight: 50,
+    get scrollWidth(): number {
+      throw new Error('layout')
+    },
+    get scrollHeight(): number {
+      throw new Error('layout')
+    },
+  }
+
+  for (const delta of [
+    {
+      x: 1,
+      y: NaN,
+    },
+    {
+      x: Infinity,
+      y: 2,
+    },
+    {
+      x: NaN,
+      y: 0,
+    },
+    null,
+  ]) {
+    expect(Reflect.apply(consumeScroll, undefined, [el, delta])).toStrictEqual({
+      x: 0,
+      y: 0,
+    })
+  }
+
+  expect(el.scrollTop).toBe(10)
+  expect(el.scrollLeft).toBe(10)
+})

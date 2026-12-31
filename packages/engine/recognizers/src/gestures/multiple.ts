@@ -8,6 +8,7 @@ import type {
   PluginHooks,
 } from '@one-touch/plugin'
 import { ADVANCED_DEFAULTS, GESTURE_EVENTS } from '../constants.ts'
+import { assertLimits } from '../shared/limits.ts'
 import { computeMotion } from '../shared/motion.ts'
 
 /**
@@ -36,6 +37,11 @@ export function createTwoFingerTap(
         maxDuration = defaults.maxDuration,
         tolerance = defaults.tolerance,
       } = settings ?? {}
+
+      assertLimits({
+        maxDuration,
+        tolerance,
+      })
 
       return trackGroup(2, fail, (frame, contacts) => {
         if (
@@ -78,19 +84,8 @@ export function createMultiFingerSwipe(
     events,
     options,
     setup({ options: settings, emit, fail }) {
-      const defaults = ADVANCED_DEFAULTS.multiFingerSwipe
-
-      const {
-        maxDuration = defaults.maxDuration,
-        pointers = defaults.pointers,
-        distance: minimum = defaults.distance,
-        velocity = defaults.velocity,
-      } = settings ?? {}
-
-      if (!Number.isSafeInteger(pointers) || pointers < 2) {
-        throw new RangeError('Expected at least two contacts')
-      }
-
+      const { maxDuration, pointers, minimum, velocity } =
+        resolveSwipe(settings)
       let previous: MotionEvent | undefined
 
       return trackGroup(pointers, fail, (frame, contacts) => {
@@ -276,4 +271,39 @@ function computeGroupMotion(
     ...frame,
     center: end,
   })
+}
+
+/**
+ * Capture validated multiFingerSwipe options for this installation.
+ * @param settings - Effective manager overrides.
+ * @returns Resolved limits and tracking policy.
+ */
+function resolveSwipe(
+  settings: AdvancedOptions['multiFingerSwipe'] | undefined,
+) {
+  const defaults = ADVANCED_DEFAULTS.multiFingerSwipe
+
+  const {
+    maxDuration = defaults.maxDuration,
+    pointers = defaults.pointers,
+    distance: minimum = defaults.distance,
+    velocity = defaults.velocity,
+  } = settings ?? {}
+
+  assertLimits({
+    maxDuration,
+    distance: minimum,
+    velocity,
+  })
+
+  if (!Number.isSafeInteger(pointers) || pointers < 2) {
+    throw new RangeError('Expected at least two contacts')
+  }
+
+  return {
+    maxDuration,
+    pointers,
+    minimum,
+    velocity,
+  }
 }

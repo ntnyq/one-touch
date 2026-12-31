@@ -1,69 +1,50 @@
-# @one-touch/miniprogram
+<p align="center"><img src="https://one-touch.ntnyq.dev/logo.svg" width="96" height="96" alt="OneTouch"></p>
 
-[English](README.md) · 简体中文 · [文档与示例](https://one-touch.ntnyq.dev/zh/packages/miniprogram)
+<h1 align="center">@one-touch/miniprogram</h1>
 
-使用 `pnpm add @one-touch/miniprogram` 安装独立包并导入 `createTouchHandlers`。已安装 `one-touch` 时，可直接从 `one-touch/miniprogram` 导入该函数。
+<p align="center">处理小程序和小游戏的触摸事件。</p>
 
-`createTouchHandlers(gesture)` 返回四个可独立绑定的函数。每个组件实例创建一次处理器。传入含毫秒时间戳 `timeStamp`、`touches` 和 `changedTouches` 的原始事件。触点使用 `identifier`、`clientX`、`clientY` 和可选的 `force`。处理器保留 `rawEvent`，返回当前帧，忽略输入时返回 `undefined`。
+<p align="center">
+  <a href="https://www.npmjs.com/package/@one-touch/miniprogram"><img src="https://img.shields.io/npm/v/@one-touch/miniprogram.svg" alt="NPM VERSION"></a>
+  <a href="https://www.npmjs.com/package/@one-touch/miniprogram"><img src="https://img.shields.io/npm/dy/@one-touch/miniprogram.svg" alt="NPM DOWNLOADS"></a>
+  <a href="https://github.com/ntnyq/one-touch/blob/main/LICENSE"><img src="https://img.shields.io/github/license/ntnyq/one-touch.svg" alt="LICENSE"></a>
+</p>
 
-| 组件事件    | 处理器        | 阶段   |
-| ----------- | ------------- | ------ |
-| touchstart  | onTouchStart  | start  |
-| touchmove   | onTouchMove   | move   |
-| touchend    | onTouchEnd    | end    |
-| touchcancel | onTouchCancel | cancel |
+<p align="center">
+  <a href="README.md">English</a> ·
+  简体中文 ·
+  <a href="https://one-touch.ntnyq.dev/zh/">文档</a> ·
+  <a href="https://one-touch.ntnyq.dev/zh/packages/miniprogram">API 参考</a>
+</p>
 
-平台控制滚动和传播。微信默认使用 `bindtouchmove`，需要阻止冒泡时可在交互区域使用 `catchtouchmove`。页面隐藏时调用 `cancel()`，卸载时调用 `destroy()`。真机验证时，在可滚动列表中测试双指操作、切后台、长按期间卸载和重新进入页面。
+## 安装
 
-创建会话时传入 `recorder.onInput`。最后一指抬起后保存 JSON，在 Vitest 中复现真机手势。 详见[录制、回放与调试](https://one-touch.ntnyq.dev/zh/packages/devtools)。
+```sh
+pnpm add @one-touch/miniprogram @one-touch/recognizers
+```
 
-## 导出
-
-- **函数** `bindMiniGame`、`createTouchHandlers`
-- **类型** `MiniGameTarget`
-
-## 页面事件与小游戏
-
-支付宝、抖音和 Mpx 页面可通过 `createTouchHandlers` 转发相同字段的触摸事件。微信小游戏使用 `bindMiniGame(target, gesture)`，宿主 `MiniGameTarget<T>` 需提供成对的 `onTouch*` 和 `offTouch*` 方法。返回的解绑函数只移除本次注册的监听器，并调用一次 `gesture.cancel()`。释放场景时调用 `gesture.destroy()`。
-
-[平台兼容矩阵](https://one-touch.ntnyq.dev/zh/develop/compatibility)
-
-## 接入与升级
-
-`@one-touch/miniprogram` 与 `one-touch/miniprogram` 均导出 `createTouchHandlers`、`bindMiniGame` 和类型 `MiniGameTarget`。下例同时使用 `one-touch` 创建会话。
+## 用法
 
 ```ts
-import { bindMiniGame } from '@one-touch/miniprogram'
-import type { MiniGameTarget } from '@one-touch/miniprogram'
-import { createGesture } from 'one-touch'
+import { createTouchHandlers } from '@one-touch/miniprogram'
+import { createBasicGesture } from '@one-touch/recognizers'
 
-export function mount(host: MiniGameTarget) {
-  const gesture = createGesture({ onTap: frame => console.log(frame.center) })
-  const unbind = bindMiniGame(host, gesture)
-  return () => {
-    try {
-      unbind()
-    } finally {
-      gesture.destroy()
-    }
+export function setupPage() {
+  const gesture = createBasicGesture({
+    onTap: frame => console.log(frame.center),
+  })
+  return {
+    ...createTouchHandlers(gesture),
+    onHide: gesture.cancel,
+    onUnload: gesture.destroy,
   }
 }
 ```
 
-[发布检查与兼容性](https://one-touch.ntnyq.dev/zh/develop/release)
+将 `touchstart`、`touchmove`、`touchend`、`touchcancel` 分别绑定到 `onTouchStart`、`onTouchMove`、`onTouchEnd`、`onTouchCancel`，转发原始事件。小游戏使用 `bindMiniGame` 监听全局输入，退出时调用返回的解绑函数。
 
-从已安装的 `@one-touch/miniprogram` 包根目录复制 `transform.wxs` 到页面目录。通过 `<wxs module="motion" src="./transform.wxs" />` 引入，将开始、移动、结束和取消事件都绑定到 `{{motion.transform}}`。使用 `data-x`、`data-y`、`data-scale` 和 `data-rotation` 初始化各节点。单指平移，双指按中心位移平移并绕元素中心缩放和旋转。结束时调用页面的 `commitTransform`（可用 `data-commit` 改名），提交 `id, x, y, scale, rotation, cancelled`，单位为像素、倍率和度。取消或第三指按下恢复初始位置。隐藏时通过 `wx:if` 移除节点，重建时传入已提交值。完整绑定见 `examples/wechat/render.wxml`。
+对同一宿主和同一实例重复调用 `bindMiniGame` 会在添加监听器前抛错。重新绑定前请先解绑。多个实例可以共用同一宿主。
 
-每个 WXS 节点设置独立的 `data-id`。将数值型 `data-origin-x`、`data-origin-y` 设为变换前元素中心的视口坐标（像素），可保持双指缩放焦点。用 `data-min-x`、`data-max-x`、`data-min-y`、`data-max-y` 约束平移，用正数 `data-min-scale`、`data-max-scale` 约束缩放。外部重设时同步更新样式和数据属性，并递增 `data-revision`。下一次事件会丢弃旧会话。正常抬指时计入 `changedTouches` 的最终坐标。
+## 许可证
 
-uni-app x 从 `@one-touch/miniprogram` 包根目录复制 `native.uts`，在本地导入 `NativeGesture` 和 `NativeOptions`。构造函数第二个参数可传入 `new NativeOptions()`。默认值为 `tapDuration` 250 ms、`holdDelay` 500 ms、`panThreshold` 8 px、`swipeDistance` 30 px、`swipeDuration` 500 ms、`swipeVelocity` 0.3 px/ms。各项使用非负有限数值。向 `feed(phase, event)` 传入两组触点，隐藏时调用 `cancel()`，卸载时调用 `destroy()`。
-
-## 抬指坐标与变换结果
-
-TypeScript、原生 UTS 和 WXS 在移除触点前计算最终坐标。双指横坐标从 0、10 直接变为 0、30 后抬起时，中心右移 10 px，缩放为 3 倍。前后任一帧的双指间距小于 0.000001 个输入单位时，该步只累计平移。对比原始数值时关闭 WXS 边界和焦点修正。WXS 提交受约束的视图，UTS 返回累计运动量，TypeScript 还提供矩阵。单指场景对比 UTS 结束事件的位移与 TypeScript 的累计位移。
-
-## 中断处理
-
-宿主抬起或取消时，若坐标或时间戳为非有限数，或活动 ID 重复，`normalizeTouch` 返回触点列表为空的取消帧。任何阶段缺失列表或触点，或列表长度不是非负安全整数时，都会触发取消。会话沿用上一中心，管理器清理待确认的识别任务，`rawEvent` 保留宿主事件。插件或回调抛错时，管理器清理会话并重新抛出原异常。
-
-转发全部四类事件。页面隐藏时调用 `cancel()`，卸载时销毁实例。小游戏解绑会移除监听并调用 `cancel()`，移除抛错时也执行取消。DOM 解绑执行静默重置。
+[MIT](https://github.com/ntnyq/one-touch/blob/main/LICENSE) © [ntnyq](https://github.com/ntnyq)

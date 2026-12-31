@@ -40,3 +40,5 @@ In Playground, expand **Recognizers, composition and custom plugin**. Enable `tr
 Use identical timestamps, IDs and final coordinates across adapters. Start with two contacts at x = 0 and 10, then lift both at 0 and 30 without a move. With no WXS bounds or origin correction, expect x = 10 and scale = 3 in the WXS commit, native UTS `transformEnd` and TypeScript `onTransformEnd`. Repeat with reversed contact order and separate lifts. Keep the remaining contact in `touches` and the lifted one in `changedTouches`.
 
 Save the Playground export as `gesture.test.ts` in the test directory of a project with Vitest and one-touch. Run `pnpm exec vitest run tests/gesture.test.ts`. Check event names, times and payloads. The generated test allows floating-point rounding across engines. In the one-touch repository run `pnpm run test:contracts` to exercise all skill examples and verify bilingual export lists.
+
+The Playwright driver rejects `advance`, `tap` and `drag` durations above 2,147,483,647 ms with `RangeError` before changing contacts or sending input. Use a logical clock for longer delays.

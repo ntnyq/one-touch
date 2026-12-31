@@ -6,6 +6,8 @@ Call `useGesture` from `one-touch/vue` in setup. Choose a callback ref as in the
 
 Options and targets accept values, refs or getters. Replacing an element detaches the old binding. Callback updates preserve active input. Keep `mapPoint` and plugin identities stable. Threshold or rule changes restart the session. Unmount and effect scope disposal clear listeners and timers.
 
+Composables and `v-gesture` track reactive fields read during binding. They skip recursive traversal of plugin data. Replace nested settings with new object or array references.
+
 ## Cancel a pending hold
 
 Save this as a Vue single-file component. Hold the surface for 500 ms to increment the counter. Focus the surface and press Escape while holding to cancel the pending action.

@@ -33,6 +33,28 @@ function canAdvance(now: number, target: number, isAdvancing: boolean) {
 }
 
 /**
+ * Keep the first task beyond the execution limit queued for the next advance.
+ * @param tasks - Live queue after the caller resumes the iterator.
+ * @param task - Selected task, possibly cancelled during the wait.
+ * @param count - Callbacks already executed in this advance.
+ * @returns Updated callback count.
+ */
+function runPendingTask(tasks: Set<TimerTask>, task: TimerTask, count: number) {
+  if (!tasks.has(task)) {
+    return count
+  }
+
+  if (count >= MAX_TASKS_PER_ADVANCE) {
+    throw new RangeError('Logical timer limit exceeded')
+  }
+
+  tasks.delete(task)
+  task.run()
+
+  return count + 1
+}
+
+/**
  * Create a zero-based scheduler for synchronous tests or paced playback.
  * @returns A manager clock, queue controls and an iterator yielding milliseconds
  * to wait before each deadline. Exhaust it to reach the absolute target.
@@ -46,6 +68,7 @@ function canAdvance(now: number, target: number, isAdvancing: boolean) {
  */
 export function createLogicalClock() {
   let now = 0
+  let revision = 0
   const tasks = new Set<TimerTask>()
   const clock: GestureClock = {
     getTime: () => now,
@@ -60,6 +83,7 @@ export function createLogicalClock() {
       }
 
       tasks.add(task)
+      revision++
 
       return () => {
         tasks.delete(task)
@@ -77,29 +101,35 @@ export function createLogicalClock() {
     isAdvancing = true
 
     try {
-      for (let count = 0; ; count++) {
-        const next = findNextTask(tasks, target)
+      let count = 0
+      let waitedUntil = now
+
+      for (;;) {
+        let next = findNextTask(tasks, target)
         const deadline = next?.due ?? target
 
         if (deadline === Infinity) {
           return
         }
 
-        yield deadline - now
-        now = deadline
+        const before = revision
+
+        // A new task may fall inside an interval already covered by the last wait.
+        yield Math.max(0, deadline - waitedUntil)
+        waitedUntil = Math.max(waitedUntil, deadline)
+
+        if (before !== revision) {
+          next = findNextTask(tasks, deadline) ?? next
+        }
 
         if (!next) {
+          now = deadline
+
           return
         }
 
-        if (count >= MAX_TASKS_PER_ADVANCE) {
-          throw new RangeError('Logical timer limit exceeded')
-        }
-
-        // Paced playback may cancel the selected task while waiting.
-        if (tasks.delete(next)) {
-          next.run()
-        }
+        now = next.due
+        count = runPendingTask(tasks, next, count)
       }
     } finally {
       isAdvancing = false

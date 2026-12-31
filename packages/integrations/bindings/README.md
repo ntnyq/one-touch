@@ -1,17 +1,29 @@
-# @one-touch/bindings
+<p align="center"><img src="https://one-touch.ntnyq.dev/logo.svg" width="96" height="96" alt="OneTouch"></p>
 
-English · [简体中文](README.zh-CN.md)
+<h1 align="center">@one-touch/bindings</h1>
 
-Framework adapters share this package. [Vue](https://one-touch.ntnyq.dev/packages/vue) and [React](https://one-touch.ntnyq.dev/packages/react) manage the binding lifecycle for you. Install `@one-touch/bindings` directly when building an adapter for another framework.
+<p align="center">Share gesture lifecycle logic across framework adapters.</p>
 
-## Exports
+<p align="center">
+  <a href="https://www.npmjs.com/package/@one-touch/bindings"><img src="https://img.shields.io/npm/v/@one-touch/bindings.svg" alt="NPM VERSION"></a>
+  <a href="https://www.npmjs.com/package/@one-touch/bindings"><img src="https://img.shields.io/npm/dy/@one-touch/bindings.svg" alt="NPM DOWNLOADS"></a>
+  <a href="https://github.com/ntnyq/one-touch/blob/main/LICENSE"><img src="https://img.shields.io/github/license/ntnyq/one-touch.svg" alt="LICENSE"></a>
+</p>
 
-- **Functions** `createBinding`, `createPluginBinding`
-- **Types** `GestureBinding`, `UseGestureOptions`, `PluginGestureOptions`
+<p align="center">
+  English ·
+  <a href="README.zh-CN.md">简体中文</a> ·
+  <a href="https://one-touch.ntnyq.dev/">Documentation</a> ·
+  <a href="https://one-touch.ntnyq.dev/packages/bindings">API Reference</a>
+</p>
 
-The controller exposes `binding: GestureBinding`, `update(options)` and `dispose()`. Pass `UseGestureOptions` to `update`.
+## Installation
 
-## Example
+```sh
+pnpm add @one-touch/bindings
+```
+
+## Usage
 
 ```ts
 import { createBinding } from '@one-touch/bindings'
@@ -24,39 +36,10 @@ export function mount(element: HTMLElement) {
 }
 ```
 
-- The first `update(options)` installs recognizers. Later updates apply new settings. Replacing callbacks alone preserves contacts and timers.
-- Call `binding.ref(element)` to bind a browser element and pass `null` to detach. Use `binding.handlers` to forward mini program events.
-- Call `dispose()` to release the current instance. A later `update` can mount it again. Calling `binding.gesture.destroy()` permanently stops the binding. Late input after unmount is ignored.
+Call the returned function on unmount. Use `createPluginBinding` for an explicit set of recognizers.
 
-Bindings forward `clock` and `trace`. Replacing a trace callback preserves the session. Changing clock identity or toggling tracing recreates the manager. See [Recording, playback and debugging](https://one-touch.ntnyq.dev/packages/devtools).
+Bindings compare plain plugin options by their first-level fields using `Object.is`. Replace nested objects and arrays with new references to apply changes. Editing a nested value in place keeps the current installation.
 
-## Replacing the mapper
+## License
 
-`createBinding().update({ mapPoint })` treats mapper identity as configuration. Reuse the same function for callback-only updates. Replacing the mapper drops active contacts and pending timers while keeping the public handlers stable.
-
-## Integration and upgrades
-
-For a custom adapter, install `@one-touch/bindings` directly. Keep the controller across renders and call `dispose()` on unmount.
-
-[Release checks and compatibility](https://one-touch.ntnyq.dev/develop/release)
-
-## Stable settings
-
-Changing callbacks, reordering option fields or creating a new array with the same plugin instances in the same order preserves contacts and timers. Replacing `mapPoint`, a plugin instance or a threshold silently reinstalls the manager. Plugin order and rule order matter. Switching browser targets silently resets the old binding. Call `gesture.cancel()` before detaching if the UI needs a rollback callback.
-
-## Selecting recognizers
-
-Use `createPluginBinding<typeof plugins>()` with `PluginGestureOptions<typeof plugins>` for a custom adapter. Every update must supply the tuple.
-
-```ts
-import { createPluginBinding } from '@one-touch/bindings'
-import { createTap } from '@one-touch/recognizers'
-
-const plugins = [createTap()] as const
-const controller = createPluginBinding<typeof plugins>()
-controller.update({ plugins, onTap: event => console.log(event.center) })
-controller.binding.ref(document.body)
-controller.dispose()
-```
-
-Reusing plugin instances preserves active contacts across callback updates. Replacing or reordering plugins rebuilds the manager and clears timers. Duplicate names fail at installation. Each mount owns its own state. For typed `extensions`, own a manager directly with `createManager`.
+[MIT](https://github.com/ntnyq/one-touch/blob/main/LICENSE) © [ntnyq](https://github.com/ntnyq)

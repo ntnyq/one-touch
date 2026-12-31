@@ -1,7 +1,12 @@
 import { createGesture } from '@one-touch/core'
 import { createManager } from '@one-touch/manager'
 import { expect, it, vi } from 'vitest'
-import { createDebugger, createRecorder, replay } from '../src/index.ts'
+import {
+  createDebugger,
+  createRecorder,
+  inspectRecording,
+  replay,
+} from '../src/index.ts'
 import type { Recording } from '../src/index.ts'
 
 const point = {
@@ -313,4 +318,116 @@ it('isolates pen metadata and rejects malformed pen recordings', async () => {
       () => createGesture(),
     ),
   ).rejects.toThrow(RangeError)
+})
+
+it('validates the entire recording before creating an inspection session', () => {
+  const create = vi.fn<() => ReturnType<typeof createGesture>>(() =>
+    createGesture(),
+  )
+
+  expect(() => inspectRecording('{', create)).toThrow(SyntaxError)
+  expect(() =>
+    inspectRecording(
+      {
+        version: 1,
+        frames: [start, end, start],
+      },
+      create,
+    ),
+  ).toThrow(RangeError)
+  expect(create).not.toHaveBeenCalled()
+})
+
+it('indexes timers before the next input and drains only complete recordings', () => {
+  const destroy = vi.fn<() => void>()
+  const create: Parameters<typeof inspectRecording>[1] = ({ clock, trace }) => {
+    const gesture = createManager({
+      plugins: [],
+      clock,
+      trace,
+      onInput() {
+        clock.schedule(20, () =>
+          trace({
+            kind: 'reset',
+            timeStamp: clock.getTime(),
+          }),
+        )
+      },
+    })
+
+    return {
+      ...gesture,
+      destroy() {
+        destroy()
+        gesture.destroy()
+      },
+    }
+  }
+  const steps = inspectRecording(JSON.stringify(recording), create)
+
+  expect(
+    steps.map(step => step.entries.map(entry => [entry.kind, entry.timeStamp])),
+  ).toStrictEqual([
+    [['input', 0]],
+    [
+      ['reset', 20],
+      ['input', 20],
+      ['reset', 40],
+    ],
+  ])
+  const partial = inspectRecording(
+    {
+      version: 1,
+      frames: [start],
+    },
+    create,
+  )
+
+  expect(partial[0]?.entries.map(entry => entry.kind)).toStrictEqual(['input'])
+  expect(
+    inspectRecording(
+      {
+        version: 1,
+        frames: [],
+      },
+      create,
+    ),
+  ).toStrictEqual([])
+  expect(destroy).toHaveBeenCalledTimes(3)
+})
+
+it('preserves timer errors when inspection or replay also fails to destroy', async () => {
+  const error = new Error('timer')
+  const destroy = vi.fn<() => void>(() => {
+    throw new Error('destroy')
+  })
+  const create: Parameters<typeof replay>[1] = clock => {
+    clock.schedule(10, () => {
+      throw error
+    })
+
+    return {
+      ...createGesture(),
+      destroy,
+    }
+  }
+
+  expect(() =>
+    inspectRecording(recording, ({ clock }) => create(clock)),
+  ).toThrow(error)
+  await expect(replay(recording, create)).rejects.toBe(error)
+  expect(destroy).toHaveBeenCalledTimes(2)
+})
+
+it('reports teardown errors after successful inspection and replay', async () => {
+  const error = new Error('destroy')
+  const create = () => ({
+    ...createGesture(),
+    destroy() {
+      throw error
+    },
+  })
+
+  expect(() => inspectRecording(recording, create)).toThrow(error)
+  await expect(replay(recording, create)).rejects.toBe(error)
 })

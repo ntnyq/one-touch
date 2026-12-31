@@ -8,6 +8,8 @@
 
 H5 使用 [bindGesture](./dom.md) 绑定元素。微信原生、Taro React、Taro Vue 和 uni-app Vue 3 使用 [createTouchHandlers](./miniprogram.md) 转发组件事件。每个区域只绑定一次。
 
+`createGesture()` 在初始化时校验识别器配置。无效阈值或定时器延迟会抛出 `RangeError`。调用 `updateOptions()` 更新已安装的配置，更新失败时保留当前会话。
+
 ## 根入口导出
 
 - **函数** `normalizeTouch`、`createGesture`
@@ -107,6 +109,8 @@ gesture.updateOptions({ pan: { threshold: 12 } })
 
 ## 交互控制
 
+输入帧只读。使用 `updateOptions()` 浅合并识别器配置。将同一实例重新绑定到同一目标前，请先解绑。
+
 使用 `gesture.once(name, listener)` 订阅一次事件。默认预设在触点数量跨越双指阈值时调用 `onMultiTouchStart` 或 `onMultiTouchEnd`。从 `one-touch/physics` 导入 `createViewport`，从 `one-touch/manager` 导入 `createNestedGesture`，从 `one-touch/recognizers` 导入 `createMultiTouch`，从 `one-touch/devtools` 导入 `inspectRecording`。
 
 ## 触控笔与触控板
@@ -184,7 +188,7 @@ export function setupWeChatRow(render: (x: number) => void) {
 
 `points` 和 `changedPoints` 的 x、y 必须是有限数，最后抬起的触点也适用。直接调用 `feed` 时，非有限坐标或时间戳会在调用 `mapPoint` 前抛出 `RangeError`。映射结果也必须是有限坐标。两个列表可包含同一 ID，活动列表内的 ID 须唯一。基础会话在校验失败时保留上一有效帧，`onInput` 抛错时已接收当前帧。可沿用现有触点继续输入，或调用 `reset()` 清空会话。
 
-宿主抬起或取消时，若坐标或时间戳为非有限数，或活动 ID 重复，`normalizeTouch` 返回触点列表为空的取消帧。任何阶段缺失列表或触点，或列表长度不是非负安全整数时，都会触发取消。会话沿用上一中心，管理器清理待确认的识别任务，`rawEvent` 保留宿主事件。插件或回调抛错时，管理器清理会话并重新抛出原异常。
+`normalizeTouch` 要求时间戳、坐标、ID 和提供的压力值均为有限数。每个列表的长度须为非负安全整数，列表内的 ID 须唯一。事件、列表或触点缺失也会导致校验失败。无效的 `start` 和 `move` 会生成空输入，会话忽略该输入并保留上一帧。无效的 `end` 和 `cancel` 会生成空取消帧，沿用上一中心，管理器清理待确认的识别任务。`rawEvent` 保留宿主事件。插件或回调抛错时，管理器清理会话并重新抛出原异常。
 
 基础会话在映射抬起或取消事件的坐标时抛错，`bindGesture` 会静默清空旧触点并重新抛出原异常。若会话已接收部分抬指帧，随后 `onInput` 抛错，剩余触点仍保持活动状态。
 

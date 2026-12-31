@@ -1,23 +1,29 @@
 <p align="center"><img src="https://one-touch.ntnyq.dev/logo.svg" width="96" height="96" alt="OneTouch"></p>
 
-# @one-touch/physics
+<h1 align="center">@one-touch/physics</h1>
 
-[English](README.md) · 简体中文 · [文档](https://one-touch.ntnyq.dev/zh/) · [API 与示例](https://one-touch.ntnyq.dev/zh/packages/physics)
+<p align="center">模拟松手后的惯性运动、弹簧回弹和吸附。</p>
 
-限制拖动范围、计算越界阻力、吸附到最近的目标，或在松手后计算惯性与回弹。此包无运行时依赖。二维运动可对两个轴分别采样。
+<p align="center">
+  <a href="https://www.npmjs.com/package/@one-touch/physics"><img src="https://img.shields.io/npm/v/@one-touch/physics.svg" alt="NPM VERSION"></a>
+  <a href="https://www.npmjs.com/package/@one-touch/physics"><img src="https://img.shields.io/npm/dy/@one-touch/physics.svg" alt="NPM DOWNLOADS"></a>
+  <a href="https://github.com/ntnyq/one-touch/blob/main/LICENSE"><img src="https://img.shields.io/github/license/ntnyq/one-touch.svg" alt="LICENSE"></a>
+</p>
 
-运行 `pnpm add @one-touch/physics` 安装。
+<p align="center">
+  <a href="README.md">English</a> ·
+  简体中文 ·
+  <a href="https://one-touch.ntnyq.dev/zh/">文档</a> ·
+  <a href="https://one-touch.ntnyq.dev/zh/packages/physics">API 参考</a>
+</p>
 
-## 导出
+## 安装
 
-以下成员可从 `@one-touch/physics` 或 `one-touch/physics` 导入。
+```sh
+pnpm add @one-touch/physics
+```
 
-- **函数** `clamp`、`createViewport`、`rubberband`、`snap`、`createDecay`、`createSpring`
-- **类型** `DecayOptions`、`SpringOptions`、`MotionState`
-
-## 示例
-
-采样函数接收从松手开始经过的毫秒数。第一个示例让越界位置回到边界。第二个示例先计算惯性停止位置 198，再选出最近的吸附点 200。
+## 用法
 
 ```ts
 import {
@@ -38,20 +44,17 @@ console.log(slide(1000).value) // 198
 console.log(snap(slide(1000).value, [0, 100, 200])) // 200
 ```
 
-## 运动单位
+向采样函数传入松手后经过的毫秒数。速度单位为每毫秒移动的位置单位数。
 
-位置、边界、吸附目标和速度应与输入使用同一坐标系。从 CSS 像素转换到两倍分辨率的绘图缓冲区时，位置、速度和 `restSpeed` 都乘以 2。经过的毫秒数和衰减系数保持不变。
+## API
 
-## 接入与升级
+| 函数                          | 用途                           |
+| ----------------------------- | ------------------------------ |
+| `createDecay`、`createSpring` | 对惯性运动或弹簧运动采样       |
+| `clamp`、`rubberband`         | 限制移动范围或在越界时施加阻力 |
+| `snap`                        | 查找最近的吸附点               |
+| `createViewport`              | 管理平移和缩放边界             |
 
-两个坐标轴使用同一个经过时间采样。暂停后恢复时，传入从松手到当前时刻的总毫秒数，保持结果与帧率无关。
+## 许可证
 
-[发布检查与兼容性](https://one-touch.ntnyq.dev/zh/develop/release)
-
-## 视口运动
-
-调用 `createViewport(size, maxScale)`，由 size 函数返回适配后的宽高（像素）。缩放范围为 1 到 maxScale。`getState()` 返回 { x, y, scale }，取消或布局变化后用 `restore` 恢复并约束位置。
-
-`zoom(scale, pivot?, delta?)` 接受绝对倍率、相对视口中心的焦点和中心移动增量，后两项默认为零向量。`pan(delta, extent?)` 默认限制平移范围，传入正数可设置越界阻力范围。`release(velocity, points?)` 接受带方向的速度（像素/毫秒）和可选的 x、y 吸附点数组。越界时回弹到边界，范围内按惯性终点选择吸附点。传入松手后的累计毫秒数采样，直到 isDone 为真。再次触摸和卸载时调用 `interrupt()`，旧采样函数随即失效。
-
-回弹期间再次按下时调用 `interrupt()`，随后用相同的弹性范围调用 `pan(delta, extent)`。零位移保留动画最后显示的位置，旧动画采样不会覆盖新拖动。
+[MIT](https://github.com/ntnyq/one-touch/blob/main/LICENSE) © [ntnyq](https://github.com/ntnyq)

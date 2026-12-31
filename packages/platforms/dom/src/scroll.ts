@@ -78,6 +78,13 @@ export function consumeScroll(
   delta: Point,
   axis?: keyof Point,
 ): Point {
+  if (!validDelta(delta)) {
+    return {
+      x: 0,
+      y: 0,
+    }
+  }
+
   beginScroll(element, delta)
 
   if (!delta.x && !delta.y) {
@@ -164,4 +171,13 @@ function applyScroll(
           Math.min(Math.max(0, distance), before - next),
         ),
       }
+}
+
+/**
+ * Reject malformed input before accessing the scroll cache or element layout.
+ * @param delta - Unchecked displacement from the host.
+ * @returns Whether both components can be applied safely.
+ */
+function validDelta(delta: Point | null | undefined) {
+  return Number.isFinite(delta?.x) && Number.isFinite(delta?.y)
 }

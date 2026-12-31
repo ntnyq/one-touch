@@ -102,3 +102,13 @@ Use one instance per row. On WeChat, render with `setData`, forward start, move,
 Keep CSS defaults on buttons. For a vertical drawer inside a horizontal scroller try `pan-x pinch-zoom`. Reserve `none` for custom zoom areas and provide zoom buttons. For frame-only input use `import { createSession } from 'one-touch/core'`.
 
 React and Vue expose `usePluginGesture` alongside `useGesture`. Pass a stable `plugins` tuple to install exactly those recognizers. `PluginGestureOptions` infers callbacks and rule names from the tuple. Tap alone accepts a 9 px move by default. Adding Pan can suppress the same tap.
+
+## Agent skill {#agent-skill}
+
+Run this command from the root of the one-touch source repository to install the `one-touch` skill.
+
+```sh
+pnpm dlx skills add ./skills/one-touch
+```
+
+Add `-g` to make the skill available across projects. In Codex, try “`$one-touch` Choose a binding for this project, add horizontal dragging to this React component, preserve vertical page scrolling, and clean up on unmount.”

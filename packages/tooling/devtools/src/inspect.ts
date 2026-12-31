@@ -1,6 +1,7 @@
 import type { GestureInstance } from '@one-touch/core'
 import { createLogicalClock } from '@one-touch/manager'
 import type { GestureClock, GestureTrace } from '@one-touch/manager'
+import { destroyAfterFailure } from './cleanup.ts'
 import { readFrames } from './recorder.ts'
 import type { Recording } from './types.ts'
 
@@ -40,7 +41,7 @@ export function inspectRecording(
     trace: entry => entries.push(entry),
   })
 
-  try {
+  function inspect() {
     return frames.map((frame, index) => {
       entries = []
       Array.from(advanceTo(frame.timeStamp))
@@ -55,8 +56,20 @@ export function inspectRecording(
         entries,
       }
     })
-  } finally {
-    entries = []
-    gesture.destroy()
   }
+
+  let steps: ReturnType<typeof inspect>
+
+  try {
+    steps = inspect()
+  } catch (error) {
+    destroyAfterFailure(gesture)
+
+    throw error
+  }
+
+  entries = []
+  gesture.destroy()
+
+  return steps
 }

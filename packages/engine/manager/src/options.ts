@@ -106,11 +106,13 @@ export function resolveContextOptions(
  * @returns Whether fields can be merged independently.
  */
 function isRecord(value: unknown): value is Record<string, unknown> {
-  return (
-    value !== null
-    && typeof value === 'object'
-    && Object.getPrototypeOf(value) === Object.prototype
-  )
+  if (value === null || typeof value !== 'object') {
+    return false
+  }
+
+  const prototype = Reflect.getPrototypeOf(value)
+
+  return prototype === null || prototype === Object.prototype
 }
 
 /**

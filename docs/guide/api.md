@@ -46,6 +46,12 @@ Install `@one-touch/miniprogram` directly and copy [transform.wxs](../packages/m
 
 ## Input and sessions
 
+The session freezes each accepted frame, its center, both contact lists, each contact and its pen data. Copy values before editing them. The original input and `rawEvent` stay under the caller’s control.
+
+`mapPoint` runs once per entry in each list. The same ID can have different coordinates in the two lists. Manual cancellation reuses the mapped coordinates.
+
+Both `bindGesture` and `bindMiniGame` reject duplicate target and session pairs. Unbind before reusing a pair. Independent sessions can share a target.
+
 Pass `gesture.getState()?.points ?? []` as the third argument to `normalizeTouch` to retain only contacts tracked here and new contacts from this start. Omitting it copies the full active list. Both adapters apply this filter automatically.
 
 `normalizeTouch(type, event, previous?)` copies identifier, clientX, clientY and optional force from touches and changedTouches. Pass `createGesture<MyEvent>()` to preserve the native event type in `frame.rawEvent`. Manual cancellation has no native event.
@@ -63,6 +69,17 @@ Duplicate active identifiers and nonfinite timestamps throw RangeError. Time can
 | destroy()            | Permanently stop processing and clear timers    |
 
 ## Gesture options
+
+At creation, a top-level plugin option replaces that plugin’s factory settings in full. Later, `updateOptions()` merges plain objects one level deep, including objects with a null prototype. Nested values are replaced as a whole.
+
+When scheduling a host timer, the manager throws `RangeError` for delays above 2,147,483,647 ms. An injected `clock` can support longer finite delays.
+
+Recognizers validate and capture settings during setup. Invalid values throw `RangeError` during manager creation or `updateOptions()`. A rejected update preserves the active session. Use `updateOptions()` to change installed thresholds.
+
+- Comparison limits such as distance, speed, tolerance, maximum duration and activation thresholds accept nonnegative numbers including `Infinity`. Use `threshold: 0` for immediate eligibility or `threshold: Infinity` to prevent activation on finite movement.
+- Timer delays and `doubleTap.interval` must be finite and nonnegative. `pressRepeat.interval` must be finite and positive. The gaps for `multiTap` and `doubleTapPan` only compare timestamps and accept `Infinity`.
+- Pinch requires a finite nonnegative `minScale` and a positive `maxScale` at least as large. The default range is 0 to `Infinity`. Transform limits must each be 1 or 2, with the minimum at most the maximum.
+- `edgeSwipe.boundary` accepts any finite coordinate, including negative values. Use a positive safe integer for `multiTap.count` and a safe integer of at least 2 for `multiFingerSwipe.pointers`.
 
 | Option and default                                              | Callback                                                                             |
 | --------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
@@ -153,9 +170,11 @@ In Playground, expand **Recognizers, composition and custom plugin**. Enable `tr
 
 Both `points` and `changedPoints` require finite x and y, including the last release. Direct `feed` throws `RangeError` for nonfinite coordinates or timestamps before calling `mapPoint`. Mapped coordinates must also be finite. An ID may occur in both lists, but active IDs must be unique. A bare session keeps its last accepted frame on validation failure. If `onInput` throws, the frame has already been accepted. Resume with the same contacts or call `reset()` to discard them.
 
-`normalizeTouch` converts an invalid release or cancellation to an empty cancel frame when coordinates or time are nonfinite or active IDs repeat. A missing list or contact, or a list length outside the nonnegative safe integer range, triggers cancellation in any phase. The session reuses its last center, clears pending recognition and retains the host event in `rawEvent`. A manager clears its session and rethrows the original plugin or callback error.
+`normalizeTouch` checks timestamps, coordinates, IDs and supplied pressure for finite numbers. Each list must contain distinct IDs and have a nonnegative safe integer length with no missing contacts. Missing events or lists also fail validation. For invalid `start` and `move`, the session ignores the empty input and keeps the previous frame. Invalid `end` and `cancel` produce an empty cancellation using the last center. The manager clears pending recognition. The input retains the host event in `rawEvent`. Plugin and callback errors still clear the manager session and propagate to the caller.
 
 ## Session termination
+
+Bindings compare plain plugin options by their first-level fields using `Object.is`. Replace nested objects and arrays with new references to apply changes. Editing a nested value in place keeps the current installation.
 
 Commit on normal end. A pending `singleTap` can still run. Manual and host cancellation roll back active gestures. `disable()` and `pause()` cancel before suspending input. After `enable()` or `resume()`, start with a new press. A changed `manager.updateOptions()` cancels through the old subscriptions before replacing the runtime. Invalid settings preserve the previous session.
 

@@ -1,4 +1,4 @@
-import { expect, expectTypeOf, it, vi } from 'vitest'
+import { assert, expect, expectTypeOf, it, vi } from 'vitest'
 import { createGesture, INPUT_TYPE, normalizeTouch } from '../src/index.ts'
 import type {
   Point,
@@ -467,4 +467,110 @@ it.each([NaN, -1, 0.5])('cancels an invalid host list length of %s', length => {
   }
 
   expect(normalizeTouch('end', event).type).toBe('cancel')
+})
+
+it.each(['start', 'move', 'end', 'cancel'] as const)(
+  'normalizes a malformed %s without projecting partial contacts',
+  type => {
+    const raw = {
+      touches: [
+        {
+          identifier: 1,
+          clientX: 2,
+          clientY: 3,
+        },
+      ],
+      changedTouches: [
+        {
+          identifier: 1,
+          clientX: 2,
+          clientY: 3,
+          force: Infinity,
+        },
+      ],
+      timeStamp: 10,
+    }
+    const input = normalizeTouch(type, raw)
+    const phases = {
+      start: 'start',
+      move: 'move',
+      end: 'cancel',
+      cancel: 'cancel',
+    }
+
+    expect(input.type).toBe(phases[type])
+    expect(input.rawEvent).toBe(raw)
+    expect(input.points).toStrictEqual([])
+    expect(input.changedPoints).toStrictEqual([])
+  },
+)
+
+it('protects shared frame data without freezing host objects', () => {
+  const pen = {
+    tiltX: 1,
+    tiltY: 2,
+    twist: 3,
+    tangentialPressure: 0,
+  }
+  const sample = {
+    ...a,
+    pen,
+  }
+  const rawEvent = {
+    handled: false,
+  }
+  const frames: GestureFrame[] = []
+  const session = createGesture({
+    onInput: frame => frames.push(frame),
+  })
+  const frame = session.feed({
+    ...createInput('start', 0, [sample]),
+    rawEvent,
+  })
+
+  assert.isDefined(frame)
+  expect(frame).toBe(frames[0])
+  expect(frame).toBe(session.getState())
+  expect(frame.rawEvent).toBe(rawEvent)
+  expect(Reflect.set(frame, 'timeStamp', 10)).toBe(false)
+  expect(Reflect.set(frame.center, 'x', 10)).toBe(false)
+
+  for (const list of [frame.points, frame.changedPoints]) {
+    const contact = list[0]
+
+    assert.isDefined(contact)
+    assert.isDefined(contact.pen)
+    expect(Reflect.set(list, 'length', 0)).toBe(false)
+    expect(Reflect.set(contact, 'x', 10)).toBe(false)
+    expect(Reflect.set(contact.pen, 'tiltX', 10)).toBe(false)
+  }
+
+  sample.x = 40
+  pen.tiltX = 90
+  rawEvent.handled = true
+  session.cancel()
+  expect(frames[1]?.changedPoints[0]?.x).toBe(0)
+  expect(frames[1]?.changedPoints[0]?.pen?.tiltX).toBe(1)
+})
+
+it('maps each list entry independently even with a shared id or reused object', () => {
+  const point = {
+    ...a,
+  }
+  const mapPoint = vi.fn<(point: Point) => Point>(({ x, y }) => ({
+    x: x + 2,
+    y,
+  }))
+  const session = createGesture({
+    mapPoint,
+  })
+
+  session.feed(createInput('start', 0, [point]))
+  point.x = 10
+  const frame = session.feed(createInput('move', 1, [point], [a]))
+
+  expect(frame?.points[0]?.x).toBe(12)
+  expect(frame?.changedPoints[0]?.x).toBe(2)
+  session.cancel()
+  expect(mapPoint).toHaveBeenCalledTimes(4)
 })

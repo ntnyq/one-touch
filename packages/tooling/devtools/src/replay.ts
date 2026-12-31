@@ -1,6 +1,7 @@
 import type { GestureInstance } from '@one-touch/core'
 import { createLogicalClock } from '@one-touch/manager'
 import type { GestureClock } from '@one-touch/manager'
+import { destroyAfterFailure } from './cleanup.ts'
 import { readFrames } from './recorder.ts'
 import type { Recording, ReplayOptions } from './types.ts'
 
@@ -71,7 +72,11 @@ export async function replay(
     if (frames.length && !gesture.getState()) {
       await advance()
     }
-  } finally {
-    gesture.destroy()
+  } catch (error) {
+    destroyAfterFailure(gesture)
+
+    throw error
   }
+
+  gesture.destroy()
 }

@@ -661,6 +661,11 @@ it('converts scrolling and anchored pinch, ignores malformed input and detaches'
     ...event,
     deltaMode: 3,
   })
+  target.listeners.get('wheel')?.({
+    ...event,
+    deltaMode: 2,
+    deltaX: Number.MAX_VALUE,
+  })
   stop()
   expect(target.listeners.size).toBe(0)
   expect(listener).toHaveBeenCalledTimes(4)
@@ -1071,4 +1076,263 @@ it('keeps the surviving pointer when a partial release callback throws', () => {
   expect(gesture.getState()).toBeUndefined()
   expect(target.releasePointerCapture).toHaveBeenCalledTimes(2)
   detach()
+})
+
+function failOn(name: string, expected: string, error: Error) {
+  if (name === expected) {
+    throw error
+  }
+}
+
+it('rolls back element and window registrations without resetting the caller', () => {
+  const host = createElement()
+  const target = Object.assign(createElement(), {
+    ownerDocument: {
+      defaultView: host,
+    },
+  })
+  const session = createGesture()
+  const reset = vi.spyOn(session, 'reset')
+  const failure = new Error('add')
+  const add = target.addEventListener
+
+  vi.spyOn(target, 'addEventListener').mockImplementation((name, listener) => {
+    const value = add(name, listener)
+
+    failOn(name, 'pointermove', failure)
+
+    return value
+  })
+  expect(() =>
+    bindGesture(target, session, {
+      touchAction: 'none',
+    }),
+  ).toThrow(expect.toSatisfy(error => error === failure))
+  expect(host.listeners.size).toBe(0)
+  expect(target.listeners.size).toBe(0)
+  expect(target.style.touchAction).toBe('auto')
+  expect(reset).not.toHaveBeenCalled()
+})
+
+it('finishes unbinding after a removal fails and ignores stale input', () => {
+  const target = createElement()
+  const session = createGesture()
+  const reset = vi.spyOn(session, 'reset')
+  const stop = bindGesture(target, session, {
+    touchAction: 'none',
+  })
+
+  target.emit('pointerdown')
+  const remove = target.removeEventListener.bind(target)
+
+  vi.spyOn(target, 'removeEventListener').mockImplementation(
+    (name, listener) => {
+      failOn(name, 'pointerdown', new Error('remove'))
+
+      remove(name, listener)
+    },
+  )
+  expect(stop).toThrow('remove')
+  expect(target.releasePointerCapture).toHaveBeenCalledWith(1)
+  expect(target.style.touchAction).toBe('auto')
+  expect([...target.listeners.keys()]).toStrictEqual(['pointerdown'])
+  target.emit('pointerdown')
+  expect(session.getState()).toBeUndefined()
+  stop()
+  expect(reset).toHaveBeenCalledOnce()
+})
+
+it('preserves registration errors during hover rollback and disables retained listeners', () => {
+  const target = createElement()
+  const listener = vi.fn<() => void>()
+  const add = target.addEventListener
+
+  vi.spyOn(target, 'addEventListener').mockImplementation((name, handler) => {
+    failOn(name, 'pointerleave', new Error('add'))
+
+    return add(name, handler)
+  })
+  vi.spyOn(target, 'removeEventListener').mockImplementation(() => {
+    throw new Error('remove')
+  })
+  expect(() => bindHover(target, listener)).toThrow('add')
+  target.listeners.get('pointerenter')?.({
+    type: 'pointerenter',
+    clientX: 1,
+    clientY: 2,
+  })
+  expect(listener).not.toHaveBeenCalled()
+})
+
+it('filters malformed wheel and hover fields before dispatch', () => {
+  const target = createElement()
+  const listener = vi.fn<() => void>()
+  const wheel = bindWheel(target, listener)
+  const hover = bindHover(target, listener)
+
+  for (const patch of [
+    {
+      deltaX: '1',
+    },
+    {
+      deltaY: NaN,
+    },
+    {
+      deltaMode: '0',
+    },
+    {
+      ctrlKey: 1,
+    },
+    {
+      clientX: Infinity,
+    },
+    {
+      preventDefault: true,
+    },
+  ]) {
+    target.listeners.get('wheel')?.({
+      deltaX: 1,
+      deltaY: 2,
+      deltaMode: 0,
+      ...patch,
+    })
+  }
+
+  for (const patch of [
+    {
+      type: 1,
+    },
+    {
+      clientX: NaN,
+    },
+    {
+      clientY: '2',
+    },
+    {
+      pointerType: 1,
+    },
+  ]) {
+    target.listeners.get('pointerenter')?.({
+      type: 'pointerenter',
+      clientX: 1,
+      clientY: 2,
+      ...patch,
+    })
+  }
+
+  expect(listener).not.toHaveBeenCalled()
+  wheel()
+  hover()
+})
+
+it.each(['pressure', 'tiltX', 'tiltY', 'twist', 'tangentialPressure'])(
+  'ignores invalid pen %s until release',
+  field => {
+    const target = createElement()
+    const gesture = createGesture()
+    const stop = bindGesture(target, gesture)
+    const point = {
+      pointerId: 1,
+      pointerType: 'pen',
+      clientX: 1,
+      clientY: 2,
+      timeStamp: 1,
+      pressure: 0,
+    }
+    const invalid = {
+      ...point,
+      [field]: NaN,
+    }
+
+    target.listeners.get('pointerdown')?.(invalid)
+    expect(gesture.getState()).toBeUndefined()
+    target.listeners.get('pointerdown')?.(point)
+    const first = gesture.getState()
+
+    expect(first?.isFirst).toBe(true)
+    target.listeners.get('pointermove')?.(invalid)
+    expect(gesture.getState()).toBe(first)
+    target.listeners.get('pointerup')?.(invalid)
+    expect(gesture.getState()).toBeUndefined()
+    stop()
+  },
+)
+
+it('ignores broken touch lists until a terminal sample', () => {
+  const target = createElement(false)
+  const session = createGesture()
+  const stop = bindGesture(target, session)
+  const touches = [
+    {
+      identifier: 1,
+      clientX: 2,
+      clientY: 0,
+    },
+  ]
+
+  target.listeners.get('touchstart')?.({
+    touches,
+    changedTouches: touches,
+    timeStamp: 0,
+  })
+  const first = session.getState()
+
+  expect(first?.isFirst).toBe(true)
+  const invalid = {
+    touches: null,
+    changedTouches: touches,
+    timeStamp: 1,
+  }
+
+  for (const raw of [null, {}, invalid]) {
+    target.listeners.get('touchmove')?.(raw)
+    expect(session.getState()).toBe(first)
+  }
+
+  target.listeners.get('touchend')?.(invalid)
+  expect(session.getState()).toBeUndefined()
+  stop()
+})
+
+it('rejects duplicate pairs before changing listeners or touch action and permits rebinding', () => {
+  const target = createElement()
+  const session = createGesture()
+  const stop = bindGesture(target, session, {
+    touchAction: 'none',
+  })
+  const listener = target.listeners.get('pointerdown')
+
+  target.emit('pointerdown')
+  expect(() =>
+    bindGesture(target, session, {
+      touchAction: 'pan-x',
+    }),
+  ).toThrow('already bound')
+  expect(target.style.touchAction).toBe('none')
+  expect(target.listeners.get('pointerdown')).toBe(listener)
+  expect(session.getState()?.points).toHaveLength(1)
+  stop()
+  const release = bindGesture(target, session)
+
+  stop()
+  expect(() => bindGesture(target, session)).toThrow('already bound')
+  release()
+})
+
+it('releases the binding reservation after registration or teardown fails', () => {
+  const target = createElement()
+  const session = createGesture()
+  const error = new Error('host')
+
+  vi.spyOn(target, 'addEventListener').mockImplementationOnce(() => {
+    throw error
+  })
+  expect(() => bindGesture(target, session)).toThrow(error)
+  const stop = bindGesture(target, session)
+
+  vi.spyOn(session, 'reset').mockImplementationOnce(() => {
+    throw error
+  })
+  expect(stop).toThrow(error)
+  bindGesture(target, session)()
 })

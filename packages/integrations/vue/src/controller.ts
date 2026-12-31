@@ -11,6 +11,7 @@ import {
   onScopeDispose,
   toValue,
   watch,
+  watchEffect,
 } from 'vue'
 import type { MaybeRefOrGetter } from 'vue'
 import type { GestureBinding } from './types.ts'
@@ -76,10 +77,8 @@ export function useController<TRaw, T>(
   target?: MaybeRefOrGetter<GestureTarget | null | undefined>,
 ) {
   function start() {
-    watch(options, value => controller.update(value), {
-      immediate: true,
-      deep: true,
-    })
+    // Track the fields the binding reads without traversing nested plugin data.
+    watchEffect(() => controller.update(options()))
 
     if (target !== undefined) {
       watch(
@@ -93,16 +92,19 @@ export function useController<TRaw, T>(
     }
   }
 
+  onScopeDispose(() => {
+    try {
+      controller.dispose()
+    } finally {
+      controller.binding.ref(null)
+    }
+  })
+
   if (getCurrentInstance()) {
     onMounted(start)
   } else {
     start()
   }
-
-  onScopeDispose(() => {
-    controller.dispose()
-    controller.binding.ref(null)
-  })
 
   return {
     ...controller.binding,

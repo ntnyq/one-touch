@@ -2,6 +2,11 @@ import type { PluginRegistration } from '@one-touch/manager'
 import type { BindingSettings } from './types.ts'
 
 /**
+ * Distinguish plain field counts from numeric plugin options such as zero.
+ */
+const FIELD_LIST = Symbol('fields')
+
+/**
  * Sort only fresh key arrays. Keep plugin and composition sequences intact
  * and support hosts without Array.prototype.toSorted.
  * @param source - Settings object owned by the caller.
@@ -82,7 +87,7 @@ function createSnapshot(source: object, names: ReadonlySet<string>) {
     if (isPlainObject(value)) {
       const entries = collectFields(value)
 
-      values.push(key, entries.length, ...entries)
+      values.push(key, FIELD_LIST, entries.length, ...entries)
     } else if (names.has(key)) {
       values.push(key, value)
     }

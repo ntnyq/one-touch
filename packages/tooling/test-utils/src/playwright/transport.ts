@@ -190,6 +190,18 @@ async function openSession<TPage extends Page<TPage>>(page: TPage) {
 }
 
 /**
+ * Finish asynchronous cleanup while preserving the original failure.
+ * @param cleanup - Resource release to attempt before rejecting.
+ */
+export async function cleanupAfterFailure(cleanup: () => Promise<void>) {
+  try {
+    await cleanup()
+  } catch {
+    /* Preserve the first error. */
+  }
+}
+
+/**
  * Keep the initial coordinate origin stable across scrolling and layout shifts.
  */
 async function resolveTarget<TPage>(
@@ -217,7 +229,7 @@ async function resolveTarget<TPage>(
       },
     }
   } catch (error) {
-    await element.dispose()
+    await cleanupAfterFailure(() => element.dispose())
 
     throw error
   }

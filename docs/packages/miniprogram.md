@@ -52,6 +52,8 @@ Attach `recorder.onInput` when creating the session. Save the JSON after the fin
 
 ## Page events and mini games
 
+A second `bindMiniGame` call for the same host and session throws before adding listeners. Unbind before rebinding. Different sessions can share a host.
+
 Use `createTouchHandlers` for Alipay, Douyin and Mpx pages with the same touch fields. For a WeChat mini game, `bindMiniGame(target, gesture)` accepts a `MiniGameTarget<T>` with paired `onTouch*` and `offTouch*` methods. Its cleanup removes only this binding and calls `gesture.cancel()` once. Call `gesture.destroy()` when disposing the scene.
 
 [Platform compatibility](../develop/compatibility.md)
@@ -111,6 +113,6 @@ For uni-app x copy `native.uts` from the root of `@one-touch/miniprogram`. Impor
 
 ## Interruptions
 
-`normalizeTouch` converts an invalid release or cancellation to an empty cancel frame when coordinates or time are nonfinite or active IDs repeat. A missing list or contact, or a list length outside the nonnegative safe integer range, triggers cancellation in any phase. The session reuses its last center, clears pending recognition and retains the host event in `rawEvent`. A manager clears its session and rethrows the original plugin or callback error.
+`normalizeTouch` checks timestamps, coordinates, IDs and supplied pressure for finite numbers. Each list must contain distinct IDs and have a nonnegative safe integer length with no missing contacts. Missing events or lists also fail validation. For invalid `start` and `move`, the session ignores the empty input and keeps the previous frame. Invalid `end` and `cancel` produce an empty cancellation using the last center. The manager clears pending recognition. The input retains the host event in `rawEvent`. Plugin and callback errors still clear the manager session and propagate to the caller.
 
 Forward all four events. On hide call `cancel()`. On unload destroy the instance. Mini game cleanup removes listeners and calls `cancel()` even if removal throws. DOM unbind resets silently.

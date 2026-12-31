@@ -1,4 +1,5 @@
 import type { GestureTarget } from './core.ts'
+import { createListeners } from './listeners.ts'
 
 /**
  * Browser listener policy for wheel and trackpad input.
@@ -35,11 +36,13 @@ export function bindWheel(
     }
   }
 
-  target.addEventListener('wheel', handle, {
-    passive: options.passive ?? true,
-  })
+  const { listen, bind } = createListeners()
 
-  return () => target.removeEventListener('wheel', handle)
+  return bind(() =>
+    listen(target, 'wheel', handle, {
+      passive: options.passive ?? true,
+    }),
+  )
 }
 
 /**
@@ -63,7 +66,7 @@ export function bindHover(
   const leave = supportsPointerEvents ? 'pointerleave' : 'mouseleave'
 
   function handle(event: unknown) {
-    if (!isHover(event)) {
+    if (!isHover(event) || (event.type !== enter && event.type !== leave)) {
       return
     }
 
@@ -74,13 +77,12 @@ export function bindHover(
     }
   }
 
-  target.addEventListener(enter, handle)
-  target.addEventListener(leave, handle)
+  const { listen, bind } = createListeners()
 
-  return () => {
-    target.removeEventListener(enter, handle)
-    target.removeEventListener(leave, handle)
-  }
+  return bind(() => {
+    listen(target, enter, handle)
+    listen(target, leave, handle)
+  })
 }
 
 /**
@@ -158,9 +160,37 @@ function isWheel(event: unknown): event is WheelSample {
   return (
     typeof event === 'object'
     && event !== null
-    && 'deltaX' in event
-    && 'deltaY' in event
-    && 'deltaMode' in event
+    && validWheelMotion(event)
+    && validWheelControls(event)
+  )
+}
+
+/**
+ * Check native units and deltas even for hosts that omit the cursor position.
+ * @param event - Candidate wheel object.
+ * @returns Whether wheel displacement can be interpreted.
+ */
+function validWheelMotion(event: Partial<WheelSample>) {
+  return (
+    (event.deltaMode === 0 || event.deltaMode === 1 || event.deltaMode === 2)
+    && Number.isFinite(event.deltaX)
+    && Number.isFinite(event.deltaY)
+    && (!('clientX' in event) || Number.isFinite(event.clientX))
+    && (!('clientY' in event) || Number.isFinite(event.clientY))
+  )
+}
+
+/**
+ * Validate modifier and cancellation fields when supplied by the host.
+ * @param event - Candidate wheel object.
+ * @returns Whether optional controls are safe to read or call.
+ */
+function validWheelControls(event: object) {
+  return (
+    (!('ctrlKey' in event) || typeof event.ctrlKey === 'boolean')
+    && (!('cancelable' in event) || typeof event.cancelable === 'boolean')
+    && (!('preventDefault' in event)
+      || typeof event.preventDefault === 'function')
   )
 }
 
@@ -174,8 +204,12 @@ function isHover(event: unknown): event is HoverSample {
     typeof event === 'object'
     && event !== null
     && 'type' in event
+    && typeof event.type === 'string'
+    && (!('pointerType' in event) || typeof event.pointerType === 'string')
     && 'clientX' in event
+    && Number.isFinite(event.clientX)
     && 'clientY' in event
+    && Number.isFinite(event.clientY)
   )
 }
 
@@ -220,12 +254,6 @@ export function bindTrackpad(
     event => {
       const { deltaMode, deltaX, deltaY, ctrlKey } = event
 
-      if (
-        ![event.clientX, event.clientY, deltaX, deltaY].every(Number.isFinite)
-      ) {
-        return
-      }
-
       // Estimate a line as 16 CSS pixels and a page as 50 lines on DOM-free targets.
       const unit = [1, 16, 800][deltaMode]
 
@@ -233,17 +261,27 @@ export function bindTrackpad(
         return
       }
 
+      // Conversion from lines or pages can overflow even for finite host deltas.
+      const pixelsX = deltaX * unit
+      const pixelsY = deltaY * unit
+
+      if (
+        ![event.clientX, event.clientY, pixelsX, pixelsY].every(Number.isFinite)
+      ) {
+        return
+      }
+
       // Bound a single zoom step to a factor of e, with 100 pixels per natural log unit.
       const scale = ctrlKey
-        ? Math.exp(Math.max(-1, Math.min(1, (-deltaY * unit) / 100)))
+        ? Math.exp(Math.max(-1, Math.min(1, -pixelsY / 100)))
         : 1
 
       listener(
         {
           clientX: event.clientX,
           clientY: event.clientY,
-          deltaX: ctrlKey ? 0 : deltaX * unit,
-          deltaY: ctrlKey ? 0 : deltaY * unit,
+          deltaX: ctrlKey ? 0 : pixelsX,
+          deltaY: ctrlKey ? 0 : pixelsY,
           scale,
         },
         event,

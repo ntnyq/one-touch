@@ -6,6 +6,7 @@ import type {
 } from '@one-touch/plugin'
 import { GESTURE_DEFAULTS, GESTURE_EVENTS } from '../constants.ts'
 import { createContact } from '../shared/contact.ts'
+import { assertLimits } from '../shared/limits.ts'
 
 /**
  * Check displacement and average speed on release.
@@ -40,6 +41,12 @@ export function createSwipe(options: BuiltinOptions['swipe'] = {}) {
         velocity: minSpeed = GESTURE_DEFAULTS.swipe.velocity,
         maxDuration = GESTURE_DEFAULTS.swipe.maxDuration,
       } = settings ?? {}
+
+      assertLimits({
+        maxDuration,
+        distance,
+        velocity: minSpeed,
+      })
 
       return {
         reset: contact.reset,

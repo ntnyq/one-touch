@@ -5,6 +5,7 @@ import type {
   PluginHooks,
 } from '@one-touch/plugin'
 import { GESTURE_DEFAULTS, GESTURE_EVENTS, PHASE_INDEX } from '../constants.ts'
+import { assertLimits } from '../shared/limits.ts'
 import { createPair, createPairHooks } from '../shared/multiTouch.ts'
 
 /**
@@ -33,6 +34,12 @@ export function createRotate(options: BuiltinOptions['rotate'] = {}) {
       (typeof events)[number],
       TRaw
     >): PluginHooks<TRaw> {
+      const { threshold = GESTURE_DEFAULTS.rotate.threshold } = settings ?? {}
+
+      assertLimits({
+        threshold,
+      })
+
       return createPairHooks(
         getShared(createPair<TRaw>),
         (frame, { rotation, deltaRotation }) => {
@@ -43,9 +50,7 @@ export function createRotate(options: BuiltinOptions['rotate'] = {}) {
           }
 
           return {
-            canStart:
-              Math.abs(rotation)
-              >= (settings?.threshold ?? GESTURE_DEFAULTS.rotate.threshold),
+            canStart: Math.abs(rotation) >= threshold,
             send: phase => emit(events[phase], payload),
           }
         },

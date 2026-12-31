@@ -3,6 +3,7 @@ import { defineRecognizer } from '@one-touch/plugin'
 import type { AdvancedOptions, PluginHooks } from '@one-touch/plugin'
 import { ADVANCED_DEFAULTS, GESTURE_EVENTS, PHASE_INDEX } from '../constants.ts'
 import { createContact } from '../shared/contact.ts'
+import { assertHold } from '../shared/limits.ts'
 import type { MotionEvent } from '../types.ts'
 
 /**
@@ -29,6 +30,8 @@ export function createLongPressPan(
 
       const { delay = defaults.delay, tolerance = defaults.tolerance } =
         settings ?? {}
+
+      assertHold(delay, tolerance)
       let isActive = false
 
       return trackHold(tolerance, {
@@ -92,6 +95,8 @@ export function createPressRepeat(
         tolerance = defaults.tolerance,
         interval = defaults.interval,
       } = settings ?? {}
+
+      assertHold(delay, tolerance)
 
       if (!Number.isFinite(interval) || interval <= 0) {
         throw new RangeError('Expected a positive repeat interval')

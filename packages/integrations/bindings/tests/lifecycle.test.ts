@@ -142,6 +142,7 @@ it('preserves disabled input across changes to recognizer settings', () => {
 declare module '@one-touch/plugin' {
   interface GestureOptionsMap {
     sensitivity: number
+    levels: object | number
     thresholds: object
   }
 }
@@ -405,4 +406,114 @@ it('preserves preset ordering and only runs Tap when explicitly requested', () =
   selected.dispose()
   explicit.dispose()
   preset.dispose()
+})
+
+it('retries a failed attachment and destroys plugins after detach errors', () => {
+  const failure = new Error('detach')
+  const target = {
+    style: {
+      touchAction: 'auto',
+    },
+    addEventListener: vi.fn<() => void>().mockImplementationOnce(() => {
+      throw new Error('register')
+    }),
+    removeEventListener() {
+      throw failure
+    },
+  }
+  const destroy = vi.fn<() => void>(() => {
+    throw new Error('destroy')
+  })
+
+  const plugin = definePlugin({
+    name: 'probe',
+    events: [],
+    setup() {
+      return {
+        onFrame() {},
+        destroy,
+      }
+    },
+  })
+  const controller = createPluginBinding<readonly [typeof plugin]>()
+
+  controller.update({
+    plugins: [plugin],
+  })
+  expect(() => controller.binding.ref(target)).toThrow('register')
+  controller.binding.ref(target)
+  expect(target.addEventListener).toHaveBeenCalledTimes(5)
+  expect(controller.dispose).toThrow(
+    expect.toSatisfy(error => error === failure),
+  )
+  expect(destroy).toHaveBeenCalledOnce()
+  controller.dispose()
+})
+
+it('compares nested settings by identity and distinguishes empty objects from zero', () => {
+  const installed: unknown[] = []
+  const plugin = definePlugin({
+    name: 'levels',
+    events: [],
+    setup({ options }) {
+      installed.push(options)
+
+      return {
+        onFrame() {},
+      }
+    },
+  })
+  const plugins = [plugin] as const
+  const controller = createPluginBinding<typeof plugins>()
+  const update = (levels: object | number) =>
+    controller.update({
+      plugins,
+      levels,
+    })
+  const nested = {
+    min: 1,
+  }
+
+  update({
+    nested,
+  })
+  nested.min = 2
+  update({
+    nested,
+  })
+  expect(installed).toHaveLength(1)
+  update({
+    nested: {
+      ...nested,
+    },
+  })
+  expect(installed).toHaveLength(2)
+  update({})
+  update(0)
+  expect(installed.slice(2)).toStrictEqual([{}, 0])
+  controller.dispose()
+})
+
+it('retains double tap matching settings alongside explicit tap options', () => {
+  const clock = createTestClock()
+  const controller = createBinding()
+  const onSingleTap = vi.fn<() => void>()
+
+  controller.update({
+    clock,
+    tap: {
+      tolerance: 2,
+    },
+    doubleTap: {
+      interval: 30,
+    },
+    onSingleTap,
+  })
+  controller.binding.handlers.onTouchStart(start)
+  controller.binding.handlers.onTouchEnd(end)
+  clock.advance(29)
+  expect(onSingleTap).not.toHaveBeenCalled()
+  clock.advance(1)
+  expect(onSingleTap).toHaveBeenCalledOnce()
+  controller.dispose()
 })

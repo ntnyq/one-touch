@@ -1,23 +1,29 @@
 <p align="center"><img src="https://one-touch.ntnyq.dev/logo.svg" width="96" height="96" alt="OneTouch"></p>
 
-# @one-touch/physics
+<h1 align="center">@one-touch/physics</h1>
 
-English · [简体中文](README.zh-CN.md) · [Documentation](https://one-touch.ntnyq.dev/) · [API and examples](https://one-touch.ntnyq.dev/packages/physics)
+<p align="center">Model inertia, spring motion and snapping after release.</p>
 
-Limit a drag to a range, resist overscroll, snap to the nearest target or sample inertia and spring motion after release. The package has no runtime dependencies. For two-dimensional motion, sample each axis separately.
+<p align="center">
+  <a href="https://www.npmjs.com/package/@one-touch/physics"><img src="https://img.shields.io/npm/v/@one-touch/physics.svg" alt="NPM VERSION"></a>
+  <a href="https://www.npmjs.com/package/@one-touch/physics"><img src="https://img.shields.io/npm/dy/@one-touch/physics.svg" alt="NPM DOWNLOADS"></a>
+  <a href="https://github.com/ntnyq/one-touch/blob/main/LICENSE"><img src="https://img.shields.io/github/license/ntnyq/one-touch.svg" alt="LICENSE"></a>
+</p>
 
-Install with `pnpm add @one-touch/physics`.
+<p align="center">
+  English ·
+  <a href="README.zh-CN.md">简体中文</a> ·
+  <a href="https://one-touch.ntnyq.dev/">Documentation</a> ·
+  <a href="https://one-touch.ntnyq.dev/packages/physics">API Reference</a>
+</p>
 
-## Exports
+## Installation
 
-Import these names from `@one-touch/physics` or `one-touch/physics`.
+```sh
+pnpm add @one-touch/physics
+```
 
-- **Functions** `clamp`, `createViewport`, `rubberband`, `snap`, `createDecay`, `createSpring`
-- **Types** `DecayOptions`, `SpringOptions`, `MotionState`
-
-## Example
-
-Pass elapsed milliseconds since release to each sampler. In the first example the displayed position returns to the boundary. In the second, inertia stops at 198 and the nearest snap target is 200.
+## Usage
 
 ```ts
 import {
@@ -38,20 +44,17 @@ console.log(slide(1000).value) // 198
 console.log(snap(slide(1000).value, [0, 100, 200])) // 200
 ```
 
-## Motion units
+Pass elapsed milliseconds since release to each sampler. Velocity uses position units per millisecond.
 
-Keep position, bounds, snap targets and velocity in the same units as the input. When converting CSS pixels to a 2× drawing buffer, double positions, velocity and `restSpeed`. Keep elapsed milliseconds and decay friction unchanged.
+## API
 
-## Integration and upgrades
+| Function                      | Purpose                             |
+| ----------------------------- | ----------------------------------- |
+| `createDecay`, `createSpring` | Sample inertia or spring motion     |
+| `clamp`, `rubberband`         | Limit movement or resist overscroll |
+| `snap`                        | Find the nearest target             |
+| `createViewport`              | Manage pan and zoom bounds          |
 
-Sample both axes with the same elapsed time. After a pause, use the total time since release so the result stays independent of the frame rate.
+## License
 
-[Release checks and compatibility](https://one-touch.ntnyq.dev/develop/release)
-
-## Viewport motion
-
-Call `createViewport(size, maxScale)` with a function returning fitted width and height in pixels. Scale ranges from 1 to maxScale. `getState()` returns { x, y, scale }. Pass a saved state to `restore` after cancellation or layout changes.
-
-`zoom(scale, pivot?, delta?)` uses an absolute scale, a center-relative focal point and incremental center movement. Both vectors default to zero. `pan(delta, extent?)` clamps translation unless given a positive overscroll extent. `release(velocity, points?)` takes signed pixels/ms and optional arrays of x and y targets. Each axis rebounds from overscroll or snaps near its projected decay endpoint. Sample elapsed milliseconds until isDone. Call `interrupt()` on touch start and teardown to invalidate previous samples.
-
-Call `interrupt()` on a new press during rebound and resume with `pan(delta, extent)` using the same elastic extent. Zero movement preserves the last rendered position. Stale samples cannot overwrite the new drag.
+[MIT](https://github.com/ntnyq/one-touch/blob/main/LICENSE) © [ntnyq](https://github.com/ntnyq)

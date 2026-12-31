@@ -27,9 +27,4 @@ pnpm run test:e2e --repeat-each=2
 
 Import `test` and `expect` from `./fixtures.ts`. Call `await drive(locator)` to get a driver for the current project. The fixture destroys the driver after the test. Await each action before starting the next. Use one driver at a time because CDP input shares touch state across drivers on the same page.
 
-- The driver uses `@one-touch/test-utils` to generate input frames and gesture paths. By default, coordinates are in CSS pixels relative to the element's top-left corner at the first touch. To use the main frame's viewport coordinates, call `createPlaywrightDriver` directly with `coordinates: 'viewport'` and destroy the driver yourself. The current tests cover only the main document.
-- `advance(ms)` waits in real time. Synthetic events use logical timestamps from the gesture path. The browser assigns timestamps to CDP events. Page timers run normally in both modes. Use unit tests for timing thresholds that require millisecond precision.
-- Synthetic events reach the target element directly and do not trigger native scrolling. With CDP, the browser determines the target from the coordinates and assigns pointer IDs. When some fingers lift, send Chromium the contacts that just lifted. When the last finger lifts, send an empty list. Verify this behavior after browser upgrades.
-- Replacing a DOM node interrupts an active gesture. A synthetic `pagehide` event tests the page's event handler. Verify touch input on physical devices and browser back/forward cache behavior separately.
-
-The tests use the public driver entry point `@one-touch/test-utils/playwright`. The `./fixtures.ts` module is for this repository's tests only. Playwright is a development dependency of the workspace root only.
+[Playwright driver, coordinates and timing](https://one-touch.ntnyq.dev/packages/test-utils) · [Browser test notes](https://one-touch.ntnyq.dev/develop/monorepo#browser-tests)

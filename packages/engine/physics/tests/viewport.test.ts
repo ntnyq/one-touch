@@ -168,3 +168,65 @@ it('resumes both spring axes without compressing the display twice', () => {
     ).x,
   ).toBeLessThan(after.x)
 })
+
+it('restores a bounded transform and invalidates outstanding motion', () => {
+  const v = setup()
+  const saved = {
+    x: 40,
+    y: -20,
+    scale: 2,
+  }
+
+  v.restore(saved)
+  const stale = v.release({
+    x: 1,
+    y: 0,
+  })
+  const view = v.restore({
+    x: -500,
+    y: 500,
+    scale: 5,
+  })
+
+  expect(view).toStrictEqual({
+    x: -300,
+    y: 150,
+    scale: 4,
+  })
+  expect(stale(100)).toStrictEqual({
+    view,
+    isDone: true,
+  })
+  expect(
+    v.restore({
+      ...saved,
+      scale: 0,
+    }),
+  ).toStrictEqual({
+    x: 0,
+    y: 0,
+    scale: 1,
+  })
+  expect(v.restore(saved)).toStrictEqual(saved)
+})
+
+it('preserves the current transform and motion after invalid restores', () => {
+  const v = setup()
+  const view = v.zoom(2)
+  const sample = v.release({
+    x: 1,
+    y: 0,
+  })
+
+  for (const field of ['x', 'y', 'scale']) {
+    expect(() =>
+      v.restore({
+        ...view,
+        [field]: Number.NaN,
+      }),
+    ).toThrow(RangeError)
+    expect(v.getState()).toStrictEqual(view)
+  }
+
+  expect(sample(16).view.x).toBeGreaterThan(0)
+})

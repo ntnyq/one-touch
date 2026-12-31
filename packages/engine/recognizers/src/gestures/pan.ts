@@ -13,6 +13,7 @@ import {
   PHASE_INDEX,
 } from '../constants.ts'
 import { createContact } from '../shared/contact.ts'
+import { assertLimits } from '../shared/limits.ts'
 import { getDirection, getDominantAxis } from '../shared/motion.ts'
 import type { PanIntent } from '../types.ts'
 
@@ -125,6 +126,19 @@ function createIntent<TRaw>(settings: BuiltinOptions['pan'] = {}) {
     axisThreshold = GESTURE_DEFAULTS.pan.axisThreshold,
     shouldLockAxis = GESTURE_DEFAULTS.pan.shouldLockAxis,
   } = settings
+
+  assertLimits({
+    threshold,
+    axisThreshold,
+  })
+
+  if (
+    !Object.values(AXIS).includes(axis)
+    || typeof shouldLockAxis !== 'boolean'
+  ) {
+    throw new RangeError('Invalid pan axis or lock setting')
+  }
+
   let initialMovement: MotionEvent<TRaw>['movement'] | undefined
 
   return {

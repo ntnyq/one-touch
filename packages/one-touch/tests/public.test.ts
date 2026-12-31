@@ -12,10 +12,7 @@ const guides = entries.filter(
     || name.startsWith('@one-touch/test-utils'),
 )
 
-for (const [prefix, readme] of [
-  ['docs/', 'README.md'],
-  ['docs/zh/', 'README.zh-CN.md'],
-] as const) {
+for (const prefix of ['docs/', 'docs/zh/']) {
   const guide = readFileSync(`${prefix}guide/api.md`, 'utf8').split('\n')
 
   it.each(guides)(
@@ -32,20 +29,39 @@ for (const [prefix, readme] of [
   )
 
   it.each(packages)(
-    `${readme} and ${prefix}packages list the public API of %s`,
+    `${prefix}packages lists the public API of %s`,
     (name, { values, types }) => {
       const folder = name.replace('@one-touch/', '').replace(/\/.*$/, '')
 
-      for (const file of [
-        `${prefix}packages/${folder}.md`,
-        `${packagePaths.get(folder)}/${readme}`,
-      ]) {
-        const content = readFileSync(file, 'utf8')
+      const content = readFileSync(`${prefix}packages/${folder}.md`, 'utf8')
 
-        for (const key of [...values, ...types]) {
-          expect(content).toContain(`\`${key}\``)
-        }
+      for (const key of [...values, ...types]) {
+        expect(content).toContain(`\`${key}\``)
       }
     },
   )
+}
+
+for (const [name, directory] of [['root', '.'], ...packagePaths] as const) {
+  const page =
+    name === 'root' || name === 'one-touch'
+      ? 'guide/playground'
+      : `packages/${name}`
+
+  it(`keeps bilingual README examples and navigation in sync for ${name}`, () => {
+    const english = readFileSync(`${directory}/README.md`, 'utf8')
+    const chinese = readFileSync(`${directory}/README.zh-CN.md`, 'utf8')
+    const blocks = /^```[\s\S]*?^```$/gm
+
+    expect(english).toContain('href="README.zh-CN.md"')
+    expect(chinese).toContain('href="README.md"')
+    expect(english).toContain(`https://one-touch.ntnyq.dev/${page}`)
+    expect(chinese).toContain(`https://one-touch.ntnyq.dev/zh/${page}`)
+    expect(english).toMatch(/^## Installation$[\s\S]*^## Usage$/m)
+    expect(chinese).toMatch(/^## 安装$[\s\S]*^## 用法$/m)
+    expect(english.split('\n## ').at(-1)).toMatch(/^License\n/)
+    expect(chinese.split('\n## ').at(-1)).toMatch(/^许可证\n/)
+    expect(english).toContain('```sh\npnpm add ')
+    expect(english.match(blocks)).toStrictEqual(chinese.match(blocks))
+  })
 }

@@ -127,3 +127,30 @@ it('cancels and finishes cleanup even if a removal throws', () => {
   expect(gesture.getState()).toBeUndefined()
   stop()
 })
+
+it('reserves each game and session pair only until cleanup or rollback', () => {
+  const { target, start, end } = createGame()
+  const gesture = createGesture()
+  const error = new Error('host')
+
+  end.add.mockImplementationOnce(listener => {
+    end.listeners.add(listener)
+
+    throw error
+  })
+  expect(() => bindMiniGame(target, gesture)).toThrow(error)
+  expect(end.listeners.size).toBe(0)
+  const stop = bindMiniGame(target, gesture)
+
+  expect(() => bindMiniGame(target, gesture)).toThrow('already bound')
+  expect(start.listeners.size).toBe(1)
+  end.remove.mockImplementationOnce(() => {
+    throw error
+  })
+  expect(stop).toThrow(error)
+  const release = bindMiniGame(target, gesture)
+
+  stop()
+  expect(() => bindMiniGame(target, gesture)).toThrow('already bound')
+  release()
+})

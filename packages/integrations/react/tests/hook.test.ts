@@ -327,3 +327,58 @@ it('keeps a Tap-only press through StrictMode callback replacement', () => {
   root.unmount()
   expect(binding.handlers.onTouchStart(start)).toBeUndefined()
 })
+
+it('cancels active holds across StrictMode ref replacement and unmount', () => {
+  const container = document.createElement('div')
+  const root = createRoot(container)
+  const clock = createTestClock()
+  const onLongPress = vi.fn<() => void>()
+
+  function Surface({ id }: { id: number }) {
+    const { ref } = useGesture({
+      clock,
+      onLongPress,
+    })
+
+    return createElement('div', {
+      key: id,
+      ref,
+    })
+  }
+
+  function mount(id: number) {
+    flushSync(() =>
+      root.render(
+        createElement(
+          StrictMode,
+          null,
+          createElement(Surface, {
+            id,
+          }),
+        ),
+      ),
+    )
+
+    return createDOMDriver(container.querySelectorAll('div').item(0), clock)
+  }
+
+  const first = mount(1)
+
+  first.press()
+  expect(clock.getPendingCount()).toBeGreaterThan(0)
+  const second = mount(2)
+
+  expect(clock.getPendingCount()).toBe(0)
+  first.advance(500)
+  first.release()
+  expect(onLongPress).not.toHaveBeenCalled()
+  second.press()
+  second.advance(500)
+  expect(onLongPress).toHaveBeenCalledOnce()
+  second.release()
+  second.press()
+  root.unmount()
+  expect(clock.getPendingCount()).toBe(0)
+  first.destroy()
+  second.destroy()
+})

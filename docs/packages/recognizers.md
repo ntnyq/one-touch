@@ -8,6 +8,13 @@ The root `createGesture` installs nine default recognizers. Each event includes 
 
 Call `cancel()` when a page is hidden to interrupt continuous gestures and clear pending single taps. Browser cleanup calls `reset()` to silently clear hold and tap timers. Call `destroy()` on unmount and create a fresh instance on remount.
 
+Recognizers validate and capture settings during setup. Invalid values throw `RangeError` during manager creation or `updateOptions()`. A rejected update preserves the active session. Use `updateOptions()` to change installed thresholds.
+
+- Comparison limits such as distance, speed, tolerance, maximum duration and activation thresholds accept nonnegative numbers including `Infinity`. Use `threshold: 0` for immediate eligibility or `threshold: Infinity` to prevent activation on finite movement.
+- Timer delays and `doubleTap.interval` must be finite and nonnegative. `pressRepeat.interval` must be finite and positive. The gaps for `multiTap` and `doubleTapPan` only compare timestamps and accept `Infinity`.
+- Pinch requires a finite nonnegative `minScale` and a positive `maxScale` at least as large. The default range is 0 to `Infinity`. Transform limits must each be 1 or 2, with the minimum at most the maximum.
+- `edgeSwipe.boundary` accepts any finite coordinate, including negative values. Use a positive safe integer for `multiTap.count` and a safe integer of at least 2 for `multiFingerSwipe.pointers`.
+
 ## Exports
 
 Import these names from `@one-touch/recognizers` or `one-touch/recognizers`.

@@ -31,7 +31,7 @@ driver.destroy()
 
 - `press(point?)` 和 `move(point)` 接受单个 `DriverPoint` 或同一帧的触点数组。默认值为 `id: 1`、`x: 0`、`y: 0`，坐标单位为像素。每次采样可指定压力 `pressure`。
 - `release(id?)` 接受单个编号（默认 1）或编号数组。抬起的触点保留在 `changedPoints` 中。重复按下、移动或抬起未按下的触点会抛出异常，整批触点保持原状。
-- `createTap(options?)` 接受 `TapOptions`，包含触点字段和默认 10 毫秒的 `duration`。`drag({ from, to, id, duration, steps })` 接受 `DragOptions`，必须指定起止坐标，默认使用编号 1，在 200 毫秒内线性移动 10 步。
+- `tap(options?)` 接受 `TapOptions`，包含触点字段和默认 10 毫秒的 `duration`。`drag({ from, to, id, duration, steps })` 接受 `DragOptions`，必须指定起止坐标，默认使用编号 1，在 200 毫秒内线性移动 10 步。
 - `cancel()` 发送包含所有活动触点的取消输入。主入口驱动器的 `reset()` 静默重置会话并保留当前时间。`destroy()` 销毁手势实例并清空任务，可重复调用。销毁后继续输入会抛出异常。
 
 `createTestClock()` 返回从 0 开始的 `TestClock`。使用 `getTime()` 读取时间，`schedule(delay, run)` 注册任务并返回取消函数，`getPendingCount()` 读取待执行任务数，`clear()` 清空任务。时钟和驱动器的 `advance(ms)` 接受有限非负毫秒数。到期任务先于同一时刻的输入执行，到期时间相同时按注册顺序执行。每次推进最多执行 10000 个任务。
@@ -77,6 +77,8 @@ gesture.destroy()
 平台驱动器提供相同的输入操作。省略时钟时会创建新时钟。测试定时手势时需与管理器共享时钟。`reset()` 和 `destroy()` 都会取消活动触点。调用方负责解绑、销毁管理器和清理其余定时任务。
 
 ## Playwright
+
+Playwright 驱动的 `advance`、`tap` 和 `drag` 时长超过 2,147,483,647 毫秒时，会在改变触点或发送输入前以 `RangeError` 拒绝操作。测试更长延迟时请使用逻辑时钟。
 
 在已有 Playwright 项目中使用。下面的示例使用 `@playwright/test`，将 `baseURL` 指向运行 H5 示例的服务器。`test-utils` 通过结构类型接收主文档中的 `Locator`，无需额外安装测试框架依赖。
 

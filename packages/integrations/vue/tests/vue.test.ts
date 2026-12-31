@@ -3,6 +3,7 @@
 /// <reference lib="dom.iterable" />
 import { createTestClock } from '@one-touch/test-utils'
 import { createDOMDriver } from '@one-touch/test-utils/dom'
+import { definePlugin } from 'one-touch/plugin'
 import { createTap } from 'one-touch/recognizers'
 import { assert, expect, expectTypeOf, it, vi } from 'vitest'
 import {
@@ -10,6 +11,7 @@ import {
   effectScope,
   h,
   nextTick,
+  reactive,
   shallowRef,
   withDirectives,
 } from 'vue'
@@ -331,4 +333,210 @@ it('updates Tap-only callbacks in a scope and detaches on disposal', async () =>
   tap(target)
   expect(calls).toHaveLength(2)
   expect(calls[1]).toBe(calls[0]! + 1)
+})
+
+it('disposes a directive manager when mounting fails', () => {
+  const target = document.createElement('div')
+  const failure = new Error('registration')
+  const trace = vi.fn<() => void>()
+
+  vi.spyOn(target, 'addEventListener').mockImplementation(() => {
+    throw failure
+  })
+  const mounted = vGesture.mounted
+
+  assert(mounted)
+  expect(() => {
+    Reflect.apply(mounted, undefined, [
+      target,
+      {
+        value: {
+          trace,
+          touchAction: 'none',
+        },
+      },
+    ])
+  }).toThrow(expect.toSatisfy(error => error === failure))
+  expect(trace).toHaveBeenCalledWith(
+    expect.objectContaining({
+      kind: 'destroy',
+    }),
+  )
+  expect(target.style.touchAction).not.toBe('none')
+})
+
+it('forgets directive state even if destruction throws', () => {
+  const target = document.createElement('div')
+  const mounted = vGesture.mounted
+  const updated = vGesture.updated
+  const unmount = vGesture.beforeUnmount
+
+  assert(mounted)
+  assert(updated)
+  assert(unmount)
+  const value = {
+    trace: vi
+      .fn<() => void>()
+      .mockImplementationOnce(() => {})
+      .mockImplementationOnce(() => {
+        throw new Error('destroy')
+      }),
+  }
+
+  Reflect.apply(mounted, undefined, [
+    target,
+    {
+      value,
+    },
+  ])
+  expect(() => {
+    Reflect.apply(unmount, undefined, [target])
+  }).toThrow('destroy')
+  const add = vi.spyOn(target, 'addEventListener')
+
+  Reflect.apply(updated, undefined, [
+    target,
+    {
+      value,
+    },
+  ])
+  expect(add).not.toHaveBeenCalled()
+})
+
+it('applies reactive hold settings to new contacts and cancels pending timers', async () => {
+  const element = document.createElement('div')
+  const scope = effectScope()
+  const clock = createTestClock()
+  const onLongPress = vi.fn<() => void>()
+  const longPress = shallowRef({
+    delay: 100,
+  })
+  const driver = createDOMDriver(element, clock)
+
+  scope.run(() =>
+    useGesture(
+      () => ({
+        clock,
+        onLongPress,
+        longPress: longPress.value,
+      }),
+      element,
+    ),
+  )
+  driver.press()
+  driver.advance(50)
+  longPress.value = {
+    delay: 200,
+  }
+  await nextTick()
+  expect(clock.getPendingCount()).toBe(0)
+  driver.release()
+  driver.press()
+  driver.advance(199)
+  expect(onLongPress).not.toHaveBeenCalled()
+  driver.advance(1)
+  expect(onLongPress).toHaveBeenCalledOnce()
+  scope.stop()
+  driver.destroy()
+})
+
+it('tracks shallow option fields without traversing opaque plugin data', async () => {
+  const scope = effectScope()
+  const setup = vi.fn<() => { onFrame: () => void }>(() => ({
+    onFrame() {},
+  }))
+  const plugin = definePlugin({
+    name: 'vueSettings',
+    events: [],
+    setup,
+  })
+  const read = vi.fn<() => number>(() => 1)
+  const nested = {
+    value: 1,
+  }
+
+  Object.defineProperty(nested, 'value', {
+    get: read,
+  })
+  const settings = reactive({
+    limit: 1,
+    nested,
+  })
+
+  scope.run(() =>
+    usePluginGesture({
+      plugins: [plugin],
+      vueSettings: settings,
+    }),
+  )
+  expect(read).not.toHaveBeenCalled()
+  settings.limit++
+  await nextTick()
+  expect(setup).toHaveBeenCalledTimes(2)
+  settings.nested = {
+    value: 2,
+  }
+  await nextTick()
+  expect(setup).toHaveBeenCalledTimes(3)
+  settings.nested.value = 3
+  await nextTick()
+  expect(setup).toHaveBeenCalledTimes(3)
+  scope.stop()
+})
+
+declare module 'one-touch/plugin' {
+  interface GestureOptionsMap {
+    vueSettings: object
+  }
+}
+
+it('observes directive thresholds without walking nested data and stops on unmount', async () => {
+  const read = vi.fn<() => number>(() => 1)
+  const data = {
+    value: 1,
+  }
+
+  Object.defineProperty(data, 'value', {
+    get: read,
+  })
+  const clock = createTestClock()
+  const hold = vi.fn<() => void>()
+  const options = reactive({
+    longPress: {
+      delay: 100,
+    },
+    clock,
+    onLongPress: hold,
+    data: {
+      nested: data,
+    },
+  })
+  const container = document.createElement('div')
+  const app = createApp({
+    render() {
+      return withDirectives(h('div'), [[vGesture, options]])
+    },
+  })
+
+  app.mount(container)
+  const driver = createDOMDriver(
+    container.querySelectorAll('div').item(0),
+    clock,
+  )
+
+  driver.press()
+  options.longPress.delay = 200
+  await nextTick()
+  expect(clock.getPendingCount()).toBe(0)
+  driver.release()
+  driver.press()
+  driver.advance(199)
+  expect(hold).not.toHaveBeenCalled()
+  driver.advance(1)
+  expect(hold).toHaveBeenCalledOnce()
+  app.unmount()
+  options.longPress.delay = 10
+  await nextTick()
+  expect(read).not.toHaveBeenCalled()
+  driver.destroy()
 })

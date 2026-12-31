@@ -6,6 +6,7 @@ import type {
   TouchEventLike,
   TouchPoint,
 } from '@one-touch/core'
+import { createListeners } from './listeners.ts'
 
 /**
  * PointerEvent.button value for the primary mouse button.
@@ -344,6 +345,7 @@ function lostPrimaryButton(event: PointerSample, mice: ReadonlySet<number>) {
   return (
     mice.has(event.pointerId)
     && typeof event.buttons === 'number'
+    && Number.isFinite(event.buttons)
     && (event.buttons & 1) === 0
   )
 }
@@ -373,11 +375,19 @@ function acceptsPointer(
  * @param event - Pointer sample with a known identifier.
  * @returns Whether coordinates and timestamp can form a frame.
  */
-function validSample(event: PointerSample) {
+function validSample(event: Partial<PointerSample>) {
   return (
     Number.isFinite(event.clientX)
     && Number.isFinite(event.clientY)
     && Number.isFinite(event.timeStamp)
+    && (event.pressure === undefined || Number.isFinite(event.pressure))
+    && (event.pointerType !== 'pen'
+      || [
+        event.tiltX,
+        event.tiltY,
+        event.twist,
+        event.tangentialPressure,
+      ].every(value => value === undefined || Number.isFinite(value)))
   )
 }
 
@@ -444,8 +454,8 @@ function applyPolicy(target: GestureTarget, value: string) {
     value,
   }
 
-  state.owners.push(owner)
   style.touchAction = value
+  state.owners.push(owner)
   state.written = style.touchAction
 
   return () => {
@@ -473,7 +483,13 @@ function applyPolicy(target: GestureTarget, value: string) {
 }
 
 /**
+ * Reserve each target and session pair before invoking host registration code.
+ */
+const bindings = new WeakMap<GestureTarget, WeakSet<GestureInstance>>()
+
+/**
  * Bind one session to a browser element using exactly one input source.
+ * @throws If this session is already bound to the element.
  * @param target - Element receiving pointer or touch events.
  * @param gesture - Caller-owned session, reset silently on unbind.
  * @param options - Optional browser scrolling policy.
@@ -484,8 +500,11 @@ function applyPolicy(target: GestureTarget, value: string) {
  * import { bindGesture } from 'one-touch/dom'
  * const gesture = createGesture()
  * const unbind = bindGesture(document.body, gesture, { touchAction: 'pan-y' })
- * unbind()
- * gesture.destroy()
+ * try {
+ *   unbind()
+ * } finally {
+ *   gesture.destroy()
+ * }
  * ```
  */
 export function bindGesture(
@@ -493,71 +512,98 @@ export function bindGesture(
   gesture: GestureInstance,
   options: BindGestureOptions = {},
 ) {
+  const sessions = bindings.get(target) ?? new WeakSet<GestureInstance>()
+
+  if (sessions.has(gesture)) {
+    throw new Error('Gesture already bound to target')
+  }
+
+  bindings.set(target, sessions)
+  sessions.add(gesture)
+
+  try {
+    return attach(target, gesture, options, () => sessions.delete(gesture))
+  } catch (error) {
+    sessions.delete(gesture)
+
+    throw error
+  }
+}
+
+/**
+ * Install the input family and release its reservation with the listeners.
+ * @param target - Browser element receiving the events.
+ * @param gesture - Session reserved for this binding.
+ * @param options - Scrolling policy for the element.
+ * @param release - Remove only this session from the target registry.
+ * @returns Idempotent listener cleanup.
+ */
+function attach(
+  target: GestureTarget,
+  gesture: GestureInstance,
+  options: BindGestureOptions,
+  release: () => void,
+) {
   const restore =
     options.touchAction === undefined
       ? undefined
       : applyPolicy(target, options.touchAction)
-  const listeners = new Map<string, (event: unknown) => void>()
+  const listeners = createListeners()
   const pointers = createPointers(target, gesture)
 
-  function listen(name: string, listener: (event: unknown) => void) {
-    listeners.set(name, listener)
-    target.addEventListener(name, listener)
+  function listenPointer(name: string, type: InputType) {
+    listeners.listen(target, name, event => pointers.handle(type, event))
   }
 
-  function createPointerHandler(type: InputType) {
-    return (event: unknown) => pointers.handle(type, event)
+  const cleanup = [() => pointers.clear()]
+
+  if (restore) {
+    cleanup.push(restore)
   }
 
-  const host = target.ownerDocument?.defaultView
+  return listeners.bind(
+    () => {
+      const host = target.ownerDocument?.defaultView
 
-  if ('onpointerdown' in target) {
-    listen('contextmenu', pointers.interruptMouse)
-    listen('blur', pointers.interruptMouse)
-    host?.addEventListener('blur', pointers.interruptMouse)
-    listen('pointerdown', createPointerHandler(INPUT_TYPE.start))
-    listen('pointermove', createPointerHandler(INPUT_TYPE.move))
-    listen('pointerup', createPointerHandler(INPUT_TYPE.end))
-    listen('pointercancel', createPointerHandler(INPUT_TYPE.cancel))
-    listen('lostpointercapture', createPointerHandler(INPUT_TYPE.cancel))
-  } else {
-    for (const type of Object.values(INPUT_TYPE)) {
-      listen(`touch${type}`, event => {
-        if (!isTouch(event)) {
-          if (type === INPUT_TYPE.end || type === INPUT_TYPE.cancel) {
-            gesture.cancel()
-          }
+      if ('onpointerdown' in target) {
+        listeners.listen(target, 'contextmenu', pointers.interruptMouse)
+        listeners.listen(target, 'blur', pointers.interruptMouse)
 
-          return
+        if (host) {
+          listeners.listen(host, 'blur', pointers.interruptMouse)
         }
 
-        feedSample(
-          gesture,
-          normalizeTouch(type, event, gesture.getState()?.points ?? []),
-        )
-      })
-    }
-  }
+        listenPointer('pointerdown', INPUT_TYPE.start)
+        listenPointer('pointermove', INPUT_TYPE.move)
+        listenPointer('pointerup', INPUT_TYPE.end)
+        listenPointer('pointercancel', INPUT_TYPE.cancel)
+        listenPointer('lostpointercapture', INPUT_TYPE.cancel)
+      } else {
+        for (const type of Object.values(INPUT_TYPE)) {
+          listeners.listen(target, `touch${type}`, event => {
+            if (!isTouch(event)) {
+              if (type === INPUT_TYPE.end || type === INPUT_TYPE.cancel) {
+                gesture.cancel()
+              }
 
-  return () => {
-    if (!listeners.size) {
-      return
-    }
+              return
+            }
 
-    for (const [name, listener] of listeners) {
-      target.removeEventListener(name, listener)
-    }
-
-    if (listeners.has('blur')) {
-      host?.removeEventListener('blur', pointers.interruptMouse)
-    }
-
-    listeners.clear()
-    pointers.clear()
-
-    // Restore the element even if a custom recognizer throws during reset.
-    restore?.()
-
-    gesture.reset()
-  }
+            feedSample(
+              gesture,
+              normalizeTouch(type, event, gesture.getState()?.points ?? []),
+            )
+          })
+        }
+      }
+    },
+    cleanup,
+    () => {
+      try {
+        gesture.reset()
+      } finally {
+        release()
+      }
+    },
+  )
 }

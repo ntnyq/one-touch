@@ -2,6 +2,8 @@
 
 Pass `rules` to `useGesture` in [Vue](vue.md) or [React](react.md). Rerendering with equivalent rules preserves the current decision.
 
+`reset()` and `destroy()` attempt every timer cancellation and plugin cleanup before reporting the first error. A trace failure cannot replace an earlier error. After a failed reset the manager accepts new sessions. Destruction remains permanent.
+
 ## Exports
 
 Import these names from `@one-touch/manager` or `one-touch/manager`.
@@ -47,6 +49,10 @@ const unsubscribe = manager.subscribe('pinch', event =>
 ```
 
 ## Configuration and lifecycle
+
+At creation, a top-level plugin option replaces that plugin’s factory settings in full. Later, `updateOptions()` merges plain objects one level deep, including objects with a null prototype. Nested values are replaced as a whole.
+
+When scheduling a host timer, the manager throws `RangeError` for delays above 2,147,483,647 ms. An injected `clock` can support longer finite delays.
 
 - The `plugins` tuple determines subscriptions, callbacks, options and `extensions`. Reuse the same tuple across managers.
 - Pass disjoint [composition rules](../guide/composition.md) to `rules`. Each group uses plugin names and resolves independently.
