@@ -1,8 +1,10 @@
 import {
+  appendFileSync,
   cpSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
+  readFileSync,
   realpathSync,
   renameSync,
   symlinkSync,
@@ -83,6 +85,14 @@ export function createWorkspace() {
         )
       },
     })
+  }
+
+  // The workspace shares installed dependencies. An implicit install here can
+  // rewrite the parent checkout's command shims to point at temporary files.
+  const config = join(root, 'pnpm-workspace.yaml')
+
+  if (!readFileSync(config, 'utf8').includes('verifyDepsBeforeRun: false')) {
+    appendFileSync(config, '\nverifyDepsBeforeRun: false\n')
   }
 
   return root

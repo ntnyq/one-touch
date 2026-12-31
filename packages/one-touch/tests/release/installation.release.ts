@@ -11,6 +11,7 @@ import {
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from 'vitest'
+import { archiveName } from '../../../../scripts/archives.ts'
 import manifest from '../../package.json' with { type: 'json' }
 import { archives, root } from './fixtures.ts'
 
@@ -20,7 +21,7 @@ function install(entry: string, consumer: string) {
   try {
     const overrides = Object.fromEntries(
       archives.map(({ name }) => {
-        const file = `${name.replace('@', '').replace('/', '-')}-${manifest.version}.tgz`
+        const file = archiveName(name, manifest.version)
 
         copyFileSync(join(root, file), join(cwd, file))
 

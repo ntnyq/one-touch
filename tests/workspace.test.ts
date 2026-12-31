@@ -1,8 +1,14 @@
-import { existsSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  existsSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import { join } from 'node:path'
 import { exec } from 'tinyexec'
 import { expect, test } from 'vitest'
-import { createWorkspace } from './workspace.ts'
+import { createWorkspace } from '../scripts/workspace.ts'
 
 test('keeps parallel build outputs and package resolution local to each run', ({
   onTestFinished,
@@ -58,6 +64,10 @@ test('runs the vanilla example without building workspace packages', async ({
       force: true,
     }),
   )
+
+  const config = readFileSync(join(cwd, 'pnpm-workspace.yaml'), 'utf8')
+
+  expect(config.match(/^verifyDepsBeforeRun: false$/gm)).toHaveLength(1)
 
   await exec('pnpm', ['run', 'example'], {
     nodeOptions: {

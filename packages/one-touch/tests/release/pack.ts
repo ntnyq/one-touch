@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { archiveDigest, archiveName } from '../../../../scripts/archives.ts'
 import manifest from '../../package.json' with { type: 'json' }
 import { archives, root, copyExamples } from './fixtures.ts'
 
@@ -29,8 +30,12 @@ export default function setup() {
   )
 
   for (const { name, target } of archives) {
-    const archive = `${name.replace('@', '').replace('/', '-')}-${manifest.version}.tgz`
+    const archive = archiveName(name, manifest.version)
 
+    writeFileSync(
+      join(root, `${archive}.sha256`),
+      archiveDigest(join(root, archive)),
+    )
     mkdirSync(target, {
       recursive: true,
     })

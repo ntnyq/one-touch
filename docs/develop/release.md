@@ -11,7 +11,9 @@ pnpm install --frozen-lockfile
 pnpm run release:check
 ```
 
-This checks formatting and lint, builds the libraries, checks types, runs unit and package tests, builds the docs and runs `pnpm run release:devices`. It leaves versions, tags and the registry unchanged. To repeat the package checks after a source change, run `pnpm run typecheck` to build the libraries and check declarations and example types, then `pnpm run test:packages` to verify runtime exports and example builds.
+This checks formatting and lint, builds the libraries, checks types, runs unit and package tests, builds the docs and runs `pnpm run release:devices`. It leaves versions, tags and the registry unchanged.
+
+Run `pnpm run release:pack` to check runtime exports, examples and declarations against the same archives. After the checks pass, the script saves all 14 archives and a `SHA256SUMS` file in dependency order under `.artifacts/tarballs/`. Tag releases still build fresh archives.
 
 | Check         | What it verifies                                                                                                                                                                                                                |
 | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

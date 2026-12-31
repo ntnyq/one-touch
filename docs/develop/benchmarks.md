@@ -39,12 +39,14 @@ Use the same device, runtime environment, build settings and input traces when c
 
 ## Coverage
 
-Run `pnpm run test:coverage` for Vitest 5.1.2 V8 coverage of `packages/{*/*,one-touch}/src/**/*.ts`. The suite contains 556 tests in 53 files. The 95% target is evaluated against core line coverage, with branch coverage shown separately.
+Run `pnpm run test:coverage` to build the packages and collect V8 coverage with Vitest for `packages/{*/*,one-touch}/src/**/*.ts`. This run included 679 tests in 57 files.
 
-| Scope                      | Statements | Branches | Functions |  Lines |
-| -------------------------- | ---------: | -------: | --------: | -----: |
-| `packages/engine/core/src` |     98.46% |   98.07% |      100% | 98.43% |
-| All packages               |     91.50% |   89.81% |    91.62% | 91.70% |
+The table follows Vitest's terminal `text` report. The `engine/core/src` row covers only files directly in that directory. Include subdirectories such as `src/input/` when checking the 95% line coverage target for the core package. Vitest writes overall and per-file results to `.artifacts/coverage/coverage-summary.json`, using absolute file paths as keys.
+
+| Scope             | Statements | Branches | Functions |  Lines |
+| ----------------- | ---------: | -------: | --------: | -----: |
+| `engine/core/src` |     98.52% |   98.14% |      100% | 98.52% |
+| All packages      |     96.62% |   93.52% |    96.70% | 96.77% |
 
 Keep the output, versions, traces and build settings for subsequent runs. See [platform compatibility](compatibility.md) for host environments and device checks.
 

@@ -49,8 +49,8 @@ for (const [name, directory] of [['root', '.'], ...packagePaths] as const) {
       : `packages/${name}`
 
   it(`keeps bilingual README examples and navigation in sync for ${name}`, () => {
-    const english = readFileSync(`${directory}/README.md`, 'utf8')
-    const chinese = readFileSync(`${directory}/README.zh-CN.md`, 'utf8')
+    const english = readReadme(`${directory}/README.md`)
+    const chinese = readReadme(`${directory}/README.zh-CN.md`)
     const blocks = /^```[\s\S]*?^```$/gm
 
     expect(english).toContain('href="README.zh-CN.md"')
@@ -64,4 +64,8 @@ for (const [name, directory] of [['root', '.'], ...packagePaths] as const) {
     expect(english).toContain('```sh\npnpm add ')
     expect(english.match(blocks)).toStrictEqual(chinese.match(blocks))
   })
+}
+
+function readReadme(path: string) {
+  return readFileSync(path, 'utf8').replaceAll('\r\n', '\n')
 }

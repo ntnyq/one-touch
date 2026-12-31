@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto'
 import vue from '@vitejs/plugin-vue'
 import { defineConfig } from 'vitest/config'
 
@@ -9,10 +8,12 @@ export default defineConfig({
   },
   test: {
     coverage: {
-      reportsDirectory: `.artifacts/coverage/${randomUUID()}`,
+      include: ['packages/{*/*,one-touch}/src/**/*.ts'],
+      reporter: ['text', 'json-summary'],
+      reportsDirectory: '.artifacts/coverage',
     },
     include: [
-      'scripts/*.test.ts',
+      'tests/*.test.ts',
       'skills/one-touch/examples/*.test.ts',
       'packages/{*/*,one-touch}/tests/**/*.test.ts',
       'examples/platforms/*.test.ts',

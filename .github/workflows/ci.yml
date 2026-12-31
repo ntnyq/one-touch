@@ -32,6 +32,8 @@ jobs:
 
   check:
     runs-on: ubuntu-latest
+    outputs:
+      playwright-version: ${{ steps.playwright.outputs.version }}
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -41,6 +43,9 @@ jobs:
           cache: pnpm
 
       - run: pnpm install --frozen-lockfile
+      - name: Resolve the Playwright image version
+        id: playwright
+        run: node -p "'version=' + require('@playwright/test/package.json').version" >> "$GITHUB_OUTPUT"
       - run: pnpm run format:check
       - run: pnpm run lint
       - run: pnpm run typecheck
@@ -100,10 +105,14 @@ jobs:
           done
       - run: pnpm run typecheck
       - run: pnpm run build
-      - run: pnpm exec vitest run packages/integrations/react/tests packages/one-touch/tests/frameworks.test.ts scripts/skills.test.ts
+      - run: pnpm exec vitest run packages/integrations/react/tests packages/one-touch/tests/frameworks.test.ts tests/skills.test.ts
 
   e2e:
+    needs: check
     runs-on: ubuntu-latest
+    container:
+      image: mcr.microsoft.com/playwright:v${{ needs.check.outputs.playwright-version }}-noble
+      options: --shm-size=1gb
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
@@ -114,5 +123,7 @@ jobs:
           cache: pnpm
 
       - run: pnpm install --frozen-lockfile
-      - run: pnpm exec playwright install --with-deps chromium firefox webkit
       - run: pnpm run test:e2e
+        env:
+          # Firefox requires a home directory owned by the container user.
+          HOME: /root

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { expect, it } from 'vitest'
 import api from '../packages/one-touch/tests/release/api.json'
-import { packagePaths } from './packages.ts'
+import { packagePaths } from '../scripts/packages.ts'
 
 function names(source: string) {
   return Array.from(source.matchAll(/`([^`]+)`/g), match => match[1]).toSorted()

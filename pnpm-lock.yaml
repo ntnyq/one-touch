@@ -217,7 +217,7 @@ catalogs:
       specifier: ^9.1.7
       version: 9.1.7
     minigame-api-typings:
-      specifier: 3.8.24
+      specifier: ^3.8.24
       version: 3.8.24
     miniprogram-api-typings:
       specifier: ^4.0.0
@@ -269,10 +269,10 @@ catalogs:
       specifier: ^18.3.33
       version: 18.3.33
     react:
-      specifier: 18.3.1
+      specifier: ^18.3.1
       version: 18.3.1
     react-dom:
-      specifier: 18.3.1
+      specifier: ^18.3.1
       version: 18.3.1
   react19:
     '@types/react':
@@ -337,7 +337,7 @@ catalogs:
       specifier: ^3.1.0
       version: 3.1.0
     '@vue/compiler-sfc':
-      specifier: 3.5.48
+      specifier: ^3.5.48
       version: 3.5.48
     postcss:
       specifier: ^8.4.0
@@ -346,7 +346,7 @@ catalogs:
       specifier: ^4.5.0
       version: 4.5.14
     vue:
-      specifier: 3.5.48
+      specifier: ^3.5.48
       version: 3.5.48
   uniapp:
     '@dcloudio/types':
@@ -371,7 +371,7 @@ catalogs:
       specifier: 3.4.21
       version: 3.4.21
 
-packageExtensionsChecksum: sha256-uJnsvksj6vstP9hhM+PK21oLIpR1O/IFkRvD2H1NBgQ=
+packageExtensionsChecksum: sha256-UcCanyeA02l7OvAwWBXOAyF1VBQ3DZ+KlXi/KMY+fEQ=
 
 importers:
 
