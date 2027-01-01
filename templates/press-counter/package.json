@@ -1,0 +1,34 @@
+{
+  "name": "one-touch-press-counter",
+  "version": "0.1.0",
+  "description": "Count delayed presses with optional weighting",
+  "files": [
+    "dist",
+    "README.zh-CN.md"
+  ],
+  "type": "module",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "prepack": "pnpm run build",
+    "test": "node tests/example.mjs && node --test tests/*.test.mjs",
+    "typecheck": "tsc -p tests/tsconfig.json && tsc -p tests/tsconfig.json --module ESNext --moduleResolution Bundler"
+  },
+  "devDependencies": {
+    "@one-touch/manager": "0.0.1",
+    "@one-touch/plugin": "0.0.1",
+    "@one-touch/test-utils": "0.0.1",
+    "typescript": "7.1.2"
+  },
+  "peerDependencies": {
+    "@one-touch/manager": "0.0.1",
+    "@one-touch/plugin": "0.0.1"
+  }
+}
