@@ -1,6 +1,26 @@
 # 快速开始
 
-在 [Playground](playground.md) 体验图片预览、轮播、底部抽屉和滑动删除。支持触摸、鼠标拖动和按钮操作。
+在 [Playground](playground.md) 体验图片预览、轮播、底部抽屉和滑动删除。还可以用同一次滑动[对比三种运动模型](playground.md?scene=motion)，在[画板](playground.md?scene=ink)回放压感笔迹，或试用[跨列拖放](playground.md?scene=board)和[图片裁剪](playground.md?scene=crop)。
+
+调整[分栏布局](playground.md?scene=split)，转动[仪表盘旋钮](playground.md?scene=dial)，在[路径处理实验室](playground.md?scene=processing)比较轨迹算法，或体验[物理碰撞与跟随](playground.md?scene=sandbox)。
+
+体验[手势意图与速度分析器](playground.md?scene=intent)、[坐标转换实验室](playground.md?scene=coordinates)、[手势配置对比器](playground.md?scene=comparison)、[插件依赖与生命周期](playground.md?scene=lifecycle)。
+
+试用[触控笔与压感实验室](playground.md?scene=stylus)、[无限画布与边缘自动滚动](playground.md?scene=infinite)、[空间查询与动态吸附](playground.md?scene=spatial)、[无障碍网格编辑器](playground.md?scene=grid)。
+
+体验[单手缩放浏览器](playground.md?scene=zoom)、[多指快捷操作面板](playground.md?scene=shortcuts)、[触点切换与连续变换](playground.md?scene=continuity)、[浏览器输入策略实验室](playground.md?scene=browser)。
+
+从[页面边缘滑动返回](playground.md?scene=edge)，在[手势测试工作台](playground.md?scene=bench)验证识别阈值，用[自由变换编辑器](playground.md?scene=transform)调整明信片，或对比[智能投放区域](playground.md?scene=dropzone)的命中规则。
+
+在[手势组合](playground.md?scene=rules)中比较同一次滑动触发的事件，或绘制自己的[手势模板](playground.md?scene=path)。[星图圈选](playground.md?scene=stars)展示空间索引和套索选择，[双指地图](playground.md?scene=map)展示平移、缩放与旋转。
+
+用[虚拟摇杆](playground.md?scene=joystick)控制飞行，长按拖动[播放队列](playground.md?scene=sort)排序，体验[嵌套滚动的惯性传递](playground.md?scene=nested)，或用鼠标和触控板操作[地图](playground.md?scene=map)。
+
+滑动[站点滚轮](playground.md?scene=wheel)，用双滑块[筛选时段](playground.md?scene=range)，对比[跨端输入](playground.md?scene=adapters)，或让一次手势[同步控制 SVG 和 Canvas](playground.md?scene=renderers)。
+
+在[高级手势实验室](playground.md?scene=advanced)模拟三指操作，拖动[动画时间线](playground.md?scene=timeline)查看编排效果，对比[路径约束](playground.md?scene=constraints)，用[性能分析器](playground.md?scene=profiler)测量识别耗时。
+
+在[嵌套手势](playground.md?scene=nested)中连续拖动列表和面板，在[海报排版](playground.md?scene=poster)中对齐和缩放图层，或在[插件系统](playground.md?scene=plugin)中调节事件阈值、检查插件依赖。
 
 在 [Vue](../packages/vue.md) 和 [React](../packages/react.md) 组件中通过 `useGesture` 管理会话。浏览器使用元素引用，小程序使用 `handlers`，组件卸载时自动清理。
 

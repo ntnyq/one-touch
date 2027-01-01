@@ -13,7 +13,7 @@ hero:
       link: /guide/quick-start
     - theme: alt
       text: API reference
-      link: /guide/api
+      link: /api/
     - theme: alt
       text: Playground
       link: /guide/playground

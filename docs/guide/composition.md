@@ -8,8 +8,10 @@ import { createPan, createSwipe } from 'one-touch/recognizers'
 
 const manager = createManager({
   plugins: [createPan(), createSwipe()],
-  pan: { threshold: 8 },
-  swipe: { distance: 30 },
+  options: {
+    pan: { threshold: 8 },
+    swipe: { distance: 30 },
+  },
   rules: [createExclusiveRule('swipe', 'pan')],
 })
 const stop = manager.subscribe('panEnd', event => console.log(event.movement))
@@ -37,7 +39,7 @@ This recognizer accepts one contact starting within 24 units of the left edge. I
 
 ```ts
 import { createManager, createExclusiveRule } from 'one-touch/manager'
-import { defineRecognizer } from 'one-touch/plugin'
+import { definePlugin } from 'one-touch/plugin'
 import { createPan } from 'one-touch/recognizers'
 
 declare module 'one-touch/plugin' {
@@ -46,7 +48,7 @@ declare module 'one-touch/plugin' {
   }
 }
 
-const edge = defineRecognizer({
+const edge = definePlugin({
   name: 'edgeDrag',
   events: ['edgeDrag'],
   setup({ emit, fail }) {
@@ -83,6 +85,6 @@ const gesture = createManager({
 gesture.subscribe('edgeDrag', event => console.log(event.dx))
 ```
 
-`defineRecognizer` shares the protocol of `definePlugin`. Each manager runs its own `setup`. Use `schedule` for delayed work. Losing a competition cancels tasks and calls `reset`. Competitors keep separate measurement state. See the [plugin API](../develop/plugin-api.md) for declaration merging and the [extension protocol](../develop/plugin-protocol.md) for cleanup and errors.
+Each manager runs its own `setup`. Use `schedule` for delayed work. Losing a competition cancels tasks and calls `reset`. Competitors keep separate measurement state. See the [plugin API](../develop/plugin-api.md) for declaration merging and the [extension protocol](../develop/plugin-protocol.md) for cleanup and errors.
 
 A handoff starts at a synthetic boundary. On the first frame, reject `isHandoff === true` in custom edge recognizers and call `fail()` to release competitors. Built-in edge swipes require a physical edge press. If `native`, `accepts` or a synchronous callback throws, the router clears all candidates and pending timers before rethrowing the original error. Resume with a fresh press. Cancellation and disabling forward cancellation to the active owner and reset the other candidates once. Destruction silently resets the candidates.

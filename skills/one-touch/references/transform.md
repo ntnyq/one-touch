@@ -43,3 +43,27 @@ If the center moves, check the origin and pixel ratio first. If the second point
 For WebGL convert buffer coordinates to clip coordinates with `2*x/width - 1` and `1 - 2*y/height` for a full-buffer viewport. Preserve fractional coordinates. Test a stationary off-center pinch pivot before adding [inertia](physics.md).
 
 For multiple WebGL objects, inverse-map the first contact into each local space, front to back. Keep one base matrix per selection. On context loss prevent default, disable input and preserve committed matrices. Rebuild shaders and buffers before resuming.
+
+## Scene editing and release
+
+Use `transformPoint(invertMatrix(matrix), pointer)` from `one-touch/math` to work in the original scene. In `multiplyMatrix(left, right)`, the right transform runs first. Use `transformRect` for axis-aligned display bounds.
+
+From `one-touch/interactions`, call `createMove({ bounds, grid })` once and supply the original rectangle and cumulative movement on every frame. For `createRotate({ center, snapAngles })`, pass consecutive points and the previous `rawRotation`. Render the snapped `rotation` separately.
+
+From `one-touch/physics`, use `getDecayTarget(from, velocity)` for the free stopping position. Sample `createInertia(from, velocity, { min, max, snapPoints })` with elapsed milliseconds since release. Use units per millisecond for velocity.
+
+For marquee selection call `createSelection()(start, end, items)` from `one-touch/interactions`. Use `createAlignment()(rect, targets)` with the moving item excluded, then draw the returned guides. For a vertical list pass the original rectangles, source index and pointer to `createSortable()`. Commit the returned items on drop.
+
+Use `resamplePath(points, 4)`, `simplifyPath(points, 1.5)` and `smoothPath(points)` from `one-touch/path` in sequence to prepare a stroke for drawing. Keep original samples for recognition. Sample `createTween(0, 1, { duration: 200 })` or `createSpring2D({ x: 0, y: 0 }, { x: 10, y: 20 })` from `one-touch/physics` with elapsed milliseconds until `isDone`.
+
+## Playback and constraints
+
+Use `animate(createSpring(0, 100), { onUpdate: ({ value }) => render(value) })` with `animate` from `one-touch/animation` and `createSpring` from `one-touch/physics`. For groups, pass `sequence(delay(100), createTimeline(sample, render))` to `createAnimationController` and call `play()`. Supply a one-shot `scheduler` with `request` and `cancel` outside browsers. Cancel the controller on interruption or unmount.
+
+From `one-touch/constraints`, apply `composeConstraints(restrictAxis('x'), snapToGrid({ x: 10 }), restrictBounds(bounds))` to local points. Place hard bounds last. Use `restrictPath(points)` for an open polyline and `restrictPolygon(points)` to retain its interior.
+
+## Drawing and scrolling
+
+- Use `createSpatialIndex` from `one-touch/spatial` for rectangle candidates. Keep bounds in scene coordinates and call `update` after a move. Point hits include edges. Rectangle hits require positive area.
+- From `one-touch/ink`, pass timed local samples to `createStroke`. Close and fill `getStrokeOutline` with the nonzero winding rule. Refine candidates with `hitTestStroke`. Pass milliseconds since the first sample to `replayStroke`.
+- From `one-touch/scroll`, create one `createScroll` state per surface, inner first. Apply signed increments via `scrollBy`, then sample `createScrollInertia` from the release state with elapsed milliseconds. Stop on `isDone`, interruption or disposal.

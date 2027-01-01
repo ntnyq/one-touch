@@ -8,8 +8,10 @@ import { createPan, createSwipe } from 'one-touch/recognizers'
 
 const manager = createManager({
   plugins: [createPan(), createSwipe()],
-  pan: { threshold: 8 },
-  swipe: { distance: 30 },
+  options: {
+    pan: { threshold: 8 },
+    swipe: { distance: 30 },
+  },
   rules: [createExclusiveRule('swipe', 'pan')],
 })
 const stop = manager.subscribe('panEnd', event => console.log(event.movement))
@@ -37,7 +39,7 @@ manager.subscribe('swipe', event => console.log(event.velocity))
 
 ```ts
 import { createManager, createExclusiveRule } from 'one-touch/manager'
-import { defineRecognizer } from 'one-touch/plugin'
+import { definePlugin } from 'one-touch/plugin'
 import { createPan } from 'one-touch/recognizers'
 
 declare module 'one-touch/plugin' {
@@ -46,7 +48,7 @@ declare module 'one-touch/plugin' {
   }
 }
 
-const edge = defineRecognizer({
+const edge = definePlugin({
   name: 'edgeDrag',
   events: ['edgeDrag'],
   setup({ emit, fail }) {
@@ -83,6 +85,6 @@ const gesture = createManager({
 gesture.subscribe('edgeDrag', event => console.log(event.dx))
 ```
 
-`defineRecognizer` 与 `definePlugin` 使用相同的协议。每个管理器单独执行 `setup`。使用 `schedule` 安排延时任务，识别器退出竞争时会取消任务并调用 `reset`。分组内参与竞争的识别器各自保存测量状态。插件声明合并见[插件接口](../develop/plugin-api.md)，清理和异常处理见[扩展协议](../develop/plugin-protocol.md)。
+每个管理器单独执行 `setup`。使用 `schedule` 安排延时任务，识别器退出竞争时会取消任务并调用 `reset`。分组内参与竞争的识别器各自保存测量状态。插件声明合并见[插件接口](../develop/plugin-api.md)，清理和异常处理见[扩展协议](../develop/plugin-protocol.md)。
 
 移交时，路由在边界生成起始帧。自定义边缘识别器应在首帧检查 `isHandoff === true`，调用 `fail()` 退出竞争。内置边缘滑动要求手指实际按在边缘。若 `native`、`accepts` 或同步回调抛错，路由会清理所有候选管理器及待执行定时任务，再抛出原始异常。下一次按下可重新开始。取消和禁用时，当前管理器接收取消帧，其余候选管理器各重置一次。销毁路由时静默重置各候选管理器。

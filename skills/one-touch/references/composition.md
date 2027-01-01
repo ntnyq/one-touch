@@ -1,6 +1,6 @@
 # Combining recognizers
 
-Append optional recognizers to the preset with `createGesture({ plugins: [createLongPressPan()], longPressPan: { delay: 350 } })`. Import factories from `one-touch/recognizers`. Other choices include `createEdgeSwipe`, `createMultiTap`, `createTwoFingerTap`, `createMultiFingerSwipe`, `createDoubleTapPan` and `createPressRepeat`. Keep configuration at the top level under the registered name.
+Append optional recognizers to the preset with `createGesture({ plugins: [createLongPressPan()], options: { longPressPan: { delay: 350 } } })`. Import factories from `one-touch/recognizers`. Other choices include `createEdgeSwipe`, `createMultiTap`, `createTwoFingerTap`, `createMultiFingerTap`, `createMultiFingerLongPress`, `createMultiFingerPan`, `createMultiFingerSwipe`, `createDoubleTapPan` and `createPressRepeat`. Keep configuration at the top level under the registered name.
 
 For a minimal set, register only the required plugins. Keep separately declared plugin tuples `as const` for event inference.
 
@@ -16,7 +16,7 @@ const gesture = createManager({
 })
 ```
 
-Bind the manager once and destroy it on disposal. Rules operate on plugin names (`pan` includes start, update, end and cancel). Use at least two registered event-producing plugins per group. A plugin can join one group.
+Bind the manager once and destroy it on disposal. Rules operate on plugin names (`pan` includes start, update, end and cancel). Use at least two registered event-producing plugins per group. A plugin can join one group. A winning tap can still emit `singleTap` while a later drag wins its own round. Cancel or reset the manager to clear pending confirmations.
 
 | Rule from `one-touch/manager`               | Behavior                                                                                                                             |
 | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
@@ -27,11 +27,11 @@ Bind the manager once and destroy it on disposal. Rules operate on plugin names 
 
 ## Nested surfaces
 
-Use `createNestedGesture([{ gesture: child, accepts }, { gesture: parent }], native)` from `one-touch/manager`. Bind only the router. In `accepts(frame, delta)` reject outward movement at an edge with `false`. A signed point consumes part of the move. Each component must lie between zero and that axis's signed delta. Keep committed child motion on handoff.
+Use `createNestedGesture([{ gesture: child, accepts }, { gesture: parent }], { native })` from `one-touch/manager`. Bind only the router. In `accepts(frame, delta)` reject outward movement at an edge with `false`. A signed point consumes part of the move. Each component must lie between zero and that axis's signed delta. Keep committed child motion on handoff.
 
 For native scroll reserve the axis with CSS touch-action before input and use the `native` predicate to yield. For manual scrolling use `touchAction: 'none'` and `accepts: (_, delta) => consumeScroll(list, delta, 'y')` with `consumeScroll` from `one-touch/dom`. This expects synchronous nonnegative scroll offsets. On unmount unbind, destroy the router and destroy both managers.
 
-Use `createNestedGesture(candidates, native, { reselectOnDirectionChange: true })` to reconsider higher priorities on reversal or a dominant axis change. Pass `undefined` for an unused native callback. The default is one-way handoff. A parent stays active if higher priorities decline. Native reservation lasts until release. A synthetic start marks `isHandoff` to suppress taps, holds and edge swipes. Reset attempts every candidate before rethrowing the first cleanup error.
+Use `createNestedGesture(candidates, { reselectOnDirectionChange: true })` to reconsider higher priorities on reversal or a dominant axis change. Add `native` to the same object to reserve scrolling for the host. The default is one-way handoff. A parent stays active if higher priorities decline. Native reservation lasts until release. A synthetic start marks `isHandoff` to suppress taps, holds and edge swipes. Reset attempts every candidate before rethrowing the first cleanup error.
 
 Pass the original delta to each scroller. A late parent starts with its own current offset on each press. Stationary moves retain fractional pixels. Outside the router send a zero vector only at press start.
 
@@ -46,7 +46,7 @@ export function scrollChain(inner: HTMLElement, outer: HTMLElement) {
     gesture: createGesture(),
     accepts: (_: unknown, delta: Point) => consumeScroll(element, delta, 'y'),
   }))
-  const router = createNestedGesture(candidates, undefined, {
+  const router = createNestedGesture(candidates, {
     reselectOnDirectionChange: true,
   })
   return { router, candidates }

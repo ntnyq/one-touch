@@ -4,21 +4,46 @@ Tests ran on an Apple M5 Pro with macOS 27.2.1 on arm64. Browser checks used hea
 
 The React CI matrix checks types, hooks, server rendering and integration examples against React 18 and 19. The workspace uses the `react19` catalog by default. The Taro React example stays on `react18` in both jobs.
 
-| Platform            | Environment or dependency                                        | Verification                                                                                              |
-| ------------------- | ---------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| Mobile web          | Chromium 161.0.8219.4, Firefox 162.0.1, WebKit 27.2              | Tap, drag and pagehide cleanup. Chromium CDP also checks native scrolling, cancellation and viewport zoom |
-| Vue and React       | Vue 3.5.48, React 19.3.1, happy-dom 20.14.6                      | Component updates, mapping and unmount                                                                    |
-| WeChat mini program | DevTools 2.02.2612020, SDK 3.18.3, miniprogram-api-typings 4.1.3 | Simulator compile, tap, hold, scrolling and relaunch. Injected contact replacement and hide               |
-| WeChat mini game    | DevTools 2.02.2612020, SDK 3.18.3, minigame-api-typings 3.8.24   | Canvas 2D tap, drag and hold in the simulator. Automated cleanup checks                                   |
-| Taro React          | Taro 4.3.3, Vite 4.5.14, React 18.3.1                            | weapp build, JSX type check, tap, hold and relaunch in WeChat DevTools                                    |
-| Taro Vue            | Taro 4.3.3, Vite 4.5.14, Vue 3.5.48                              | weapp build, tap, hold and relaunch in WeChat DevTools                                                    |
-| uni-app Vue 3       | uni-app 5.39, Vite 5.2.8, Vue 3.4.21                             | mp-weixin build, tap, hold and relaunch in WeChat DevTools                                                |
-| Alipay, Douyin, Mpx | Host and framework versions pending                              | Template event names, synthetic contact reordering, partial lift, hide and remount                        |
-| Canvas, WebGL       | WeChat mini game Canvas 2D, affine matrices                      | Simulator drawing, offset, pixel ratio, rotation, skew and inversion. WebGL triangle and reset tests      |
-| Kuaishou, Baidu     | KSML, SWAN                                                       | Bundling, template bindings, contact replacement, hide and unload tested. Host runs pending               |
-| uni-app x           | UTS 3.0.0-alpha-5040220261229001                                 | Kotlin and Swift generation for the contact module and WebView input tested. Native runs pending          |
+| Platform                                                          | Environment or dependency                                        | Verification                                                                                                                                           |
+| ----------------------------------------------------------------- | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| [Mobile web](../packages/dom.md)                                  | Chromium 161.0.8219.4, Firefox 162.0.1, WebKit 27.2              | Tap, drag and pagehide cleanup. Chromium CDP also checks native scrolling, cancellation and viewport zoom                                              |
+| [Desktop web](../packages/dom.md)                                 | Playwright                                                       | Mouse drag, pointer capture, simulated pen input and wheel zoom                                                                                        |
+| [React](../packages/react.md)                                     | React 19.3.1, happy-dom 20.14.6                                  | Strict Mode, callback updates, coordinate mapping and unmount                                                                                          |
+| [React Native](../packages/react-native.md)                       | React 18 or 19, simulated touch events                           | Touch and lifecycle tests passed. Scroll conflicts and interruptions pending on iOS and Android devices                                                |
+| [React Native Reanimated](../packages/react-native-reanimated.md) | React Native Gesture Handler + Reanimated                        | Isolated worklets and Hermes exports verified. [Device performance tests](../packages/react-native-reanimated.md#ui-thread-performance-tests) pending. |
+| [Vue](../packages/vue.md)                                         | Vue 3.5.48, happy-dom 20.14.6                                    | Component updates, coordinate mapping, unmount and remount                                                                                             |
+| [Angular](../packages/angular.md)                                 | @angular/core 20.3.36, 21.2.28, 22.3.4, happy-dom                | Signal updates during a press and cleanup on disposal                                                                                                  |
+| [SolidJS](../packages/solid.md)                                   | solid-js ^1.9.0, happy-dom                                       | Signal updates during a press and cleanup on disposal                                                                                                  |
+| [Svelte](../packages/svelte.md)                                   | Svelte ^5.0.0, happy-dom                                         | Action updates during a press, destruction and remount                                                                                                 |
+| [WeChat mini program](../packages/miniprogram.md#native-wechat)   | DevTools 2.02.2612020, SDK 3.18.3, miniprogram-api-typings 4.1.3 | Simulator compile, tap, hold, scrolling and relaunch. Injected contact replacement and hide                                                            |
+| [WeChat components](../packages/wechat.md)                        | Behavior, WXS                                                    | Component lifecycle, packaged templates and WXS compilation with wcc                                                                                   |
+| [WeChat mini game](#wechat-mini-games)                            | DevTools 2.02.2612020, SDK 3.18.3, minigame-api-typings 3.8.24   | Canvas 2D tap, drag and hold in the simulator. Automated cleanup checks                                                                                |
+| [Taro React](../packages/miniprogram.md#taro-react)               | Taro 4.3.3, Vite 4.5.14, React 18.3.1                            | weapp build, JSX type check, tap, hold and relaunch in WeChat DevTools                                                                                 |
+| [Taro Vue](../packages/miniprogram.md#taro-vue)                   | Taro 4.3.3, Vite 4.5.14, Vue 3.5.48                              | weapp build, tap, hold and relaunch in WeChat DevTools                                                                                                 |
+| [uni-app Vue 3](../packages/miniprogram.md#uni-app-vue-3)         | uni-app 5.39, Vite 5.2.8, Vue 3.4.21                             | mp-weixin build, tap, hold and relaunch in WeChat DevTools                                                                                             |
+| [uni-app x](../packages/miniprogram.md#uts)                       | UTS 3.0.0-alpha-5040220261229001                                 | Kotlin and Swift generation for the contact module and WebView input tested. Native runs pending                                                       |
+| [Alipay mini program](#alipay-axml)                               | AXML                                                             | Bundling, template events, simulated contact reordering, partial lift, hide and remount. Host verification pending                                     |
+| [Douyin mini program](#douyin-ttml)                               | TTML                                                             | Bundling, template events, simulated contact reordering, partial lift, hide and remount. Host verification pending                                     |
+| [Mpx](#mpx)                                                       | WeChat template syntax                                           | Template events, simulated contact reordering, partial lift, hide and remount. Host verification pending                                               |
+| [Douyin mini game](#douyin-mini-game-and-renderer-examples)       | Simulated tt touch API                                           | Pixel ratio mapping and listener cleanup on hide and resume. DevTools and device runs pending                                                          |
+| [Kuaishou mini program](#kuaishou-baidu-and-uni-app-x)            | KSML                                                             | Bundling, template bindings, contact replacement, hide and unload tested. Host runs pending                                                            |
+| [Baidu Smart Mini Program](#kuaishou-baidu-and-uni-app-x)         | SWAN                                                             | Bundling, template bindings, contact replacement, hide and unload tested. Host runs pending                                                            |
+| [Canvas, WebGL](#canvas-and-webgl)                                | WeChat mini game Canvas 2D, affine matrices                      | Simulator drawing, offset, pixel ratio, rotation, skew and inversion. WebGL triangle and reset tests                                                   |
+| [HarmonyOS ArkUI](#engine-input)                                  | ArkTS event mapping and ESM bridge                               | Simulated input passed. DevEco Studio compilation and device checks pending                                                                            |
+| [Phaser](#engine-input)                                           | Phaser 3.90.0, Chromium, Firefox, WebKit                         | Canvas mouse drag, CDP pinch, cancellation and scene shutdown passed                                                                                   |
+| [Cocos Creator](#engine-input)                                    | @cocos/creator-types 3.8.8                                       | Type checks and simulated UI nodes passed. Editor and device runs pending                                                                              |
+| [PixiJS](#douyin-mini-game-and-renderer-examples)                 | PixiJS 6.5.10 / Chromium, Firefox, WebKit                        | CSS and parent scaling, cancellation rollback and cleanup passed                                                                                       |
+| [Three.js](#douyin-mini-game-and-renderer-examples)               | Three.js 0.188.0 / Chromium, Firefox, WebKit                     | Rotation, camera zoom, rendered rollback and cleanup passed                                                                                            |
 
 Run `pnpm run example:h5` from the repository root and open the Vite URL ending in `/examples/h5/`. Tap inside the surface to read coordinates relative to its top left. See [benchmarks](benchmarks.md) for timing and coverage.
+
+## WeChat Mini Program WebView {#wechat-webview}
+
+Run `pnpm run example:wechat`. Host both files from `examples/wechat/dist/webview/` on a configured HTTPS business domain. Set `WECHAT_WEBVIEW_URL` to the full page URL, rebuild and open the WebView example from the mini program home page. An empty URL shows setup instructions. A load error displays a domain check prompt.
+
+The H5 page binds DOM input directly. Chromium, Firefox and WebKit checks cover taps, page cache restoration and teardown on exit. Run `pnpm run test:packages` to check the bundle, page registration and error handling. The template check uses `WECHAT_WCC` first, then looks for the WeChat DevTools compiler on macOS and Windows. The WeChat simulator (base library 3.18.1) displayed setup instructions for an empty URL. Loading from a business domain remains pending.
+
+The same simulator verified Skyline startup, long press and drag snapping. After a horizontal drag of 75 px, the component emitted `settle` at `x = 80`, `y = 0`.
 
 ## Reproduce in WeChat DevTools
 
@@ -71,6 +96,8 @@ These results cover the WeChat mini program target. Check other build targets, s
 ## Alipay, Douyin and Mpx
 
 Import `page` below and call `Page(page)` in Alipay and Douyin page scripts. The Mpx sample uses WeChat template syntax. Each page owns its session. Forward milliseconds, active touches and changed touches as described in the [event contract](../packages/miniprogram.md).
+
+Run `pnpm run example:platforms` and import `examples/platforms/dist/alipay` and `examples/platforms/dist/douyin` into the respective developer tools. Drag on the page and check the cumulative displacement in the console.
 
 ### Alipay AXML
 
@@ -218,4 +245,59 @@ Chromium CDP touch input verifies vertical page movement, browser viewport zoom 
 
 Workspace archives publish ESM. CommonJS scripts on Node.js 22.24.0, 24.24.0 and 26.15.1 loaded the root entry, `one-touch/miniprogram` and `one-touch/devtools` using `require()`. Disabling synchronous ESM loading with `--no-experimental-require-module` produced `ERR_REQUIRE_ESM` for the root entry. Hosts with dynamic import support can use `const { createGesture } = await import('one-touch')` inside an async initializer.
 
-Run `pnpm run test:packages --disableConsoleIntercept` to repeat the offline installation and loading checks on your Node.js version. Mini program builds and simulator runs are tracked separately. Kuaishou and Baidu tests run generated JavaScript in a Node.js VM and check template event names, instance isolation, hide, cancellation, re-entry and unload. The uni-app x WebView replay checks that pan frames display cumulative displacement and cancellation restores the phase and center. Runs in Kuaishou and Baidu developer tools and the native uni-app x runtime are pending.
+Run `pnpm run test:packages --disableConsoleIntercept` to repeat the offline installation and loading checks on your Node.js version. Mini program builds and simulator runs are tracked separately. Alipay, Douyin, Kuaishou and Baidu tests run generated JavaScript in a Node.js VM and check template event names, instance isolation, hide, cancellation, re-entry and unload. The uni-app x WebView replay checks that pan frames display cumulative displacement and cancellation restores the phase and center. Runs in Kuaishou and Baidu developer tools and the native uni-app x runtime are pending.
+
+## ArkUI, Phaser and Cocos Creator {#engine-input}
+
+Each example uses an existing session with independent contacts per surface. Run `pnpm run build` and `node examples/buildPlatforms.ts` to populate `examples/platforms/dist/`. Run `pnpm run test:unit --run examples/platforms` for event mapping, cancellation and teardown.
+
+### HarmonyOS ArkUI
+
+Copy `Index.ets`, `input.ets`, `gesture.js` and `gesture.d.ts` together from the generated `arkui/` directory into the ArkUI pages directory and register the page. [onTouch](https://gitee.com/openharmony/docs/blob/master/en/application-dev/reference/apis-arkui/arkui-ts/ts-universal-events-touch.md) provides component-local coordinates in vp. The page maps named phases and copies only contact IDs and coordinates. The bridge converts nanoseconds to milliseconds and excludes lifted IDs from active contacts while retaining their release positions. Page hide cancels the session and component removal destroys it. Automated checks execute the type-stripped mapping function and bundled JavaScript. ArkTS page compilation remains pending.
+
+### Phaser
+
+Subscribe through the [Scene input plugin](https://docs.phaser.io/api-documentation/3.88.2/namespace/input-events). The example uses game coordinates `x/y` and tracks pointer IDs. Configure `input.activePointers` for multiple touches. A release outside the canvas ends a contact. `wasCanceled`, pause, sleep and blur cancel the session. Scene shutdown and destruction detach the listeners. For early removal call `binding.dispose()` before `gesture.destroy()`.
+
+Copy `dist/phaser.js` from Phaser 3.90.0 next to the generated `phaser.html` and serve the directory over local HTTP. Drag the disk, pinch and cancel a touch to check displacement, scaling and rollback. The page imports `createGesture` and `bindPhaserScene` from `engines.js`.
+
+For automated checks, place the same file at `examples/h5/public/engines.local/phaser.js` and run `pnpm run test:e2e -g Phaser`. All three browsers check dragging and cancellation on blur. Chromium CDP also checks pinch and touch cancellation.
+
+### Cocos Creator
+
+Copy `examples/platforms/engines.ts` into a TypeScript project resolving `one-touch`, or use the generated `engines.js`. Bind a [UI node](https://docs.cocos.com/creator/3.8/manual/en/engine/event/event-node.html) with a `UITransform`. Read the current `event.touch` ID and `getUILocation()` to exclude contacts from other nodes. This full-screen example converts a bottom-left origin to positive Y down. Use `mapPoint` to account for viewport offsets.
+
+```ts
+import { Node, view } from 'cc'
+import { bindCocosNode, createGesture } from './engines'
+
+export function mountInput(node: Node) {
+  const gesture = createGesture({
+    onPan: event => console.log(event.movement),
+  })
+  const binding = bindCocosNode(
+    node,
+    Node.EventType,
+    gesture,
+    () => view.getVisibleSize().height,
+  )
+  return () => {
+    binding.dispose()
+    gesture.destroy()
+  }
+}
+```
+
+Save the result of `mountInput(this.node)` in `onEnable` and call it in `onDisable`. Rebind when the component becomes active again.
+
+## Douyin Mini Game and renderer examples
+
+Run `pnpm run example:platforms` and import `examples/platforms/dist/douyin-game` as a game in Douyin DevTools. The entry uses global listeners including [tt.onTouchStart](https://developer.open-douyin.com/docs/resource/zh-CN/mini-game/develop/api/javascript-api/foundation/system/click-event/tt-on-touch-start). Tap, hold or drag to see feedback on the canvas. Hiding removes touch listeners. On resume the game reuses the canvas, reads the new dimensions and pixel ratio, and reinstalls listeners. A simulated host checks pixel ratio mapping and repeated shows. DevTools and device tests are pending.
+
+In `examples/vanilla/renderers.ts`, call `mountPixiDrag(app.view, app.screen, sprite, render)` for parent-local dragging with cancellation rollback. Call `mountThreeControls(renderer.domElement, mesh, camera, render)` for object rotation and pinch zoom. Keep rendering in the host and call the returned cleanup on unmount. Cancellation restores the initial rotation or camera projection for that gesture.
+
+Save the PixiJS 6.5.10 browser build as `examples/h5/public/engines.local/pixi.js`. Copy `build/three.module.js` and `build/three.core.js` from Three.js 0.188.0 into the same directory. Run `pnpm run example:h5` and open `/examples/h5/renderers.html`. Run `pnpm run test:e2e renderers.spec.ts` for both input modes. Tests skip engines whose entry files are absent.
+
+## React Native
+
+The opt-in `createLongPressZoom` and `createMultiFingerTransform` recognizers are implemented. [React Native](../packages/react-native.md) passed simulated touch and React lifecycle tests. Scroll conflicts and interruption on iOS and Android devices remain open.

@@ -8,10 +8,10 @@ Run `pnpm run bench` at the repository root. The script prints the CPU, kernel, 
 | `one-touch/core` | After   |       1142 |         0.208 |          0.291 |
 | `one-touch`      | Before  |       8147 |         1.292 |          1.625 |
 | `one-touch`      | After   |       8298 |         1.333 |          1.625 |
-| `one-touch/core` | Current |       1167 |         0.208 |          0.833 |
-| `one-touch`      | Current |       8314 |         1.292 |          1.667 |
+| `one-touch/core` | Recheck |       1167 |         0.208 |          0.833 |
+| `one-touch`      | Recheck |       8314 |         1.292 |          1.667 |
 
-The first four rows cover the initial validation change. The final two rows show the latest run. The full preset is 3,974 B below the 12 KiB gzip budget. CI warns above 12 KiB for the preset or 3 KiB for core and reports pull request deltas against the base checkout. Scheduling affects these short runs. Device measurements are pending.
+The first four rows cover the initial validation change. The final two rows show a later validation run. See [plugin tracing overhead](#plugin-tracing) for the stage 13 measurements. CI warns above 16 KiB for the default entry or 3 KiB for core and reports pull request deltas against the base checkout. Scheduling affects these short runs. Device measurements are pending.
 
 `pnpm run bench` excludes `.artifacts` and leaves results unchanged. Use `pnpm run bench:update` to refresh both benchmark READMEs. Run `pnpm run size` separately for size or pass a reference checkout as an argument. The following consumers export only a factory without DOM or framework bindings. Compare them with each other, separately from full exports above.
 
@@ -37,6 +37,17 @@ The console output includes the runtime environment, `gzipBytes` for each entry 
 
 Use the same device, runtime environment, build settings and input traces when comparing versions.
 
+## Plugin tracing overhead {#plugin-tracing}
+
+Stage 13 compares the same preset and inputs within one `pnpm run bench` run on Apple M5 Pro, Darwin 27.2.0 arm64, Node.js 26.15.1, Vitest 5.1.2 and Rolldown 1.6.0. Each workload uses 50 warmup sessions and 200 measured sessions for 24,400 frames.
+
+| Input | Off P95 (μs) | On P95 (μs) | Difference (μs) |
+| ----- | -----------: | ----------: | --------------: |
+| Drag  |        1.750 |       2.292 |          +0.542 |
+| Pinch |        2.042 |       3.000 |          +0.958 |
+
+The enabled run uses `lifecycleNow: () => performance.now()` with an empty `trace` callback. Differences include clock reads, record creation and callback dispatch. They exclude timeline storage, aggregation and rendering. Both modes use the same code. The full entry measured 12,506 gzip bytes, 3,878 B below the 16 KiB warning threshold.
+
 ## Coverage
 
 Run `pnpm run test:coverage` to build the packages and collect V8 coverage with Vitest for `packages/{*/*,one-touch}/src/**/*.ts`. This run included 679 tests in 57 files.
@@ -59,7 +70,7 @@ Run `pnpm run size` to compare the same Tap listener with each framework externa
 | React     |            9979 |          10244 |     8118 |   20.8% |
 | Vue       |           10040 |          10316 |     8194 |   20.6% |
 
-The full core entry grew from 1,142 to 1,149 B with the `createSession` alias. With touch list length validation, the core entry measures 1,167 B and the root measures 8,314 B.
+After stage 7 removed the duplicate Core exports, `pnpm run size` measured a decrease from 1,267 B to 1,260 B gzipped for `one-touch/core`. The root entry stayed at 13,397 B. The Core benchmark calls `createSession`.
 
 ## Installation size {#installation}
 

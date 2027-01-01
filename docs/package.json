@@ -8,9 +8,14 @@
     "preview": "vitepress preview"
   },
   "devDependencies": {
-    "@iconify-json/lucide": "catalog:",
+    "@lucide/vue": "catalog:",
+    "@tailwindcss/vite": "catalog:",
     "@vueuse/core": "catalog:",
-    "unocss": "catalog:",
+    "class-variance-authority": "catalog:",
+    "clsx": "catalog:",
+    "reka-ui": "catalog:",
+    "tailwind-merge": "catalog:",
+    "tailwindcss": "catalog:",
     "vitepress": "catalog:"
   }
 }

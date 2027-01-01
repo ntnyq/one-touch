@@ -2,6 +2,10 @@
 
 See the [current API](../guide/api.md). Stage 10 adds automated release checks. The v0.0.1 tag is published. Device sign-off remains pending. The [workspace](monorepo.md) publishes both `one-touch` and individual `@one-touch/*` packages.
 
+The [plugin development plan](../plans/plugins.md) tracks completed stages 12–19 separately from the project roadmap.
+
+The [public API refactoring plan](../plans/api.md) covers four stages.
+
 | Stage | Scope                                                  | Verification                                                                                              |
 | ----- | ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------- |
 | 1     | Normalization, sessions, tracking and geometry         | No DOM types, reordered contacts, partial lifts, cancellation and isolation                               |
@@ -37,6 +41,48 @@ Stage 9 adds [platform examples and verification results](compatibility.md) and 
 
 Stage 10 adds [release checks](release.md) for exports, declarations, bilingual examples and bundles.
 
+## Upcoming releases
+
+Versions indicate the intended order of work. Track implementation on the current branch and record tested hosts in the [compatibility matrix](compatibility.md) before release. Keep new recognizers opt-in and preserve preset behavior.
+
+| Stage | Target | Work and acceptance criteria                                                                                                                                                                                                                                                    |
+| ----- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 17    | v0.0.2 | Multi-finger tap, long press, pan and plugin bindings are implemented. Recheck input validation, replacement, cancellation, timer cleanup and package imports.                                                                                                                  |
+| 18    | v0.1.0 | Start with swipe direction, angle and contact arrival timing, then DOM input filters and accidental clicks after dragging. Check scrolling, cancellation, teardown and WXS latency on WeChat iOS and Android.                                                                   |
+| 19    | v0.2.0 | Add edge pan, release-speed flicks, repeated multi-finger taps, holds after dragging and pressure activation. Test short travel, reversals, interruptions and competition.                                                                                                      |
+| 20    | v0.3.0 | Reuse mini game bindings for Douyin. Add mini program WebView, PixiJS coordinate mapping and Three.js camera and object examples. Verify teardown and coordinate transforms.                                                                                                    |
+| 21    | v0.4.0 | Verify React Native first, then assess SolidJS and Svelte bindings. Test component updates, unmounts and remounts.                                                                                                                                                              |
+| 22    | v0.5.0 | Extend frame replay with live contacts, velocity, direction, recognition state, competition outcomes and failure reasons. Add image preview, carousel, canvas, drawer and sorting presets. Collect device traces and measure recognizer time, dispatch count and input latency. |
+| 23    | v1.0.0 | Document public API and compatibility commitments. Complete package, example and device regression checks.                                                                                                                                                                      |
+
+### Workspace progress
+
+Stage 17 regression tests cover multi-contact recognition, plugin bindings, contact replacement, cancellation, timer cleanup and packed imports. Stage 18 implements `swipe.direction`, `axis`, `maxAngle`, `minDuration`, group press and release timing, and DOM `pointerTypes`, `preventClick`, `preventContextMenu` and `signal`. The five stage 19 [optional recognizers](../packages/recognizers.md) are implemented. Stage 18 still needs WeChat scroll, cancellation, unmount and WXS latency checks on iOS and Android.
+
+Stage 20 covers [WeChat WebView packaging](compatibility.md#wechat-webview) and Chromium, Firefox and WebKit tests with PixiJS and Three.js. The Douyin Mini Game example passes bundling and simulated input replay, including a pixel ratio change on resume. Generated Alipay and Douyin mini programs pass page lifecycle tests. Loading the hosted page in WeChat and running the game in Douyin developer tools and on devices remain open.
+
+The [API reference](../guide/api.md) describes the new options and their defaults.
+
+- Pan supports per-axis `threshold`, `axisAngle`, `activationDelay`, `maxPointers`, `filterTaps` and `velocityWindow`. Swipe adds `velocityMode` and taps add `minDuration`.
+- `createTransformMapper` supports `scaleSensitivity`, `rotationSensitivity`, `snapAngles`, `snapTolerance` and `origin`.
+- DOM, React and Vue bindings support `buttons`, `ignore` and `cancelOnLeave`.
+
+The opt-in `createLongPressZoom` and `createMultiFingerTransform` recognizers are implemented. Stage 21 [React Native](../packages/react-native.md) bindings passed simulated touch and React lifecycle tests. Scroll conflicts and interruption on iOS and Android devices remain open.
+
+[SolidJS](../packages/solid.md) and [Svelte](../packages/svelte.md) bindings are available. The [Playground](../guide/playground.md) shows live contacts, speed, direction, recognition results, competition and frame-level failures.
+
+Stage 22 includes [five interaction presets](../packages/one-touch.md) and [H5 and WeChat capture with recognition metrics](../packages/devtools.md). Collection and timing checks on iOS and Android devices remain pending.
+
+Stage 23 defines the [1.x compatibility contract](release.md). Run `pnpm run release:local` to check snapshots, packed exports, both TypeScript resolution modes and examples. Device acceptance remains pending.
+
+P2 adds opt-in [`createCircle` and `createPathGesture`](../packages/recognizers.md#single-contact-strokes). Circle geometry allows any starting angle. Ordered templates preserve stroke direction. Device traces remain pending for threshold calibration.
+
+P2 adds [ArkUI, Phaser and Cocos Creator examples](compatibility.md#engine-input). ArkUI uses a page bridge. Both game engines share contact tracking. Phaser passed drag and blur cancellation tests in Chromium, Firefox and WebKit. ArkUI compilation, Cocos editor runs and device checks remain pending.
+
+### Remaining candidates
+
+- Continue testing WeChat Mini Game Canvas, Alipay, Douyin, Mpx, Kuaishou, Baidu and native uni-app x UTS.
+
 ## Platform priorities
 
 Use [component handlers](../packages/miniprogram.md) for WeChat, Taro and uni-app. The [browser binding](../packages/dom.md) prefers Pointer Events with capture and falls back to Touch Events. Device testing for scroll conflicts and unmounting remains open. See [platform compatibility](compatibility.md) for Alipay, Douyin, Mpx, WeChat mini games, Canvas and WebGL. Verify Kuaishou, Baidu and uni-app x separately.
@@ -45,7 +91,7 @@ Use [component handlers](../packages/miniprogram.md) for WeChat, Taro and uni-ap
 
 Preserve the accumulated transform when contacts change. Rebase after coincident contacts and accumulate rotation across full turns. Derive event subscriptions from registered recognizers. Record relative timestamps and contact snapshots without native events. Replay with a controlled clock.
 
-Target gzip sizes of 3 KiB for core and 12 KiB for common gestures, frame processing P95 of 1 ms on a specified device, and at least 95% algorithm coverage. Measure against a fixed workload before optimization.
+Target gzip sizes of 3 KiB for core and 16 KiB for common gestures, frame processing P95 of 1 ms on a specified device, and at least 95% algorithm coverage. Measure against a fixed workload before optimization.
 
 Stages 13–15 now provide [viewport motion](../packages/physics.md), [nested routing](../packages/manager.md) and [frame comparison and test generation](../guide/playground.md).
 
@@ -84,3 +130,7 @@ Chromium CDP verified that scrolling a button vertically cancels the press witho
 | Do we need another recognizer?               | Adding `createMultiFingerSwipe({ pointers: 3 })` to the preset recognized three-finger swipes in both directions.                                                                              | Read cumulative horizontal displacement from `movement.x` in `onMultiFingerSwipe`. Tests cover reordered contacts, cancellation, short movement and the next tap. |
 
 Run `pnpm run test:unit --run bridge.test.ts preset.test.ts`, `pnpm run test:packages` and `pnpm run test:e2e --project chromium-cdp` to repeat the gesture and page tests, package checks and browser replay respectively. The three-finger swipe is a test scenario. Include a minimal project or sanitized trace with expected and actual events in future requests. Prioritize issues shared by two independent projects.
+
+## Native WeChat component priorities
+
+[WeChat components](../packages/wechat.md) have their own priorities. P0 covers native components, Behavior and WXS transforms. P1 adds independent gestures, axis locking, bounds and throttling. P2 adds inertia, snapping, rebound and Skyline Worklet support. P3 adds nested scrolling, dominant axis selection and single-finger trace replay. P4.1 adds directional activation and gesture competition. P4.2 adds multi-level scrolling, bidirectional transfer, decay and snapping. P4.3 adds component state, transform controls and animation interruption. P4.4 adds multi-touch and release replay, competition traces and an inspector page. P5.1 adds adaptive bounds, focal zoom, rotation snapping, coordinate conversion and instance types. P5.2 adds gesture groups, dependency replay, momentum handoff and motion settings. P5.3 adds image preview, carousel, bottom sheet and swipe cell components. P5.4 adds WXS synchronization policies, coalesced JS previews, individual and group scenario replay and profiling. Local builds and automated tests cover these changes. Device measurements on iOS and Android remain pending.

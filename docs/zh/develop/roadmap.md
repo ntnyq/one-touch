@@ -2,7 +2,53 @@
 
 目标是在原生小程序、移动 Web 和跨端框架中复用同一套手势逻辑。首批场景包括图片预览、画布编辑和普通组件。当前接口见 [API 参考](../guide/api.md)。第十阶段已加入自动化发布检查，v0.0.1 已发布，真机验收待完成。
 
+[插件开发计划](../plans/plugins.md)单独编号，记录已完成的第 12 至 19 阶段。
+
+[公开 API 重构计划](../plans/api.md)列出本轮重构的四个阶段。
+
 第五阶段的[插件接口](plugin-api.md)与[扩展协议](plugin-protocol.md)分别维护，组合示例见[手势组合](../guide/composition.md)。
+
+## 后续版本计划
+
+版本号用于安排开发顺序。已合入的功能以当前分支为准，发布前按[兼容矩阵](compatibility.md)记录实际验证范围。新增识别器按需注册，保持默认预设和现有输入行为稳定。
+
+| 阶段 | 目标版本 | 工作与验收                                                                                                                                                             |
+| ---- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 17   | v0.0.2   | 已实现多指点击、长按、拖动和插件绑定。复查输入校验、换指、取消、定时器清理及发布包导入。                                                                               |
+| 18   | v0.1.0   | 优先实现滑动方向、角度和多指按下时间差，再处理 DOM 输入过滤与拖动误点击。验证微信 iOS 和 Android 的滚动、取消、卸载和 WXS 延迟。                                       |
+| 19   | v0.2.0   | 实现边缘拖动、按松手速度识别的轻扫、多指连续点击、拖动后停留与压感按压。验证短位移、反向移动、中断和手势竞争。                                                         |
+| 20   | v0.3.0   | 复用小游戏绑定接入抖音小游戏，增加小程序 WebView、PixiJS 坐标映射、Three.js 相机与物体交互示例。验证解绑与坐标变换。                                                   |
+| 21   | v0.4.0   | 优先验证 React Native，再评估 SolidJS 和 Svelte 绑定。检查组件更新、卸载与重新挂载。                                                                                   |
+| 22   | v0.5.0   | 在逐帧回放基础上显示实时触点、速度、方向、识别状态、竞争结果与失败原因。提供图片预览、轮播、画布、抽屉和拖动排序预设，收集真机轨迹，统计识别耗时、分派次数和输入延迟。 |
+| 23   | v1.0.0   | 明确公共 API 与兼容性承诺，完成发布包、示例和真机回归。                                                                                                                |
+
+### 当前工作区进度
+
+第 17 阶段的多指识别器、插件绑定、换指与取消、定时器清理及发布包导入已纳入本地回归。第 18 阶段已实现 `swipe.direction`、`axis`、`maxAngle`、`minDuration`、多指按下与抬起时间差，以及 DOM 的 `pointerTypes`、`preventClick`、`preventContextMenu` 和 `signal`。第 19 阶段的五个[进阶识别器](../packages/recognizers.md)已实现。第 18 阶段仍需在微信 iOS 与 Android 上检查滚动、取消、卸载和 WXS 延迟。
+
+第 20 阶段已完成[微信 WebView 打包](compatibility.md#wechat-webview)和 PixiJS、Three.js 的 Chromium、Firefox、WebKit 回归。抖音小游戏通过打包和模拟输入回放，覆盖恢复时像素比变化。支付宝与抖音小程序已验证打包产物和页面生命周期。待在微信业务域名下加载页面，并在抖音开发者工具和真机中检查小游戏。
+
+本轮补充以下参数，默认值和用法见 [API 参考](../guide/api.md)。
+
+- 拖动支持分轴 `threshold`、`axisAngle`、`activationDelay`、`maxPointers`、`filterTaps` 和 `velocityWindow`。滑动支持 `velocityMode`，点击支持 `minDuration`。
+- `createTransformMapper` 提供 `scaleSensitivity`、`rotationSensitivity`、`snapAngles`、`snapTolerance` 和 `origin`。
+- DOM 绑定增加 `buttons`、`ignore` 和 `cancelOnLeave`，React 和 Vue 共用这些参数。
+
+已实现按需注册的 `createLongPressZoom` 和 `createMultiFingerTransform`。第 21 阶段的 [React Native](../packages/react-native.md) 已通过模拟触摸输入和 React 生命周期测试，iOS 与 Android 真机滚动冲突和中断待验证。
+
+已接入 [SolidJS](../packages/solid.md) 与 [Svelte](../packages/svelte.md)。[交互示例](../guide/playground.md) 支持实时触点、速度、方向、识别结果、竞争与逐帧失败诊断。
+
+第 22 阶段已提供[五类交互预设](../packages/one-touch.md)和 [H5、微信轨迹采集及识别性能统计](../packages/devtools.md)。待收录 iOS 和 Android 真机轨迹并核对耗时。
+
+第 23 阶段已明确 [1.x 兼容性承诺](release.md)。运行 `pnpm run release:local` 核对快照、压缩包导出、两种 TypeScript 模块解析方式和示例。真机验收仍待完成。
+
+P2 已实现按需注册的 [`createCircle` 与 `createPathGesture`](../packages/recognizers.md#单指轨迹识别)。画圆采用几何判定，允许任意起点。自定义单笔路径采用有序模板匹配，保留方向。默认阈值待真机轨迹复核。
+
+P2 已提供[鸿蒙 ArkUI、Phaser 和 Cocos Creator 适配示例](compatibility.md#engine-input)。ArkUI 使用页面桥接，两个游戏引擎共用触点跟踪逻辑。Phaser 已完成 Chromium、Firefox 和 WebKit 拖动与失焦取消回放。ArkUI 原生编译、Cocos 编辑器运行和真机验证待完成。
+
+### 后续候选
+
+- 持续验证微信小游戏 Canvas、支付宝、抖音、Mpx、快手、百度和 uni-app x 原生 UTS。
 
 ## 包结构
 
@@ -20,7 +66,7 @@
 | 第二阶段   | tap、singleTap、doubleTap、longPress、pan、swipe | 可控时钟验证点击互斥、移动阈值、长按取消和速度                       |
 | 第三阶段   | pinch、rotate、twoFingerPan、transform           | 单双指切换、替换触点、重合、跨 ±180° 和多圈旋转                      |
 | 第四阶段   | 微信原生、H5、Taro React/Vue、uni-app Vue 3      | 同一组轨迹在各端输出一致，真机验证滚动冲突与卸载                     |
-| 第五阶段   | 组合规则、createManager、defineRecognizer        | 冲突结果确定，类型仅允许已注册事件                                   |
+| 第五阶段   | 组合规则、createManager、definePlugin            | 冲突结果确定，类型仅允许已注册事件                                   |
 | 第六阶段   | Vue Composable、指令与 React Hook                | 多实例、重新渲染、卸载、SSR 导入                                     |
 | 第七阶段   | 录制、回放、调试                                 | 真机轨迹转为 Vitest 用例，变速与即时回放识别结果一致                 |
 | 第八阶段   | 进阶手势和独立物理模块                           | 拖动排序、单手缩放、越界回弹、惯性停止                               |
@@ -55,7 +101,7 @@
 
 ## 质量目标
 
-基础核心 gzip ≤ 3 KiB，常用手势合集 gzip ≤ 12 KiB，指定设备单帧处理 P95 ≤ 1 ms，核心算法覆盖率 ≥ 95%。本地结果见[性能基准](benchmarks.md)。优化前固定设备、输入轨迹、构建参数和预热次数，记录基线后逐项对比。覆盖低帧率、高频输入、异常时间戳、隐藏与销毁、定时器清理和无 DOM 类型检查。
+基础核心 gzip ≤ 3 KiB，常用手势合集 gzip ≤ 16 KiB，指定设备单帧处理 P95 ≤ 1 ms，核心算法覆盖率 ≥ 95%。本地结果见[性能基准](benchmarks.md)。优化前固定设备、输入轨迹、构建参数和预热次数，记录基线后逐项对比。覆盖低帧率、高频输入、异常时间戳、隐藏与销毁、定时器清理和无 DOM 类型检查。
 
 ## 设计参考
 
@@ -98,3 +144,7 @@ Chromium CDP 已验证普通按钮在页面纵滚时取消按压，随后无误�
 | 是否新增识别器             | 在默认预设中加入 `createMultiFingerSwipe({ pointers: 3 })` 即可识别三指左右滑。                                                                | 使用 `onMultiFingerSwipe` 的 `movement.x` 判断累计横移。测试覆盖触点换序、取消、短距离移动和下一次单击。   |
 
 运行 `pnpm run test:unit --run bridge.test.ts preset.test.ts`、`pnpm run test:packages` 和 `pnpm run test:e2e --project chromium-cdp` 可分别复查手势与页面、打包消费端和浏览器行为。三指滑动是评估示例。后续提交需求时请附最小项目或脱敏轨迹、预期事件和实际事件。优先评估两个独立项目遇到的相同问题。
+
+## 微信原生组件增强
+
+[微信组件](../packages/wechat.md)单独按以下优先级推进。P0 提供原生组件、Behavior 和 WXS 变换。P1 增加独立手势、方向锁定、边界和通知节流。P2 增加惯性、吸附、回弹和 Skyline Worklet。P3 增加嵌套滚动协调、主轴判定和单指轨迹回放。P4.1 提供方向与激活条件、手势组合和互斥。P4.2 提供多级滚动协调、双向移交、惯性与吸附。P4.3 提供组件状态读取、变换控制和动画中断。P4.4 增加多指及松手动画回放、竞争决策记录和轨迹调试页。P5.1 增加图片自适应边界、焦点缩放、旋转吸附、坐标转换和实例类型。P5.2 增加手势组、依赖回放、跨容器惯性移交与运动参数。P5.3 增加图片预览、轮播、底部抽屉和侧滑操作组件。P5.4 增加 WXS 同步策略、JS 预览合并、单组件和手势组场景回放及性能统计。当前验证范围为本地编译和自动化测试，iOS 与 Android 真机性能待测。

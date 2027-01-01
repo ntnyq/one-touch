@@ -27,7 +27,12 @@ export function mountPreview(frame: HTMLElement, image: HTMLElement) {
       y: center.y - top - height / 2,
     }
 
-    render(viewport.zoom(viewport.getState().scale * deltaScale, pivot, delta))
+    render(
+      viewport.zoom(viewport.getState().scale * deltaScale, {
+        pivot,
+        delta,
+      }),
+    )
   }
 
   const gesture = createGesture({

@@ -4,21 +4,46 @@
 
 CI 分别在 React 18 和 19 下检查类型、Hook、服务端渲染和集成示例。工作区默认使用 `react19` 版本目录，两组任务中的 Taro React 示例均使用 `react18` 版本目录。
 
-| 平台              | 环境或依赖版本                                                        | 验证范围                                                                     |
-| ----------------- | --------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| H5                | Chromium 161.0.8219.4、Firefox 162.0.1、WebKit 27.2                   | 点击、拖动、pagehide 后恢复或解绑。Chromium CDP 另测原生滚动、取消与视口缩放 |
-| Vue 与 React      | Vue 3.5.48、React 19.3.1、happy-dom 20.14.6                           | 组件更新、坐标映射、卸载                                                     |
-| 微信小程序        | 开发者工具 2.02.2612020、基础库 3.18.3、miniprogram-api-typings 4.1.3 | 模拟器编译、点击、长按、滚动、重启，注入换指与隐藏事件                       |
-| 微信小游戏        | 开发者工具 2.02.2612020、基础库 3.18.3、minigame-api-typings 3.8.24   | 模拟器 Canvas 2D 点击、拖动、长按，自动测试验证解绑                          |
-| Taro React        | Taro 4.3.3、Vite 4.5.14、React 18.3.1                                 | weapp 编译、JSX 类型检查、微信模拟器点击、长按与重启                         |
-| Taro Vue          | Taro 4.3.3、Vite 4.5.14、Vue 3.5.48                                   | weapp 编译、微信模拟器点击、长按与重启                                       |
-| uni-app Vue 3     | uni-app 5.39、Vite 5.2.8、Vue 3.4.21                                  | mp-weixin 编译、微信模拟器点击、长按与重启                                   |
-| 支付宝、抖音、Mpx | 宿主和框架版本待记录                                                  | 模板事件名、模拟触点换序、部分抬指、隐藏与卸载后重入                         |
-| Canvas、WebGL     | 微信小游戏 Canvas 2D、二维仿射矩阵                                    | 模拟器绘制、偏移、像素比、旋转、错切和逆变换，WebGL 三角形渲染与重置测试     |
-| 快手、百度        | KSML、SWAN                                                            | 已验证打包、模板绑定、换指、隐藏和卸载，待宿主运行                           |
-| uni-app x         | UTS 3.0.0-alpha-5040220261229001                                      | 触点模块已转译为 Kotlin 和 Swift，已测试 WebView 输入，待原生运行            |
+| 平台                                                              | 环境或依赖版本                                                        | 验证范围                                                                                                           |
+| ----------------------------------------------------------------- | --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| [H5](../packages/dom.md)                                          | Chromium 161.0.8219.4、Firefox 162.0.1、WebKit 27.2                   | 点击、拖动、pagehide 后恢复或解绑。Chromium CDP 另测原生滚动、取消与视口缩放                                       |
+| [桌面浏览器](../packages/dom.md)                                  | Playwright                                                            | 鼠标拖动、指针捕获、模拟触控笔输入和滚轮缩放                                                                       |
+| [React](../packages/react.md)                                     | React 19.3.1, happy-dom 20.14.6                                       | 严格模式、回调更新、坐标映射与卸载                                                                                 |
+| [React Native](../packages/react-native.md)                       | React 18 或 19、模拟触摸事件                                          | 已验证触摸处理与 React 生命周期，待验证 iOS 和 Android 真机滚动冲突与中断                                          |
+| [React Native Reanimated](../packages/react-native-reanimated.md) | React Native Gesture Handler + Reanimated                             | 已验证 Worklets 隔离执行和 Hermes 打包，待[真机性能测试](../packages/react-native-reanimated.md#ui-线程性能测试)。 |
+| [Vue](../packages/vue.md)                                         | Vue 3.5.48, happy-dom 20.14.6                                         | 组件更新、坐标映射、卸载与重新挂载                                                                                 |
+| [Angular](../packages/angular.md)                                 | @angular/core 20.3.36, 21.2.28, 22.3.4, happy-dom                     | 按压期间更新信号，销毁时移除监听器                                                                                 |
+| [SolidJS](../packages/solid.md)                                   | solid-js ^1.9.0, happy-dom                                            | 按压期间更新信号，销毁时移除监听器                                                                                 |
+| [Svelte](../packages/svelte.md)                                   | Svelte ^5.0.0, happy-dom                                              | 按压期间更新动作参数、销毁与重新挂载                                                                               |
+| [微信小程序](../packages/miniprogram.md#微信原生)                 | 开发者工具 2.02.2612020、基础库 3.18.3、miniprogram-api-typings 4.1.3 | 模拟器编译、点击、长按、滚动、重启，注入换指与隐藏事件                                                             |
+| [微信原生组件](../packages/wechat.md)                             | Behavior, WXS                                                         | 组件生命周期、打包后的模板与 wcc 编译 WXS                                                                          |
+| [微信小游戏](#微信小游戏)                                         | 开发者工具 2.02.2612020、基础库 3.18.3、minigame-api-typings 3.8.24   | 模拟器 Canvas 2D 点击、拖动、长按，自动测试验证解绑                                                                |
+| [Taro React](../packages/miniprogram.md#taro-react)               | Taro 4.3.3、Vite 4.5.14、React 18.3.1                                 | weapp 编译、JSX 类型检查、微信模拟器点击、长按与重启                                                               |
+| [Taro Vue](../packages/miniprogram.md#taro-vue)                   | Taro 4.3.3、Vite 4.5.14、Vue 3.5.48                                   | weapp 编译、微信模拟器点击、长按与重启                                                                             |
+| [uni-app Vue 3](../packages/miniprogram.md#uni-app-vue-3)         | uni-app 5.39、Vite 5.2.8、Vue 3.4.21                                  | mp-weixin 编译、微信模拟器点击、长按与重启                                                                         |
+| [uni-app x](../packages/miniprogram.md#uts)                       | UTS 3.0.0-alpha-5040220261229001                                      | 触点模块已转译为 Kotlin 和 Swift，已测试 WebView 输入，待原生运行                                                  |
+| [支付宝小程序](#支付宝-axml)                                      | AXML                                                                  | 已验证项目打包、模板事件、模拟换指、部分抬指、隐藏和重挂载，待宿主验证                                             |
+| [抖音小程序](#抖音-ttml)                                          | TTML                                                                  | 已验证项目打包、模板事件、模拟换指、部分抬指、隐藏和重挂载，待宿主验证                                             |
+| [Mpx](#mpx)                                                       | 微信模板语法                                                          | 已验证模板事件与模拟换指、部分抬指、隐藏和重挂载，待宿主验证                                                       |
+| [抖音小游戏](#抖音小游戏与渲染器示例)                             | 模拟 tt 触摸接口                                                      | 已验证像素比映射、隐藏时解绑和恢复时重新绑定，待开发者工具与真机验证                                               |
+| [快手小程序](#快手、百度与-uni-app-x)                             | KSML                                                                  | 已验证打包、模板绑定、换指、隐藏和卸载，待宿主运行                                                                 |
+| [百度智能小程序](#快手、百度与-uni-app-x)                         | SWAN                                                                  | 已验证打包、模板绑定、换指、隐藏和卸载，待宿主运行                                                                 |
+| [Canvas、WebGL](#canvas-和-webgl)                                 | 微信小游戏 Canvas 2D、二维仿射矩阵                                    | 模拟器绘制、偏移、像素比、旋转、错切和逆变换，WebGL 三角形渲染与重置测试                                           |
+| [鸿蒙 ArkUI](#engine-input)                                       | ArkTS 事件转换、ESM 桥接                                              | 模拟输入通过，待 DevEco Studio 编译和真机验证                                                                      |
+| [Phaser](#engine-input)                                           | Phaser 3.90.0、Chromium、Firefox、WebKit                              | Canvas 场景鼠标拖动、CDP 双指缩放、取消与场景停止通过                                                              |
+| [Cocos Creator](#engine-input)                                    | @cocos/creator-types 3.8.8                                            | 类型检查和模拟 UI 节点通过，待编辑器和真机验证                                                                     |
+| [PixiJS](#抖音小游戏与渲染器示例)                                 | PixiJS 6.5.10 / Chromium, Firefox, WebKit                             | CSS 与父容器缩放、取消回滚和解绑通过                                                                               |
+| [Three.js](#抖音小游戏与渲染器示例)                               | Three.js 0.188.0 / Chromium, Firefox, WebKit                          | 旋转、相机缩放、取消后画面恢复和解绑通过                                                                           |
 
 在仓库根目录执行 `pnpm run example:h5`，打开 Vite 输出的地址，路径为 `/examples/h5/`。点击区域内任意位置，输出相对区域左上角的坐标。对照[性能基准](benchmarks.md)查看处理时间和覆盖率。
+
+## 微信小程序 WebView {#wechat-webview}
+
+运行 `pnpm run example:wechat`。将 `examples/wechat/dist/webview/` 下的两个文件部署到已配置的 HTTPS 业务域名。将环境变量 `WECHAT_WEBVIEW_URL` 设为完整页面地址后重新构建，打开小程序首页的 WebView 手势示例。未配置地址时显示部署说明。加载失败时显示域名检查提示。
+
+H5 页面直接绑定 DOM 输入。Chromium、Firefox 和 WebKit 已验证生成页面的点击、从页面缓存恢复和退出解绑。运行 `pnpm run test:packages` 检查打包入口、页面注册和错误处理。模板编译测试优先使用 `WECHAT_WCC`，未设置或为空时自动查找 macOS 和 Windows 上的微信开发者工具编译器。微信模拟器（基础库 3.18.1）已验证空地址提示，业务域名加载待验证。
+
+同一模拟器已验证 Skyline 页面启动、长按和拖动吸附。横向拖动 75 px 后，组件触发 `settle` 并停在 `x = 80`、`y = 0`。
 
 ## 微信开发者工具复现步骤
 
@@ -71,6 +96,8 @@ uni-app 的 DCloud 依赖统一使用 `3.0.0-5030920261208003`。两个 Taro 项
 ## 支付宝、抖音与 Mpx
 
 支付宝和抖音的页面脚本导入下方的 `page`，调用 `Page(page)`。Mpx 示例使用微信模板语法。每个页面实例独立保存会话。事件需包含毫秒时间戳、活动触点及变化触点，详见[事件字段](../packages/miniprogram.md)。
+
+运行 `pnpm run example:platforms` 后，将 `examples/platforms/dist/alipay` 和 `examples/platforms/dist/douyin` 分别导入支付宝和抖音开发者工具。拖动页面并检查控制台输出的累计位移。
 
 ### 支付宝 AXML
 
@@ -218,4 +245,59 @@ Chromium CDP 触控输入验证页面纵滚、浏览器视口缩放和横滑操�
 
 当前工作区的发布包提供 ESM。Node.js 22.24.0、24.24.0 和 26.15.1 下的 CommonJS 脚本均能通过 `require()` 加载根入口、`one-touch/miniprogram` 和 `one-touch/devtools`。使用 `--no-experimental-require-module` 禁用同步加载 ESM 后，根入口返回 `ERR_REQUIRE_ESM`。支持动态导入的宿主可在异步初始化函数中使用 `const { createGesture } = await import('one-touch')`。
 
-运行 `pnpm run test:packages --disableConsoleIntercept` 复查当前 Node.js 的离线安装与加载。小程序构建和模拟器结果单独记录。快手与百度的页面回放在 Node.js 虚拟机中执行生成的 JavaScript，检查模板事件名、双实例隔离、隐藏、取消、重入和卸载。uni-app x 的 WebView 回放检查拖动帧显示累计位移，取消后恢复显示阶段与中心点。快手、百度开发者工具和 uni-app x 原生运行待验证。
+运行 `pnpm run test:packages --disableConsoleIntercept` 复查当前 Node.js 的离线安装与加载。小程序构建和模拟器结果单独记录。支付宝、抖音、快手与百度的页面回放在 Node.js 虚拟机中执行生成的 JavaScript，检查模板事件名、双实例隔离、隐藏、取消、重入和卸载。uni-app x 的 WebView 回放检查拖动帧显示累计位移，取消后恢复显示阶段与中心点。快手、百度开发者工具和 uni-app x 原生运行待验证。
+
+## 鸿蒙 ArkUI、Phaser 与 Cocos Creator {#engine-input}
+
+三个适配示例均使用现有会话接口，每个交互区域独立维护触点。运行 `pnpm run build` 和 `node examples/buildPlatforms.ts` 生成 `examples/platforms/dist/`。运行 `pnpm run test:unit --run examples/platforms` 回归事件转换、取消和解绑。
+
+### 鸿蒙 ArkUI
+
+将产物 `arkui/` 中的 `Index.ets`、`input.ets`、`gesture.js` 和 `gesture.d.ts` 一起放入 ArkUI 工程的页面目录，在页面配置中登记入口。[onTouch](https://gitee.com/openharmony/docs/blob/master/zh-cn/application-dev/reference/apis-arkui/arkui-ts/ts-universal-events-touch.md) 使用组件内的 vp 坐标。页面将 `TouchType` 映射到输入阶段，只复制触点 ID 和坐标。桥接模块将纳秒时间戳换算为毫秒，抬指时从活跃列表排除已松开的 ID，并保留松手坐标。隐藏页面取消会话，组件移除时销毁实例。自动化测试执行去除类型标注后的转换函数及打包的 JavaScript。ArkTS 页面编译另行验证。
+
+### Phaser
+
+在 [Scene 的输入插件](https://docs.phaser.io/api-documentation/3.88.2/namespace/input-events) 上订阅指针事件。使用画布游戏坐标 `x/y`，指针 ID 区分触点。配置 `input.activePointers` 以支持多指。画布外抬起按结束处理，`wasCanceled`、暂停、休眠或窗口失焦取消当前会话。场景关闭或销毁时自动解绑。手动提前移除时先调用 `binding.dispose()`，再调用 `gesture.destroy()`。
+
+将 Phaser 3.90.0 包的 `dist/phaser.js` 复制到生成的 `phaser.html` 同级目录，通过本地 HTTP 服务打开页面。拖动圆形、双指缩放并触发触摸取消，核对位移、倍率和取消回滚。示例从 `engines.js` 导入 `createGesture` 和 `bindPhaserScene`。
+
+自动回归使用 `examples/h5/public/engines.local/phaser.js`。放入同版本文件后运行 `pnpm run test:e2e -g Phaser`。三个浏览器均检查拖动和失焦取消，Chromium CDP 另检查双指缩放和触摸取消。
+
+### Cocos Creator
+
+将 `examples/platforms/engines.ts` 放入能解析 `one-touch` 的 TypeScript 工程，或使用生成的 `engines.js`。绑定具有 `UITransform` 的 [UI 节点](https://docs.cocos.com/creator/3.8/manual/zh/engine/event/event-node.html)。使用当前 `event.touch` 的 ID 和 `getUILocation()`，避免把其他节点的触点加入会话。下例适用于原点在左下角的全屏 UI，将 Y 轴转换为向下。视口存在偏移时，通过 `mapPoint` 校正原点。
+
+```ts
+import { Node, view } from 'cc'
+import { bindCocosNode, createGesture } from './engines'
+
+export function mountInput(node: Node) {
+  const gesture = createGesture({
+    onPan: event => console.log(event.movement),
+  })
+  const binding = bindCocosNode(
+    node,
+    Node.EventType,
+    gesture,
+    () => view.getVisibleSize().height,
+  )
+  return () => {
+    binding.dispose()
+    gesture.destroy()
+  }
+}
+```
+
+在组件的 `onEnable` 中保存 `mountInput(this.node)` 的返回值，`onDisable` 中调用它。重新启用时创建新绑定。
+
+## 抖音小游戏与渲染器示例
+
+运行 `pnpm run example:platforms`，将 `examples/platforms/dist/douyin-game` 作为小游戏目录导入抖音开发者工具。入口使用 [tt.onTouchStart](https://developer.open-douyin.com/docs/resource/zh-CN/mini-game/develop/api/javascript-api/foundation/system/click-event/tt-on-touch-start) 等全局监听。点击、长按或拖动后查看画布上的反馈。隐藏时移除触摸监听，恢复时复用原画布，重新读取窗口尺寸和像素比并注册监听。模拟宿主已验证像素比映射与重复显示，开发者工具和真机待验证。
+
+`examples/vanilla/renderers.ts` 提供两个绑定函数。PixiJS 使用 `mountPixiDrag(app.view, app.screen, sprite, render)` 将浏览器坐标换算到父容器，取消时恢复位置。Three.js 使用 `mountThreeControls(renderer.domElement, mesh, camera, render)` 旋转物体并通过双指缩放调整相机。应用负责渲染，卸载时调用返回的解绑函数。取消时恢复本次操作开始前的旋转或相机投影。
+
+将 PixiJS 6.5.10 的浏览器构建保存为 `examples/h5/public/engines.local/pixi.js`，将 Three.js 0.188.0 的 `build/three.module.js` 和 `build/three.core.js` 放入同一目录。运行 `pnpm run example:h5`，打开 `/examples/h5/renderers.html`。运行 `pnpm run test:e2e renderers.spec.ts` 复查两种输入。缺少引擎文件时跳过对应测试。
+
+## React Native
+
+已实现按需注册的 `createLongPressZoom` 和 `createMultiFingerTransform`。[React Native](../packages/react-native.md) 已通过模拟触摸输入和 React 生命周期测试，iOS 与 Android 真机滚动冲突和中断待验证。

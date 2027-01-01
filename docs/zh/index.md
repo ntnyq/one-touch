@@ -13,7 +13,7 @@ hero:
       link: /zh/guide/quick-start
     - theme: alt
       text: API 参考
-      link: /zh/guide/api
+      link: /zh/api/
     - theme: alt
       text: Playground
       link: /zh/guide/playground

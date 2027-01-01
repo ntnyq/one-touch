@@ -1,6 +1,16 @@
 # Release checks and compatibility
 
-All 14 libraries share one version. The [API reference](../guide/api.md) lists the root and subpaths. Use ESM imports and a resolver that reads package `exports`, such as TypeScript `NodeNext` or `Bundler`. Keep all direct `@one-touch/*` dependencies at the same version as `one-touch` so that plugin declarations and registrations share one type definition.
+All published workspace packages share one version. The [API reference](../guide/api.md) lists the root and subpaths. Use ESM imports and a resolver that reads package `exports`, such as TypeScript `NodeNext` or `Bundler`. Keep all direct `@one-touch/*` dependencies at the same version as `one-touch` so that plugin declarations and registrations share one type definition.
+
+## Compatibility in 1.x
+
+Starting with v1.0.0, the contract covers every published package’s public `exports` paths, named exports, type signatures, plugin extension protocol, documented defaults, event order and behavior on cancellation, reset and destruction. Source paths, generated chunk names and example internals are outside this contract. See the [compatibility matrix](compatibility.md) for host and device coverage.
+
+- Patch releases correct deviations from documented behavior. Release notes identify the affected inputs and event sequences before and after the fix.
+- Minor releases may add entry points, opt-in recognizers and optional parameters. Omitting new parameters preserves existing behavior. Mark deprecated APIs with `@deprecated`, show the replacement and keep existing calls working throughout 1.x.
+- Reserve removals, renames, narrower inputs, new required parameters, changes to documented defaults and higher minimum host versions for the next major release. Include migration examples.
+
+Release tests check `createSession` and `CoreGestureOptions` from both `one-touch/core` and `@one-touch/core`. They also verify that the root `createGesture` uses the default recognizers.
 
 ## Check a candidate
 
@@ -11,19 +21,19 @@ pnpm install --frozen-lockfile
 pnpm run release:check
 ```
 
-This checks formatting and lint, builds the libraries, checks types, runs unit and package tests, builds the docs and runs `pnpm run release:devices`. It leaves versions, tags and the registry unchanged.
+Run `pnpm run release:local` without device reports to check formatting, lint, types, builds, unit tests, packed packages, examples and the docs build. After these checks pass, `pnpm run release:check` also runs `pnpm run release:devices`. Both commands leave versions, tags and the registry unchanged.
 
-Run `pnpm run release:pack` to check runtime exports, examples and declarations against the same archives. After the checks pass, the script saves all 14 archives and a `SHA256SUMS` file in dependency order under `.artifacts/tarballs/`. Tag releases still build fresh archives.
+Run `pnpm run release:pack` to check runtime exports, examples and declarations against the same archives. After the checks pass, the script saves all archives and a `SHA256SUMS` file in dependency order under `.artifacts/tarballs/`. Tag releases still build fresh archives.
 
-| Check         | What it verifies                                                                                                                                                                                                                |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Archives      | pnpm packs the current build. Each archive contains both READMEs, the license and public entry points. Workspace dependencies resolve to the release version.                                                                   |
-| API           | The runtime names of all 27 entries match `packages/one-touch/tests/release/api.json`. Node loads the portable entries before linking the framework peers.                                                                      |
-| Declarations  | A consumer under `.artifacts/runs/run-*/.artifacts/release-types` uses the extracted packages with no path aliases and `skipLibCheck: false`. The portable project has only ES2023 types. The framework project adds DOM types. |
-| Examples      | Rolldown builds the vanilla, H5, WeChat page, mini game, shared platform page, Taro React, Taro Vue and uni-app examples. The vanilla assertions run against the bundle. Platform globals have separate TypeScript projects.    |
-| Documentation | Tests check both languages against exported names. TypeScript checks the README examples, including TSX and Vue setup scripts. Vue's SFC compiler checks the templates.                                                         |
+| Check         | What it verifies                                                                                                                                                                                                                                                                      |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Archives      | pnpm packs the current build. Each archive contains both READMEs, the license and public entry points. Workspace dependencies resolve to the release version.                                                                                                                         |
+| API           | tsnapi checks runtime exports and declarations for every entry against each package’s `__snapshots__/tsnapi/` files. Node loads the portable entries before linking the framework peers.                                                                                              |
+| Declarations  | A consumer under `.artifacts/runs/run-*/.artifacts/release-types` uses the extracted packages with no path aliases and `skipLibCheck: false`. Both `NodeNext` and `Bundler` check the same entries. The portable project has only ES2023 types. The framework project adds DOM types. |
+| Examples      | Rolldown builds the vanilla, H5, WeChat page, WeChat and Douyin mini games, shared platform page, Taro React, Taro Vue and uni-app examples. The vanilla assertions run against the bundle. Platform globals have separate TypeScript projects.                                       |
+| Documentation | Tests check both languages against exported names. TypeScript checks the README examples, including TSX and Vue setup scripts. Vue's SFC compiler checks the templates.                                                                                                               |
 
-For an intentional API change, review the exported values and types, update the baseline and both languages, and add a consumer regression test. Document any removed name, replacement import and change to observable behavior.
+For an intentional API change, run `pnpm run api:update` at the repository root. Review and commit the snapshot changes, update both languages and add a consumer regression test. For an approved breaking change, run `TSNAPI_ALLOW_BREAKING=1 pnpm run api:update`. Document any removed name, replacement import and change to observable behavior.
 
 The `pnpm run test:packages` command also runs the Taro and uni-app compilers and checks their WeChat output. Run [local simulator checks](compatibility.md) separately with `pnpm run test:simulator` after signing in to WeChat DevTools.
 

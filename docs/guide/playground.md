@@ -2,7 +2,7 @@
 layout: page
 sidebar: false
 title: Playground
-description: Try image zoom, carousel, drawer and swipe to delete. Replay traces, compare recognizer policies and export Vitest tests.
+description: Browse eight categories of interactive examples and developer tools. Explore gestures, editing, canvas transforms, motion, scrolling and plugins. Profile and replay input.
 ---
 
 <script setup>

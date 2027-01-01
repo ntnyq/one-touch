@@ -1,6 +1,26 @@
 # Quick start
 
-Try image preview, carousel, bottom drawer and swipe to delete in the [Playground](playground.md) with touch, mouse or buttons.
+Try image preview, carousel, bottom drawer and swipe to delete in the [Playground](playground.md) with touch, mouse or buttons. [Compare motion models](playground.md?scene=motion) with a single flick, [replay pen strokes](playground.md?scene=ink), [move photos between columns](playground.md?scene=board) or [crop an image](playground.md?scene=crop).
+
+Resize [split panes](playground.md?scene=split), adjust [rotary controls](playground.md?scene=dial), compare [path processing algorithms](playground.md?scene=processing), or explore bounce, decay and tracking in the [physics sandbox](playground.md?scene=sandbox).
+
+Explore [Pan intent and velocity](playground.md?scene=intent), [Coordinate mapping](playground.md?scene=coordinates), [Gesture configuration comparison](playground.md?scene=comparison), and [Plugin dependencies and lifecycle](playground.md?scene=lifecycle).
+
+Try [Stylus and pressure](playground.md?scene=stylus), [Infinite canvas](playground.md?scene=infinite), [Spatial queries and snapping](playground.md?scene=spatial), and [Accessible grid editor](playground.md?scene=grid).
+
+Explore [One-handed zoom](playground.md?scene=zoom), [Multi-finger shortcuts](playground.md?scene=shortcuts), [Continuous transforms](playground.md?scene=continuity), and [Browser input policies](playground.md?scene=browser).
+
+Swipe back with [edge navigation](playground.md?scene=edge), step through a [gesture test](playground.md?scene=bench), edit a postcard with [free transform](playground.md?scene=transform) or compare [dropzone hit tests](playground.md?scene=dropzone).
+
+Fly with the [virtual joystick](playground.md?scene=joystick), [reorder a long queue](playground.md?scene=sort), try [inertia handoff](playground.md?scene=nested) or navigate the [map](playground.md?scene=map) with a mouse or trackpad.
+
+Scroll the [station wheel](playground.md?scene=wheel), filter a [time range](playground.md?scene=range), compare [input adapters](playground.md?scene=adapters) or drive [SVG and Canvas](playground.md?scene=renderers) with one gesture.
+
+Try three fingers in the [gesture lab](playground.md?scene=advanced), scrub an [animation timeline](playground.md?scene=timeline), compare [path constraints](playground.md?scene=constraints) and measure recognition time in the [profiler](playground.md?scene=profiler).
+
+Try [nested gestures](playground.md?scene=nested) across a list and sheet, align layers in the [poster editor](playground.md?scene=poster), or inspect dependencies and adjust thresholds in the [plugin demo](playground.md?scene=plugin).
+
+Compare the events from one flick under [four composition rules](playground.md?scene=rules) or draw a [custom gesture template](playground.md?scene=path). Try a lasso on the [star chart](playground.md?scene=stars) or pan, zoom and rotate the [map](playground.md?scene=map).
 
 Use `useGesture` in [Vue](../packages/vue.md) or [React](../packages/react.md) for automatic cleanup on unmount. Bind an element ref in the browser or use `handlers` in mini programs.
 

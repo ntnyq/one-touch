@@ -2,7 +2,7 @@
 layout: page
 sidebar: false
 title: 交互示例
-description: 体验图片预览、轮播、抽屉和滑动删除，逐帧回放轨迹、对比识别器组合并导出 Vitest 测试。
+description: 按八个分类浏览交互示例与调试工具。体验手势识别、拖拽编辑、画布变换、运动与动画、嵌套滚动和插件系统，分析手势性能并回放录制。
 ---
 
 <script setup>

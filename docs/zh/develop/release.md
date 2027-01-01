@@ -1,6 +1,16 @@
 # 发布检查与兼容性
 
-14 个库使用同一版本。[API 参考](../guide/api.md)列出了根入口和子路径。使用 ESM 导入，并选择支持包 `exports` 的解析方式，例如 TypeScript 的 `NodeNext` 或 `Bundler`。直接依赖的各个 `@one-touch/*` 包与 `one-touch` 保持同一版本，使插件声明和注册使用同一份类型定义。
+工作区内所有发布包使用同一版本。[API 参考](../guide/api.md)列出了根入口和子路径。使用 ESM 导入，并选择支持包 `exports` 的解析方式，例如 TypeScript 的 `NodeNext` 或 `Bundler`。直接依赖的各个 `@one-touch/*` 包与 `one-touch` 保持同一版本，使插件声明和注册使用同一份类型定义。
+
+## 1.x 兼容性承诺
+
+从 v1.0.0 起，兼容性覆盖每个发布包通过 `exports` 公开的入口、具名导出、类型签名、插件扩展协议，以及文档规定的默认值、事件顺序和取消、重置、销毁行为。源码路径、构建分块文件名和示例内部函数不在承诺范围内。宿主与设备支持范围见[兼容矩阵](compatibility.md)。
+
+- 补丁版本修复偏离文档的行为。发布说明列出受影响的输入和修复前后的事件序列。
+- 次版本可新增入口、按需注册的识别器和可选参数。省略新增参数时保留原有行为。弃用时标记 `@deprecated`，列出替代写法，并在 1.x 中保留原有调用方式。
+- 移除或重命名入口和成员、收窄有效输入、增加必填参数、改变约定的默认行为或提高最低宿主版本，均留到下一主版本，并提供迁移示例。
+
+发布测试检查 `one-touch/core` 和 `@one-touch/core` 的 `createSession` 及 `CoreGestureOptions`，并确认根入口的 `createGesture` 仍使用默认识别器。
 
 ## 检查候选版本
 
@@ -11,19 +21,19 @@ pnpm install --frozen-lockfile
 pnpm run release:check
 ```
 
-该命令依次检查格式和代码规范，构建各库并执行类型检查，再运行单元测试、发布包测试、文档构建和 `pnpm run release:devices`。检查期间保留当前版本和标签，不向 npm 发布。
+无真机时可单独运行 `pnpm run release:local`，依次执行格式检查、代码规范检查、类型检查、构建、单元测试、发布包与示例回归、文档构建。`pnpm run release:check` 在本地检查通过后继续运行 `pnpm run release:devices`。两条命令均保留当前版本和标签，不向 npm 发布。
 
-单独运行 `pnpm run release:pack` 可用同一批压缩包验证运行时导出、示例和类型声明。检查通过后，脚本将 14 个压缩包和按依赖顺序排列的 `SHA256SUMS` 写入 `.artifacts/tarballs/`。标签触发的发布流程仍会重新打包。
+单独运行 `pnpm run release:pack` 可用同一批压缩包验证运行时导出、示例和类型声明。检查通过后，脚本将 各包的压缩包和按依赖顺序排列的 `SHA256SUMS` 写入 `.artifacts/tarballs/`。标签触发的发布流程仍会重新打包。
 
-| 检查项   | 验证内容                                                                                                                                                                         |
-| -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 压缩包   | pnpm 打包当前构建产物。每个包包含中英文 README、许可证和公开入口。工作区依赖指向本次发布的确切版本。                                                                             |
-| API      | 27 个入口的运行时导出名称与 `packages/one-touch/tests/release/api.json` 一致。Node.js 先加载跨平台入口，再链接框架依赖。                                                         |
-| 声明文件 | `.artifacts/runs/run-*/.artifacts/release-types` 下的消费项目使用解压后的包，关闭路径映射，设置 `skipLibCheck: false`。跨平台项目只加载 ES2023 类型，框架项目额外加载 DOM 类型。 |
-| 示例     | Rolldown 构建原生 JavaScript、H5、微信小程序、微信小游戏、共享平台页面、Taro React、Taro Vue 和 uni-app 示例。运行原生示例中的断言。平台全局类型由独立 TypeScript 项目检查。     |
-| 文档     | 测试核对中英文导出名称。TypeScript 检查各包 README 中的示例，包括 TSX 和 Vue setup 脚本。Vue 单文件组件编译器检查模板。                                                          |
+| 检查项   | 验证内容                                                                                                                                                                                                                        |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 压缩包   | pnpm 打包当前构建产物。每个包包含中英文 README、许可证和公开入口。工作区依赖指向本次发布的确切版本。                                                                                                                            |
+| API      | tsnapi 对照各包的 `__snapshots__/tsnapi/` 快照检查所有入口的运行时导出和类型声明。Node.js 先加载跨平台入口，再链接框架依赖。                                                                                                    |
+| 声明文件 | `.artifacts/runs/run-*/.artifacts/release-types` 下的消费项目使用解压后的包，关闭路径映射，设置 `skipLibCheck: false`。分别用 `NodeNext` 和 `Bundler` 检查同一批入口。跨平台项目只加载 ES2023 类型，框架项目额外加载 DOM 类型。 |
+| 示例     | Rolldown 构建原生 JavaScript、H5、微信小程序、微信与抖音小游戏、共享平台页面、Taro React、Taro Vue 和 uni-app 示例。运行原生示例中的断言。平台全局类型由独立 TypeScript 项目检查。                                              |
+| 文档     | 测试核对中英文导出名称。TypeScript 检查各包 README 中的示例，包括 TSX 和 Vue setup 脚本。Vue 单文件组件编译器检查模板。                                                                                                         |
 
-调整 API 时，审核运行时导出和类型，更新导出清单、中英文文档及消费项目回归用例。移除成员时，注明原名称、替代导入路径和行为差异。
+调整 API 时，在仓库根目录执行 `pnpm run api:update`，审核并提交快照差异，同步更新中英文文档及消费项目回归用例。确认需要引入破坏性变更时，执行 `TSNAPI_ALLOW_BREAKING=1 pnpm run api:update`。移除成员时，注明原名称、替代导入路径和行为差异。
 
 执行 `pnpm run test:packages` 时还会调用 Taro 和 uni-app 编译器并检查微信产物。[本地模拟器回归](compatibility.md)单独使用 `pnpm run test:simulator`，需要登录微信开发者工具。
 

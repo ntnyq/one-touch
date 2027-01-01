@@ -8,7 +8,7 @@ Unbind before calling `bindGesture` or `bindMiniGame` again with the same target
 
 ## Browser
 
-[Mount a horizontal drag](../examples/dom.ts) with `const dispose = mountDrag(element, x => { element.style.translate = x + 'px' })`. Start at zero and call `dispose()` when removing the element. The example rolls back interrupted moves.
+[Mount a horizontal drag](../examples/dom.ts) with ``const dispose = mountDrag(element, x => { element.style.translate = `${x}px` })``. Start at zero and call `dispose()` when removing the element. The example rolls back interrupted moves.
 
 `bindGesture` from `one-touch/dom` selects pointer or touch events. Set `touchAction` before the first contact. Choose `pan-y` for a horizontal control in a scrolling page, `pan-x` for the opposite case, or `none` on an app-controlled zoom surface. Bind a drawer's vertical pan to its handle only so content can scroll.
 
@@ -143,3 +143,80 @@ For horizontal rows, set `pan-y pinch-zoom` before contact and check ancestor po
 Both `bindWheel` and `bindTrackpad` accept a third argument of type `WheelOptions`. Listeners are passive by default. If an existing handler calls `preventDefault`, pass `{ passive: false }` and call `event.preventDefault?.()` only when `event.cancelable === true`.
 
 A mouse drag is canceled on element or window blur, a context menu, or a move whose `buttons` mask reports the primary button released. Capture is released. Missing button data and pen or touch moves do not trigger this check.
+
+## Browser input policy
+
+`pointerTypes` filters devices on press, e.g. `['touch', 'pen']`. Omit for all devices or pass an empty array to disable contact input. Touch Events count as `touch`. `preventClick: true` requires a manager with `pan` and intercepts the next pointer click in capture after `panEnd`. A new press clears the guard. Keyboard clicks remain available. `preventContextMenu: true` prevents the default menu on the surface. Both flags default to false. Pass `signal` to detach with `AbortController.abort()`. An already aborted signal skips installation.
+
+## Douyin Mini Game and renderer examples
+
+Run `pnpm run example:platforms` and import `examples/platforms/dist/douyin-game` as a game in Douyin DevTools. The entry uses global listeners including [tt.onTouchStart](https://developer.open-douyin.com/docs/resource/zh-CN/mini-game/develop/api/javascript-api/foundation/system/click-event/tt-on-touch-start). Tap, hold or drag to see feedback on the canvas. Hiding removes touch listeners and showing reinstalls them. A simulated host checks pixel ratio mapping and repeated shows. DevTools and device tests are pending.
+
+In `examples/vanilla/renderers.ts`, call `mountPixiDrag(app.view, app.screen, sprite, render)` for parent-local dragging with cancellation rollback. Call `mountThreeControls(renderer.domElement, mesh, camera, render)` for object rotation and pinch zoom. Keep rendering in the host and call the returned cleanup on unmount. The optional render callback redraws after movement and cancellation. The browser example in `examples/h5/renderers.html` uses PixiJS 6.5.10 and Three.js 0.188.0.
+
+## Input filtering and boundary cancellation
+
+`buttons` accepts a mouse button mask from 0 to 31. Primary is 1 (default), secondary 2, middle 4, back 8 and forward 16. Use 3 for either primary or secondary, or 0 to exclude mice. Use `preventContextMenu: true` for secondary-button drags to keep the browser menu from interrupting them. A move with no allowed button held cancels the session.
+
+`ignore` accepts a CSS selector such as `'button, input'` or a predicate receiving the native event. It skips presses on matching descendants and their children or when the predicate returns `true`. Later moves are not filtered. `cancelOnLeave` defaults to false. Enable it to cancel the entire session, including pending holds, when a tracked contact moves or lifts outside the target's `getBoundingClientRect()`. Edges are inclusive. The check uses client coordinates before mapping.
+
+## React Native
+
+For UI-thread regressions, run `pnpm run example:native` in the OneTouch repository. Compare Baseline and Block JS on the same release device. Inspect `blockedFps`, `blocked.moving` and the maximum frame gap. Use Race for pan versus long press and Interrupt for animated position takeover. For regression checks, export at least three valid rounds with Share JSON, then run `pnpm run bench:native reference.json current.json` for the same device, scenario, target, round count and warm-up. Exit 1 means regression and 2 means invalid or incomparable data. For multiple devices use `pnpm run bench:native:lab` with `record`, `pin`, `trend`, `chart` and `check`. Archive trusted repeats only. Five batches from the pinned build enable calibration. Keep candidates separate until review. Keep synthetic worklet results separate from device measurements.
+
+For UI-thread motion, import `createReanimatedAdapter` from `one-touch/react-native-reanimated` or `@one-touch/react-native-reanimated`. Pass `{ Gesture, makeMutable, cancelAnimation, withSpring, withDecay, isWorkletFunction }` from Gesture Handler, Reanimated and Worklets. Compile the adapter and `@one-touch/physics` with `react-native-worklets/plugin`. Bind the memoized builder to a GestureDetector inside GestureHandlerRootView. Use separate shared values for pan axes, positive pinch bounds and radians for rotation. Keep `onStart`, `onUpdate` and `onFinalize` intact. Use `scheduleOnRN` from a successful `onEnd` for JavaScript notifications. See the [Expo example](https://github.com/ntnyq/one-touch/tree/main/examples/react-native).
+
+Install `one-touch` in a React Native app with React 18 or 19 and import from `one-touch/react-native`. You can also install and import `@one-touch/react-native` directly.
+
+### Exports
+
+- **Functions** `createNativeTouchHandlers`, `useNativeGesture`
+- **Types** `NativeTouchEvent`
+
+### View binding
+
+Call the hook below in your component and spread `handlers` on `<View {...handlers} />`. Handlers read `nativeEvent.timestamp`, `touches` and `changedTouches`, use root-relative `pageX` and `pageY`, and preserve the wrapper as `rawEvent`. Pass `mapPoint` for local coordinates.
+
+```ts
+import { useNativeGesture } from 'one-touch/react-native'
+import { createLongPressZoom } from 'one-touch/recognizers'
+
+const plugins = [createLongPressZoom()] as const
+
+export function usePhoto() {
+  return useNativeGesture({
+    plugins,
+    onLongPressZoom: event => console.log(event.scale, event.origin),
+  })
+}
+```
+
+Keep plugin references stable. Callback changes preserve the session. Configuration changes recreate it. Call `gesture.cancel()` when hiding a screen. The hook cleans up on unmount. The four touch props leave responder ownership and scrolling to the host.
+
+For an existing session, call `createNativeTouchHandlers(gesture)` and destroy the session yourself. Bind one set of handlers per view.
+
+## Native WeChat components
+
+Register `@one-touch/wechat/image-preview`, `/carousel`, `/bottom-sheet` and `/swipe-cell` under the same package prefix as needed. See `examples/wechat/presets.json` and `presets.wxml`. Provide a height for both galleries and handle row deletion in the page. On motion components, choose `sync-mode="interval"` with `sync-interval` in milliseconds for periodic WXS reads. Call `startProfile()` and `stopProfile()` around live input. Use `replayScenario()` with `ScenarioStep` from `@one-touch/wechat` to simulate input, timed commands, resize and visibility without host writes. Group commands take a gesture ID in `target`. See `examples/wechat/scenario.ts`.
+
+For fitted images give the host a definite size, set `fit="contain"`, original dimensions and `auto-bounds`. Narrow selections with `isTransformInstance` from `@one-touch/wechat`. Pass client coordinates to `zoomTo` and `screenToContent`. Call `refreshBounds()` after layout changes. For a carousel register `@one-touch/wechat/gesture-group`, set unique `gesture-id` values, use `handoff` on the image and `wait-for` on the outer draggable. Inspect the group's `replay(frames)` for competing IDs. Grouped contacts run in the logic layer. For independent coordinators enable inertia, use `handoff-mode="momentum"`, forward each event detail once to `consume` and interrupt the receiver on new input.
+
+Install `@one-touch/wechat` and build npm in DevTools. Register the package paths ending in `/gesture`, `/draggable` and `/transform` in the page JSON. Bind `singletap`, `doubletap`, `longpress` and `swipe` on the gesture component. For an existing component use `Behavior(createGestureBehavior())` from the package root and bind `otTouchStart`, `otTouchMove`, `otTouchEnd` and `otTouchCancel` to one view. Catch native longpress with `otStopLongPress` to avoid duplicate events. The Behavior cancels on hide and destroys on detach.
+
+Select recognizers with the `gestures` array. The defaults are `tap` (including double taps), `longPress` and `swipe`. Other options are `pan`, `pinch` and `rotate`. With at least two recognizers, set `composition` to `race`, `exclusive` or `simultaneous`. Changing the configuration replaces the session.
+
+Both motion components catch moves. Use `render-mode="auto"` for WXS on WebView and Worklet on Skyline with JS fallback. Explicit modes are `js`, `wxs` and `worklet`. Enable `setting.compileWorklet` in the WeChat project. For Skyline pages, set `"lazyCodeLoading": "requiredComponents"` in `app.json`. Set numeric bounds and `axis="auto"` for direction locking. Enable `emit-move` only for live updates. Set `move-interval` in ms (16 by default, 0 for every move). The final event bypasses throttling.
+
+For nested drags set numeric `axis-threshold` and enable `handoff` on draggable or transform in pan mode. Listen for `handoff` and subtract vertical `detail.delta` from the outer scroll offset, clamped to its range. A perpendicular drag has reason `direction`. Overflow at a bound has reason `edge` and takes precedence over rebound. Use `replayPan(frames)` on the component to inspect one trace from its committed position without dispatching events.
+
+Set `gestures` on the gesture component or Behavior and choose `composition` from `race`, `exclusive` (array priority) or `simultaneous`. For draggable and transform pan, set `direction`, `max-angle`, `min-distance`, `min-velocity`, `activation-delay`, `min-pointers` and `max-pointers` as needed. Check `decision` in replay and listen for `activate`, `fail` and `cancel`. Register `@one-touch/wechat/scroll-coordinator` for a native scroll viewport. Supply `extents` outermost first, choose `strategy="bidirectional"` for sheets, enable optional `inertia` and `snap`, and call `refresh()` after asynchronous layout changes. Pass a child handoff to `consume(event.detail)` once.
+
+Use `getState()`, `setTransform()`, `animateTo()`, `stop()` and `cancel()` on motion instances. Enable `sync-state` for live WXS reads. Call `replay()` with native frames or a DevTools recording to inspect multi-touch input and release curves on motion components or competition decisions on the gesture Behavior. See `examples/wechat/preview.ts` and `examples/wechat/trace.ts`. Gesture replay preserves `isHandoff` and stops the clock at the last frame if contacts are still down.
+
+On `ot-transform`, choose `gesture` from `pan`, `pinch`, `rotate`, `transform` (default) and `swipe`. Bind the gesture name for moves and append `end` for release or cancellation. Check `detail.cancelled`. Swipe emits only `swipe` on success. Draggable emits `drag` and `dragend`. Changing modes, disabling or hiding discards uncommitted changes. The Behavior also accepts `disabled`.
+
+Enable `inertia`, numeric `rebound` in px and arrays `snap-x` or `snap-y` on draggable or transform/pan surfaces. End events carry the release position. Listen for `settle` to persist the final animated position. No settle event follows an interrupted animation or a release without animation.
+
+## ArkUI and game engines
+
+The [platform examples](https://one-touch.ntnyq.dev/develop/compatibility#engine-input) use one session per surface. For ArkUI copy local vp coordinates and contact IDs, divide the event timestamp in nanoseconds by 1,000,000 and remove lifted IDs from the active list. In Phaser use Scene pointer IDs, handle outside release and cancel on blur or scene suspension. In Cocos Creator read the UI node's current touch, convert positive Y up to positive Y down and dispose on disable. Keep the adapter's active contacts and manager in sync by cancelling through the binding.

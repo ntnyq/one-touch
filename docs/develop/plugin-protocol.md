@@ -2,11 +2,17 @@
 
 This document defines runtime behavior independently of the [plugin API](plugin-api.md). The protocol version is independent of the npm package version.
 
+Before registration, `definePlugin` converts an event dictionary to an array with `Object.keys(events)`. Array declarations pass through unchanged. Both use protocol 1 and the same collision checks.
+
+Use the [third-party plugin template](plugin-template.md) to verify independent installation, protocol versions and published declarations.
+
 ## Registration and dispatch
 
-1. Snapshot the ordered plugin list. Validate all definitions before any setup. Require protocol 1, unique nonempty names, callable setup functions and an events array with unique names and unique callback spellings excluding onInput. Reject duplicate keys even with identical payload types. Identify the plugins and key in the error.
+Use [`validatePlugins(plugins, rules?)`](plugin-api.md#registration-diagnostics) to check the same declarations before installation. It preserves registration order, checks that optional `mergeOptions` and `resolveOptions` hooks are functions, skips their execution and `setup`, and reports dependency cycles with their full paths. Installation still throws the first error in validation order.
+
+1. Snapshot the ordered plugin list. Validate all definitions before any setup. Require protocol 1, unique nonempty names, callable setup functions and an events array with unique names and unique callback spellings excluding onInput. Reject duplicate events even with identical payload types. Plugin names can match generated callbacks because settings use a separate map. Fixed tuples also receive [type checks](plugin-api.md#event-conflicts).
 2. Call setup once per plugin per installation in registration order with separate contexts and timer sets. Emitting during setup is prohibited. On failure cancel scheduled tasks, destroy successfully initialized plugins in reverse order and rethrow the original error.
-3. Core processes feed. Ignored inputs invoke no hooks. Deliver each accepted frame synchronously to onFrame in registration order, then call the application onInput once. Treat shared frames as readonly. Track contacts by id and check isLast for completion. Partial lifts continue the session.
+3. Ignored core inputs invoke no hooks. On the first frame, evaluate session filters in registration order before dispatch. Deliver each readonly frame to eligible plugins in registration order, running each phase hook before its `onFrame`. Call the application `onInput` once afterward. Added contacts and partial releases invoke only `onFrame`. Cancellation invokes `onCancel` and the final normal release invokes `onEnd`.
 4. Reject attempts to emit undeclared events. Notify a snapshot of subscribers synchronously in subscription order. Subscription changes apply to the next event. Unsubscribe is idempotent. Destruction immediately interrupts remaining notifications.
 5. Plugins run in parallel by default. Set `rules: [createRaceRule('pan', 'swipe')]` to resolve conflicts. Each group needs at least two registered event producers and each name may appear only once. The manager validates groups by plugin name. The `getShared` helper caches by initializer identity per manager. Competitors keep separate state.
 
@@ -57,4 +63,20 @@ After the first release, optional additions may retain v1 when existing behavior
 
 ## Matching across sessions
 
-`multiTap` and `doubleTapPan` set `shouldPreserveOnRelease: true` in the `PluginHooks` returned by setup. When normal release ends a competition without an emission from the plugin, the manager cancels its tasks and preserves its tap history. The default is `false`. Explicit failure, elimination by another recognizer, cancellation and reset clear the history.
+`tap`, `multiTap` and `doubleTapPan` enable this option. The default is `false`. With `shouldPreserveOnRelease: true`, releasing without an event cancels tasks from that round and keeps matching history. A previous winner can still confirm its result. For example, a subsequent drag leaves the previous `singleTap` pending. Calling `cancel()`, `reset()` or `destroy()` clears all pending confirmations.
+
+## Plugin dependencies and subscriptions
+
+Declare required providers in `requires` and optional providers in `optional` on `definePlugin`. Install the same plugin objects before the consumer so TypeScript can infer the result of `getExtension(name)` and the payload of `subscribe(event, listener)`. String references use `GestureExtensionMap` for extensions and `GesturePluginMap` or a matching registered event name for events.
+
+When an optional provider is absent, `getExtension(name)` returns `undefined` and `subscribe(event, listener)` returns an idempotent no-op. Every installed dependency must precede its consumer. For inline `plugins` arrays, `createManager` infers the tuple and checks dependency order, missing requirements, duplicate registrations and event or callback name conflicts. Use `as const` to preserve order in a separate variable. The manager checks dynamic arrays and object identity at runtime.
+
+Before any setup, the manager rejects missing requirements and duplicate, self, circular, out-of-order or mismatched references. Registration order stays fixed. Subscribe only during setup and only to direct providers. After arbitration, application listeners run first, then eligible plugins synchronously in subscription order. Disabled, filtered or eliminated consumers are skipped. Subscriptions count toward `isEventNeeded` and survive reset. The returned unsubscribe function is idempotent. Failed setup, replacement and destruction dispose the affected installation’s subscriptions.
+
+## Plugin diagnostics
+
+Call `debug(label, value)` in an input hook or a scheduled callback. `PluginDebugValue` from `one-touch/plugin` or `@one-touch/plugin` accepts strings, numbers, booleans and `null`. The manager ignores nonfinite numbers and objects. It creates no debug records without a `trace` callback.
+
+In `trace(entry)`, narrow `GestureTrace` with `entry.kind === 'debug'` to read `plugin`, `label`, the scalar `value` and logical `timeStamp` in milliseconds. Diagnostics arrive synchronously in call order without emitting gestures or changing arbitration.
+
+Only active dispatches produce records. Calls during setup, cleanup or after interruption are ignored.

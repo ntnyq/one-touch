@@ -1,6 +1,6 @@
 import type { GestureFrame } from 'one-touch'
 import { createExclusiveRule, createManager } from 'one-touch/manager'
-import { defineRecognizer } from 'one-touch/plugin'
+import { definePlugin } from 'one-touch/plugin'
 import { createPan } from 'one-touch/recognizers'
 
 declare module 'one-touch/plugin' {
@@ -9,7 +9,7 @@ declare module 'one-touch/plugin' {
   }
 }
 
-const edge = defineRecognizer({
+const edge = definePlugin({
   name: 'edgeDrag',
   events: ['edgeDrag'],
   setup({ emit, fail }) {
