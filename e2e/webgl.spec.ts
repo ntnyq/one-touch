@@ -1,22 +1,45 @@
+import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './fixtures.ts'
 
-test('renders the transformed triangle and resets the drawing buffer', async ({
-  page,
-  drive,
-}) => {
+async function openWebglDemo(page: Page) {
   await page.goto('/examples/h5/webgl.html')
   const canvas = page.locator('canvas')
   const output = page.locator('output')
 
   await expect(output).not.toContainText('Loading')
 
-  if ((await output.textContent()) === 'WebGL unavailable') {
+  return {
+    canvas,
+    output,
+    available: (await output.textContent()) !== 'WebGL unavailable',
+  }
+}
+
+async function expectCanvasResolution(canvas: Locator) {
+  await expect
+    .poll(() =>
+      canvas.evaluate(
+        el =>
+          el instanceof HTMLCanvasElement
+          && el.width === Math.round(el.clientWidth * devicePixelRatio),
+      ),
+    )
+    .toBe(true)
+}
+
+test('renders the transformed triangle and resets the drawing buffer', async ({
+  page,
+  createGestureDriver,
+}) => {
+  const { canvas, available } = await openWebglDemo(page)
+
+  if (!available) {
     await expect(page.getByRole('button')).toBeDisabled()
 
     return
   }
 
-  const pixel = () =>
+  const readCenterPixelRed = () =>
     canvas.evaluate(el => {
       if (!(el instanceof HTMLCanvasElement)) {
         throw new Error('Canvas missing')
@@ -43,8 +66,8 @@ test('renders the transformed triangle and resets the drawing buffer', async ({
       return rgba[0]
     })
 
-  expect(await pixel()).toBeGreaterThan(50)
-  const driver = await drive(canvas)
+  expect(await readCenterPixelRed()).toBeGreaterThan(50)
+  const driver = await createGestureDriver(canvas)
 
   await driver.press({
     x: 40,
@@ -55,25 +78,19 @@ test('renders the transformed triangle and resets the drawing buffer', async ({
     y: 140,
   })
   await driver.release()
-  expect(await pixel()).toBeLessThan(30)
+  expect(await readCenterPixelRed()).toBeLessThan(30)
   await page.getByRole('button').click()
-  expect(await pixel()).toBeGreaterThan(50)
+  expect(await readCenterPixelRed()).toBeGreaterThan(50)
 })
 
 test('selects each object, rolls back a pinch and restores the scene', async ({
   page,
-  drive,
+  createGestureDriver,
 }) => {
-  await page.goto('/examples/h5/webgl.html')
-  const canvas = page.locator('canvas')
-  const output = page.locator('output')
+  const { canvas, output, available } = await openWebglDemo(page)
 
-  await expect(output).not.toContainText('Loading')
-  test.skip(
-    (await output.textContent()) === 'WebGL unavailable',
-    'WebGL unavailable',
-  )
-  const driver = await drive(canvas)
+  test.skip(!available, 'WebGL unavailable')
+  const driver = await createGestureDriver(canvas)
   const initial = await output.innerText()
 
   await driver.press({
@@ -113,15 +130,7 @@ test('selects each object, rolls back a pinch and restores the scene', async ({
     width: 350,
     height: 720,
   })
-  await expect
-    .poll(() =>
-      canvas.evaluate(
-        el =>
-          el instanceof HTMLCanvasElement
-          && el.width === Math.round(el.clientWidth * devicePixelRatio),
-      ),
-    )
-    .toBe(true)
+  await expectCanvasResolution(canvas)
   await driver.press({
     x: 140,
     y: 140,
@@ -197,15 +206,7 @@ test('selects each object, rolls back a pinch and restores the scene', async ({
   })
   await driver.release()
   await expect(output).not.toHaveText(moved)
-  await expect
-    .poll(() =>
-      canvas.evaluate(
-        el =>
-          el instanceof HTMLCanvasElement
-          && el.width === Math.round(el.clientWidth * devicePixelRatio),
-      ),
-    )
-    .toBe(true)
+  await expectCanvasResolution(canvas)
   await page.getByRole('button').click()
   await expect(output).toHaveText(initial)
 })

@@ -9,7 +9,7 @@ const compiler: unknown = createRequire(resolve('.artifacts/uts/package.json'))(
   '@dcloudio/uts',
 )
 
-function isCompiler(
+function isUtsCompiler(
   value: unknown,
 ): value is { toKotlin: Compile; toSwift: Compile } {
   return (
@@ -22,7 +22,7 @@ function isCompiler(
   )
 }
 
-if (!isCompiler(compiler)) {
+if (!isUtsCompiler(compiler)) {
   throw new Error('Missing UTS compiler')
 }
 

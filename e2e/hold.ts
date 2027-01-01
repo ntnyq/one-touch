@@ -1,28 +1,8 @@
-import { createGesture } from 'one-touch'
-import { bindGesture } from 'one-touch/dom'
+import { mountGestureFixture } from './mountGestureFixture.ts'
 
-const element = document.createElement('div')
-
-element.id = 'hold'
-element.style.height = '180px'
-document.body.prepend(element)
-const gesture = createGesture({
+mountGestureFixture('hold', 180, surface => ({
   longPress: {
     delay: 250,
   },
-  onLongPress: () => element.setAttribute('data-held', 'yes'),
-})
-const detach = bindGesture(element, gesture, {
-  touchAction: 'none',
-})
-
-window.addEventListener(
-  'pagehide',
-  () => {
-    detach()
-    gesture.destroy()
-  },
-  {
-    once: true,
-  },
-)
+  onLongPress: () => surface.setAttribute('data-held', 'yes'),
+}))

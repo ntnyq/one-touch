@@ -1,9 +1,19 @@
 import { createPlaywrightDriver } from '@one-touch/test-utils/playwright'
+import type { Locator } from '@playwright/test'
 import { expect, test } from './fixtures.ts'
+import { openPlayground, selectPlaygroundScene } from './helpers.ts'
+
+async function scrollToCenter(locator: Locator) {
+  await locator.evaluate(el =>
+    el.scrollIntoView({
+      block: 'center',
+    }),
+  )
+}
 
 test('captures a trusted pointer outside the H5 surface', async ({
   page,
-  drive,
+  createGestureDriver,
 }) => {
   await page.goto('/examples/h5/')
   const surface = page.locator('#surface')
@@ -19,7 +29,7 @@ test('captures a trusted pointer outside the H5 surface', async ({
       el.setAttribute('data-capture', 'released'),
     )
   })
-  const driver = await drive(surface)
+  const driver = await createGestureDriver(surface)
 
   await driver.press({
     x: 60,
@@ -38,15 +48,10 @@ test('captures a trusted pointer outside the H5 surface', async ({
 
 test('pan-y preserves vertical scrolling while a horizontal swipe reveals Delete', async ({
   page,
-  drive,
+  createGestureDriver,
 }) => {
-  await page.goto('/guide/playground.html')
-  await expect(page.locator('.preview')).toHaveCSS('touch-action', 'none')
-  await page
-    .getByRole('button', {
-      name: 'Swipe to delete',
-    })
-    .click()
+  await openPlayground(page)
+  await selectPlaygroundScene(page, 'Swipe to delete')
   const row = page.locator('.slide-row').first()
   const content = row.locator('.row-content')
 
@@ -55,17 +60,13 @@ test('pan-y preserves vertical scrolling while a horizontal swipe reveals Delete
   await page.addStyleTag({
     content: 'body { padding-bottom: 120vh !important }',
   })
-  await content.evaluate(el =>
-    el.scrollIntoView({
-      block: 'center',
-    }),
-  )
+  await scrollToCenter(content)
   await content.evaluate(el =>
     el.addEventListener('pointercancel', () =>
       el.setAttribute('data-cancelled', 'yes'),
     ),
   )
-  const driver = await drive(content)
+  const driver = await createGestureDriver(content)
   const before = await page.evaluate(() => window.scrollY)
 
   await driver.drag({
@@ -117,12 +118,12 @@ test('rejects Chromium contexts without touch support', async ({ browser }) => {
 
 test('isolates active CDP contacts per page and releases ownership', async ({
   page,
-  drive,
+  createGestureDriver,
 }) => {
   await page.goto('/examples/h5/')
   const surface = page.locator('#surface')
-  const first = await drive(surface)
-  const second = await drive(surface)
+  const first = await createGestureDriver(surface)
+  const second = await createGestureDriver(surface)
   const point = {
     x: 48,
     y: 60,
@@ -148,27 +149,18 @@ for (const [scene, selector, action, zoom] of [
 ] as const) {
   test(`checks viewport zoom for horizontal pan in ${scene}`, async ({
     page,
-    drive,
+    createGestureDriver,
   }) => {
-    await page.goto('/guide/playground.html')
-    await expect(page.locator('.preview')).toHaveCSS('touch-action', 'none')
-    await page
-      .getByRole('button', {
-        name: scene,
-        exact: true,
-      })
-      .click()
+    await openPlayground(page)
+    await selectPlaygroundScene(page, scene)
     const content = page.locator(selector).first()
 
     await expect(content).toHaveCSS('touch-action', action)
-    await content.evaluate(el =>
-      el.scrollIntoView({
-        block: 'center',
-      }),
-    )
-    const driver = await drive(content)
-    const scale = () => page.evaluate(() => window.visualViewport?.scale ?? 1)
-    const before = await scale()
+    await scrollToCenter(content)
+    const driver = await createGestureDriver(content)
+    const getVisualViewportScale = () =>
+      page.evaluate(() => window.visualViewport?.scale ?? 1)
+    const before = await getVisualViewportScale()
 
     await driver.press([
       {
@@ -200,7 +192,7 @@ for (const [scene, selector, action, zoom] of [
     await driver.release()
 
     if (zoom) {
-      await expect.poll(scale).toBeGreaterThan(before)
+      await expect.poll(getVisualViewportScale).toBeGreaterThan(before)
       await expect(
         page.locator('.slide-row').first().locator('.delete'),
       ).toBeDisabled()
@@ -209,23 +201,17 @@ for (const [scene, selector, action, zoom] of [
         await new Promise(requestAnimationFrame)
         await new Promise(requestAnimationFrame)
       })
-      expect(await scale()).toBe(before)
+      expect(await getVisualViewportScale()).toBe(before)
     }
   })
 }
 
 test('keeps drawer drags separate from horizontal scrolling', async ({
   page,
-  drive,
+  createGestureDriver,
 }) => {
-  await page.goto('/guide/playground.html')
-  await expect(page.locator('.preview')).toHaveCSS('touch-action', 'none')
-  await page
-    .getByRole('button', {
-      name: 'Drawer',
-      exact: true,
-    })
-    .click()
+  await openPlayground(page)
+  await selectPlaygroundScene(page, 'Drawer')
   const handle = page.locator('.drawer-handle')
   const stage = page.locator('.stage')
   const toggle = stage.locator('[aria-expanded]')
@@ -235,12 +221,8 @@ test('keeps drawer drags separate from horizontal scrolling', async ({
     content:
       '.stage {overflow-x:auto!important} .stage::after {content:"";display:block;width:200%;height:1px}',
   })
-  await stage.evaluate(el =>
-    el.scrollIntoView({
-      block: 'center',
-    }),
-  )
-  const driver = await drive(handle)
+  await scrollToCenter(stage)
+  const driver = await createGestureDriver(handle)
 
   await driver.drag({
     from: {
@@ -280,29 +262,25 @@ test('keeps drawer drags separate from horizontal scrolling', async ({
 
 test('native scrolling cancels a button press without a late tap or hold', async ({
   page,
-  drive,
+  createGestureDriver,
 }) => {
   await page.goto('/examples/h5/')
   await page.addScriptTag({
     type: 'module',
     content: `
-      import { mountButton } from '/examples/h5/scroll.ts'
+      import { mountPressButton } from '/examples/h5/scroll.ts'
       document.body.style.paddingBottom = '150vh'
       const button = document.createElement('button')
       button.style.cssText = 'display:block;width:220px;height:80px'
       document.body.prepend(button)
-      window.addEventListener('pagehide', mountButton(button), { once: true })
+      window.addEventListener('pagehide', mountPressButton(button), { once: true })
     `,
   })
   const button = page.locator('[data-press]')
 
   await expect(button).toHaveCSS('touch-action', 'auto')
-  await button.evaluate(el =>
-    el.scrollIntoView({
-      block: 'center',
-    }),
-  )
-  const driver = await drive(button)
+  await scrollToCenter(button)
+  const driver = await createGestureDriver(button)
   const origin = {
     x: 90,
     y: 55,

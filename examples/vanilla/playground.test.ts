@@ -9,17 +9,17 @@ import {
   mountSurface,
 } from './playground.ts'
 
-const bounds = () => ({
+const getPreviewBounds = () => ({
   left: 10,
   top: 20,
   width: 200,
   height: 100,
 })
 
-function previewDriver() {
+function createPreviewDriver() {
   const render = vi.fn<(value: typeof initialView) => void>()
   const driver = createGestureDriver(
-    clock => createPreview(bounds, render, clock).gesture,
+    clock => createPreview(getPreviewBounds, render, clock).gesture,
   )
 
   return {
@@ -29,7 +29,7 @@ function previewDriver() {
 }
 
 it('zooms around the double tap, clamps panning and restores the fitted image', () => {
-  const { driver, render } = previewDriver()
+  const { driver, render } = createPreviewDriver()
   const point = {
     x: 60,
     y: 70,
@@ -60,7 +60,7 @@ it('zooms around the double tap, clamps panning and restores the fitted image', 
 })
 
 it('preserves the pinch on partial lift and rolls back a cancelled preview', () => {
-  const { driver, render } = previewDriver()
+  const { driver, render } = createPreviewDriver()
 
   driver.press([
     {
@@ -97,7 +97,7 @@ it('preserves the pinch on partial lift and rolls back a cancelled preview', () 
   driver.destroy()
 })
 
-function trackDriver(axis: 'x' | 'y', extent: number, last: number) {
+function createTrackDriver(axis: 'x' | 'y', extent: number, last: number) {
   const render = vi.fn<(position: number, dragging: boolean) => void>()
   const track = createTrack({
     axis,
@@ -130,7 +130,7 @@ function trackDriver(axis: 'x' | 'y', extent: number, last: number) {
 }
 
 it('pages once for distance or a quick flick and respects carousel boundaries', () => {
-  const { driver, drag, render } = trackDriver('x', 300, 2)
+  const { driver, drag, render } = createTrackDriver('x', 300, 2)
 
   drag(0, -250)
   expect(render).not.toHaveBeenCalled()
@@ -148,7 +148,7 @@ it('pages once for distance or a quick flick and respects carousel boundaries', 
 })
 
 it('opens the drawer vertically and restores its position when another finger joins', () => {
-  const { driver, drag, render } = trackDriver('y', 152, 1)
+  const { driver, drag, render } = createTrackDriver('y', 152, 1)
 
   drag(0, -88)
   expect(render).toHaveBeenLastCalledWith(1, false)
@@ -168,8 +168,8 @@ it('opens the drawer vertically and restores its position when another finger jo
 })
 
 it('reveals and closes a delete action independently of other rows', () => {
-  const first = trackDriver('x', 88, 1)
-  const second = trackDriver('x', 88, 1)
+  const first = createTrackDriver('x', 88, 1)
+  const second = createTrackDriver('x', 88, 1)
 
   first.drag(-55, 0)
   expect(first.render).toHaveBeenLastCalledWith(1, false)
@@ -215,10 +215,10 @@ it('releases browser listeners and pending taps when switching scenes', () => {
 it('stops preview inertia on retouch, hide and teardown', () => {
   const request = vi.spyOn(window, 'requestAnimationFrame').mockReturnValue(7)
   const cancel = vi.spyOn(window, 'cancelAnimationFrame')
-  const preview = createPreview(bounds, () => {})
+  const preview = createPreview(getPreviewBounds, () => {})
   const driver = createGestureDriver(() => preview.gesture)
 
-  function fling() {
+  function flingPreview() {
     driver.drag({
       from: {
         x: 100,
@@ -237,18 +237,33 @@ it('stops preview inertia on retouch, hide and teardown', () => {
 
   try {
     preview.resize(2)
-    fling()
+    flingPreview()
     driver.press()
     expect(cancel).toHaveBeenCalledWith(7)
     driver.cancel()
-    fling()
+    flingPreview()
     preview.gesture.cancel()
     expect(cancel).toHaveBeenCalledTimes(2)
-    fling()
+    flingPreview()
     driver.destroy()
     expect(cancel).toHaveBeenCalledTimes(3)
   } finally {
     request.mockRestore()
     cancel.mockRestore()
   }
+})
+
+it('destroys the gesture even when removing a surface listener fails', () => {
+  const node = document.createElement('div')
+  const { gesture } = createPreview(getPreviewBounds, () => {})
+  const destroy = vi.spyOn(gesture, 'destroy')
+  const dispose = mountSurface(node, gesture)
+  const error = new Error('Listener removal failed')
+
+  vi.spyOn(node, 'removeEventListener').mockImplementationOnce(() => {
+    throw error
+  })
+
+  expect(dispose).toThrow(error)
+  expect(destroy).toHaveBeenCalledOnce()
 })

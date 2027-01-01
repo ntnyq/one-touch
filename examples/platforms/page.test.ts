@@ -2,6 +2,8 @@ import { readFileSync } from 'node:fs'
 import { it, expect } from 'vitest'
 import { page } from './page.ts'
 
+const TOUCH_PHASES = ['Start', 'Move', 'End', 'Cancel'] as const
+
 it.each([
   ['axml', 'onTouchStart onTouchMove onTouchEnd onTouchCancel'],
   ['ttml', 'bindtouchstart bindtouchmove bindtouchend bindtouchcancel'],
@@ -98,7 +100,7 @@ it.each(['uni-app', 'taro-vue'])(
       'utf8',
     )
 
-    for (const phase of ['Start', 'Move', 'End', 'Cancel']) {
+    for (const phase of TOUCH_PHASES) {
       expect(source).toContain(`@touch${phase.toLowerCase()}="onTouch${phase}"`)
     }
   },
@@ -110,7 +112,7 @@ it('forwards each Taro React touch prop to the corresponding handler', () => {
     'utf8',
   )
 
-  for (const phase of ['Start', 'Move', 'End', 'Cancel']) {
+  for (const phase of TOUCH_PHASES) {
     const handler = `onTouch${phase}`
 
     expect(source).toMatch(

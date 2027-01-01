@@ -1,25 +1,10 @@
 import { createGesture } from 'one-touch'
 import type { GestureInstance, Point, TransformEvent } from 'one-touch'
-import { bindGesture } from 'one-touch/dom'
-import type { GestureTarget } from 'one-touch/dom'
 import type { GestureClock } from 'one-touch/manager'
 import { getCenter } from 'one-touch/math'
 import { createViewport, clamp } from 'one-touch/physics'
 
-export function mountSurface(
-  target: GestureTarget,
-  gesture: GestureInstance,
-  touchAction: string,
-) {
-  const unbind = bindGesture(target, gesture, {
-    touchAction,
-  })
-
-  return () => {
-    unbind()
-    gesture.destroy()
-  }
-}
+export { mountSurface } from './mountSurface.ts'
 
 export function createTrack(options: {
   axis: 'x' | 'y'
@@ -30,7 +15,7 @@ export function createTrack(options: {
   const { axis, extent, last, render } = options
   let index = 0
 
-  function settle(value: number) {
+  function commitTrackIndex(value: number) {
     index = clamp(value, 0, last)
     render(index, false)
   }
@@ -52,10 +37,10 @@ export function createTrack(options: {
       const flick = Math.abs(velocity) >= 0.5 && distance * velocity > 0
       const crossed = Math.abs(distance) >= extent() / 3
 
-      settle(index - (crossed || flick ? Math.sign(distance) : 0))
+      commitTrackIndex(index - (crossed || flick ? Math.sign(distance) : 0))
     },
     onPanCancel() {
-      settle(index)
+      commitTrackIndex(index)
     },
   })
 
@@ -63,7 +48,7 @@ export function createTrack(options: {
     gesture,
     select(value: number) {
       gesture.cancel()
-      settle(value)
+      commitTrackIndex(value)
     },
   }
 }
@@ -89,67 +74,86 @@ export function createPreview(
 ) {
   const viewport = createViewport(bounds, 4)
   let start = viewport.getState()
-  const { interrupt, animate } = createAnimation(viewport, render)
+  const { startInertia, stopInertia } = createReleaseAnimation(viewport, render)
 
-  function zoom(scale: number, center?: Point, delta?: Point) {
-    render(viewport.zoom(scale, center && localCenter(center, bounds()), delta))
-  }
-
-  function update(event: TransformEvent) {
-    const { delta, deltaScale } = event
-
-    if (delta.x || delta.y || deltaScale !== 1) {
-      zoom(viewport.getState().scale * deltaScale, pivotOf(event), delta)
-    }
-  }
+  const applyTransformDelta = createPreviewTransform(viewport, bounds, render)
 
   const gesture = createGesture({
     ...(clock && {
       clock,
     }),
     onTransformEnd(event) {
-      update(event)
+      applyTransformDelta(event)
 
-      if (shouldAnimate(event, viewport.getState())) {
-        animate(event.releaseVelocity)
+      if (shouldAnimateRelease(event, viewport.getState())) {
+        startInertia(event.releaseVelocity)
       }
     },
     onTransformStart() {
-      interrupt()
+      stopInertia()
       start = viewport.getState()
     },
-    onTransform: update,
+    onTransform: applyTransformDelta,
     onTransformCancel() {
       render(viewport.restore(start))
     },
     onDoubleTap({ center }) {
-      zoom(viewport.getState().scale === 1 ? 2 : 1, center)
+      const scale = viewport.getState().scale === 1 ? 2 : 1
+
+      render(
+        viewport.zoom(scale, {
+          pivot: getCenterOffset(center, bounds()),
+        }),
+      )
     },
   })
 
   return {
-    gesture: withInterruption(gesture, interrupt),
+    gesture: withAnimationCleanup(gesture, stopInertia),
     commit() {
       start = viewport.getState()
     },
     translate(delta: Point) {
-      zoom(viewport.getState().scale, undefined, delta)
+      render(
+        viewport.zoom(viewport.getState().scale, {
+          delta,
+        }),
+      )
     },
     resize(scale: number) {
-      interrupt()
+      stopInertia()
       gesture.cancel()
-      zoom(scale)
+      render(viewport.zoom(scale))
     },
   }
 }
 
-function createAnimation(
+function createPreviewTransform(
+  viewport: ReturnType<typeof createViewport>,
+  bounds: () => Bounds,
+  render: (view: View) => void,
+) {
+  return (event: TransformEvent) => {
+    const { delta, deltaScale } = event
+
+    if (delta.x || delta.y || deltaScale !== 1) {
+      render(
+        viewport.zoom(viewport.getState().scale * deltaScale, {
+          pivot: getCenterOffset(getTransformPivot(event), bounds()),
+          delta,
+        }),
+      )
+    }
+  }
+}
+
+function createReleaseAnimation(
   viewport: ReturnType<typeof createViewport>,
   render: (view: View) => void,
 ) {
   let frame: number | undefined
 
-  function interrupt() {
+  function stopInertia() {
     viewport.interrupt()
 
     if (frame !== undefined) {
@@ -159,56 +163,61 @@ function createAnimation(
     frame = undefined
   }
 
-  function animate(velocity: Point) {
+  function startInertia(velocity: Point) {
     const sample = viewport.release(velocity)
     const time = performance.now()
 
-    function tick(now: number) {
+    function renderAnimationFrame(now: number) {
       const result = sample(Math.max(0, now - time))
 
-      frame = result.isDone ? undefined : requestAnimationFrame(tick)
+      frame = result.isDone
+        ? undefined
+        : requestAnimationFrame(renderAnimationFrame)
       render(result.view)
     }
 
-    frame = requestAnimationFrame(tick)
+    frame = requestAnimationFrame(renderAnimationFrame)
   }
 
   return {
-    interrupt,
-    animate,
+    stopInertia,
+    startInertia,
   }
 }
 
-function withInterruption(gesture: GestureInstance, interrupt: () => void) {
-  function wrap(run: () => void) {
+function withAnimationCleanup(
+  gesture: GestureInstance,
+  stopInertia: () => void,
+) {
+  function stopInertiaBefore(run: () => void) {
     return () => {
-      interrupt()
+      stopInertia()
       run()
     }
   }
 
   return {
     ...gesture,
-    cancel: wrap(() => gesture.cancel()),
-    reset: wrap(() => gesture.reset()),
-    destroy: wrap(() => gesture.destroy()),
+    cancel: stopInertiaBefore(() => gesture.cancel()),
+    reset: stopInertiaBefore(() => gesture.reset()),
+    destroy: stopInertiaBefore(() => gesture.destroy()),
   }
 }
 
-function localCenter(center: Point, { left, top, width, height }: Bounds) {
+function getCenterOffset(center: Point, { left, top, width, height }: Bounds) {
   return {
     x: center.x - left - width / 2,
     y: center.y - top - height / 2,
   }
 }
 
-function pivotOf(event: TransformEvent) {
+function getTransformPivot(event: TransformEvent) {
   return event.type === 'end'
     ? (getCenter([...event.points, ...event.changedPoints]) ?? event.center)
     : event.center
 }
 
-function shouldAnimate(
+function shouldAnimateRelease(
   { isLast, releaseVelocity }: TransformEvent,
   view: View,
 ) {

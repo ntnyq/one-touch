@@ -22,26 +22,35 @@ if (!existsSync('docs/.vitepress/dist/guide/playground.html')) {
 }
 
 /**
- * Serve the H5 source alongside the built documentation on the same port.
+ * Serve the H5 and Angular examples alongside the built documentation.
  */
-const vite = await createViteServer({
-  root: 'examples/h5',
-  server: {
-    middlewareMode: true,
-    hmr: false,
-  },
-})
+const examples = await Promise.all(
+  ['examples/h5', 'examples/angular'].map(root =>
+    createViteServer({
+      root,
+      server: {
+        middlewareMode: true,
+        ws: false,
+      },
+    }),
+  ),
+)
 
 const server = createServer((req, res) => {
   const { pathname } = new URL(req.url ?? '/', 'http://localhost')
 
-  if (pathname.startsWith(vite.config.base)) {
+  const vite = examples.find(example =>
+    pathname.startsWith(example.config.base),
+  )
+
+  if (vite) {
     vite.middlewares(req, res)
 
     return
   }
 
-  const file = `docs/.vitepress/dist${pathname}`
+  const route = pathname.endsWith('/') ? `${pathname}index.html` : pathname
+  const file = `docs/.vitepress/dist${route}${extname(route) ? '' : '.html'}`
   const type = types.get(extname(file))
 
   if (type === undefined) {

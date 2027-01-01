@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>OneTouch · PixiJS and Three.js</title>
+    <style>
+      body {
+        font: 1rem system-ui;
+        color: #153748;
+        max-width: 320px;
+        margin: 24px auto;
+      }
+      canvas {
+        display: block;
+        width: 100%;
+        height: auto;
+        border-radius: 12px;
+      }
+      output {
+        display: block;
+        font: 14px monospace;
+        margin: 8px 0;
+      }
+    </style>
+  </head>
+  <body>
+    <h2>PixiJS</h2>
+    <p>Drag to move the square.</p>
+    <section id="pixi"><output>Loading…</output></section>
+    <h2>Three.js</h2>
+    <p>Drag to rotate the cube or pinch to zoom.</p>
+    <section id="three"><output>Loading…</output></section>
+    <button type="button">Unbind gestures</button>
+    <script type="module">
+      import {
+        mountPixiDrag,
+        mountThreeControls,
+      } from '../vanilla/renderers.ts'
+
+      function mountPixi(container, output, PIXI) {
+        const app = new PIXI.Application({
+          autoStart: false,
+          width: 640,
+          height: 320,
+          backgroundColor: 0x102339,
+        })
+        container.prepend(app.view)
+        const parent = app.stage.addChild(new PIXI.Container())
+        parent.position.set(80, 40)
+        parent.scale.set(2, 1.5)
+        const sprite = parent.addChild(new PIXI.Sprite(PIXI.Texture.WHITE))
+        sprite.anchor.set(0.5)
+        sprite.position.set(120, 80)
+        sprite.width = 40
+        sprite.height = 160 / 3
+        sprite.tint = 0x4fd1c5
+        function render() {
+          app.render()
+          output.value = `x ${sprite.x.toFixed(1)} · y ${sprite.y.toFixed(1)}`
+        }
+        render()
+        const unbind = mountPixiDrag(app.view, app.screen, sprite, render)
+        return { unbind, destroy: () => app.destroy(true, { children: true }) }
+      }
+
+      function mountThree(container, output, THREE) {
+        const renderer = new THREE.WebGLRenderer({ antialias: true })
+        renderer.setSize(640, 320, false)
+        renderer.setClearColor(0x102339)
+        container.prepend(renderer.domElement)
+        const scene = new THREE.Scene()
+        const camera = new THREE.PerspectiveCamera(45, 2, 0.1, 100)
+        camera.position.z = 4
+        const cube = new THREE.Mesh(
+          new THREE.BoxGeometry(),
+          new THREE.MeshNormalMaterial(),
+        )
+        scene.add(cube)
+        function render() {
+          renderer.render(scene, camera)
+          output.value = `x ${cube.rotation.x.toFixed(2)} · y ${cube.rotation.y.toFixed(2)} · zoom ${camera.zoom.toFixed(2)}`
+        }
+        render()
+        const unbind = mountThreeControls(
+          renderer.domElement,
+          cube,
+          camera,
+          render,
+        )
+        return {
+          unbind,
+          destroy() {
+            cube.geometry.dispose()
+            cube.material.dispose()
+            renderer.dispose()
+            renderer.domElement.remove()
+          },
+        }
+      }
+
+      const bindings = []
+      const button = document.querySelector('button')
+      function unbind() {
+        button.disabled = true
+        for (const binding of bindings) binding.unbind()
+      }
+      button.onclick = unbind
+      window.addEventListener('pagehide', event => {
+        if (event.persisted) return
+        unbind()
+        for (const binding of bindings) binding.destroy()
+      })
+
+      function loadPixi(url) {
+        return new Promise((resolve, reject) => {
+          const script = document.createElement('script')
+          script.src = url.href
+          script.onload = () => resolve(window.PIXI)
+          script.onerror = reject
+          document.head.append(script)
+        })
+      }
+
+      async function load(name, file, mount) {
+        const container = document.getElementById(name)
+        const output = container.querySelector('output')
+        try {
+          const url = new URL(`./engines.local/${file}`, location.href)
+          const engine =
+            name === 'pixi'
+              ? await loadPixi(url)
+              : await import(/* @vite-ignore */ url.href)
+          if (!button.disabled) bindings.push(mount(container, output, engine))
+        } catch (error) {
+          output.value = `${file} unavailable. Check engines.local and WebGL.`
+          console.error(error)
+        }
+      }
+      load('pixi', 'pixi.js', mountPixi)
+      load('three', 'three.module.js', mountThree)
+    </script>
+  </body>
+</html>

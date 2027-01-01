@@ -10,7 +10,7 @@ pnpm run example
 
 ## 在线演示
 
-四个场景共用 [playground.ts](playground.ts)。运行测试并启动文档站。
+图片预览、轮播、抽屉和滑动删除共用 [playground.ts](playground.ts)。运行测试并启动文档站。
 
 ```sh
 pnpm exec vitest run examples/vanilla/playground.test.ts

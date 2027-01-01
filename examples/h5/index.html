@@ -24,13 +24,42 @@
       output {
         font: 1rem monospace;
       }
+      button,
+      #download {
+        padding: 0.6rem 0.9rem;
+        border-radius: 0.5rem;
+        font: inherit;
+      }
+      button {
+        background: #14695f;
+        color: white;
+        border: 0;
+        cursor: pointer;
+      }
+      #download {
+        color: #14695f;
+      }
+      #stats {
+        font-variant-numeric: tabular-nums;
+      }
     </style>
   </head>
   <body>
     <h1>OneTouch</h1>
     <p>Drag, pinch or rotate inside the surface.</p>
     <div id="surface"><output>Ready</output></div>
-    <p><a href="./webgl.html">WebGL demo</a></p>
+    <p>
+      <button id="record" type="button">Start recording</button>
+      <a id="download" download="one-touch.json" hidden>Download JSON</a>
+    </p>
+    <p id="stats" role="status">
+      Record local touch coordinates and timings on this device.
+    </p>
+    <nav>
+      <p><a href="./webgl.html">WebGL demo</a></p>
+      <p><a href="./interactions.html">Drag interactions</a></p>
+      <p><a href="./presets.html">Editing presets</a></p>
+    </nav>
     <script type="module" src="./index.ts"></script>
   </body>
 </html>

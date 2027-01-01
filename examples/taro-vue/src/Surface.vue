@@ -1,24 +1,8 @@
 <script setup lang="ts">
 import { useDidHide } from '@tarojs/taro'
-import { useGesture } from 'one-touch/vue'
-import { ref } from 'vue'
+import { useGestureSurface } from '../../shared/useGestureSurface.ts'
 
-const taps = ref(0)
-const holds = ref(0)
-const result = ref('Ready')
-const { handlers, gesture } = useGesture({
-  onTap() {
-    taps.value++
-    result.value = 'tap'
-  },
-  onLongPress() {
-    holds.value++
-    result.value = 'longPress'
-  },
-  onTransform({ matrix }) {
-    result.value = matrix.map(value => value.toFixed(2)).join(' ')
-  },
-})
+const { taps, holds, result, gesture, handlers } = useGestureSurface()
 const { onTouchStart, onTouchMove, onTouchEnd, onTouchCancel } = handlers
 
 useDidHide(() => gesture.cancel())

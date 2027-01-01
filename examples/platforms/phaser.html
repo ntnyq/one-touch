@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>One Touch · Phaser</title>
+    <style>
+      body {
+        margin: 0;
+      }
+      canvas {
+        touch-action: none;
+      }
+    </style>
+    <script src="./phaser.js"></script>
+  </head>
+  <body>
+    <script type="module">
+      import { bindPhaserScene, createGesture } from './engines.js'
+
+      function create() {
+        const label = this.add.text(20, 20, '')
+        const report = message => {
+          label.setText(message)
+          this.game.canvas.setAttribute('aria-label', message)
+        }
+        report('Drag or pinch')
+        const disk = this.add.circle(180, 160, 40, 0x4fd1c5)
+        let x = disk.x
+        let y = disk.y
+        let scale = disk.scale
+
+        function move({ movement }) {
+          disk.setPosition(x + movement.x, y + movement.y)
+          report(`Pan ${movement.x}, ${movement.y}`)
+        }
+
+        function zoom(event) {
+          disk.setScale(Math.max(0.25, Math.min(3, scale * event.scale)))
+          report(`Scale ${disk.scale.toFixed(2)}`)
+        }
+
+        const gesture = createGesture({
+          onPanStart() {
+            x = disk.x
+            y = disk.y
+          },
+          onPan: move,
+          onPanEnd: move,
+          onPanCancel() {
+            disk.setPosition(x, y)
+            report('Cancelled')
+          },
+          onPinchStart() {
+            scale = disk.scale
+          },
+          onPinch: zoom,
+          onPinchEnd: zoom,
+          onPinchCancel() {
+            disk.setScale(scale)
+            report('Cancelled')
+          },
+        })
+
+        bindPhaserScene(this, gesture)
+        this.events.once('shutdown', () => gesture.destroy())
+      }
+
+      new Phaser.Game({
+        type: Phaser.CANVAS,
+        width: 360,
+        height: 320,
+        backgroundColor: '#142434',
+        input: { activePointers: 3 },
+        scene: { create },
+      })
+    </script>
+  </body>
+</html>

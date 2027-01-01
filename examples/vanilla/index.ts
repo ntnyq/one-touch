@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import { createGesture, normalizeTouch } from 'one-touch'
-import { createGesture as createCoreGesture } from 'one-touch/core'
+import { createSession } from 'one-touch/core'
 import { getDistance } from 'one-touch/math'
 
-for (const session of [createGesture(), createCoreGesture()]) {
+for (const session of [createGesture(), createSession()]) {
   const point = {
     id: 1,
     x: 0,
@@ -23,7 +23,24 @@ for (const session of [createGesture(), createCoreGesture()]) {
   assert.equal(session.feed(input), undefined)
 }
 
-const gesture = createGesture()
+const gesture = createGesture({
+  doubleTap: {
+    interval: 200,
+  },
+})
+
+gesture.updateOptions({
+  tap: {
+    doubleTap: {
+      distance: 16,
+    },
+  },
+})
+assert.deepEqual(gesture.getPluginOptions('tap').resolved.doubleTap, {
+  interval: 200,
+  distance: 16,
+})
+
 const first = {
   identifier: 1,
   clientX: 10,

@@ -2,7 +2,7 @@ import { createGesture } from 'one-touch'
 import type { TouchEventLike } from 'one-touch'
 import { createTouchHandlers } from 'one-touch/miniprogram'
 
-function createSurface() {
+function createPageGestures() {
   const gesture = createGesture({
     onPan: event => console.log(event.movement),
   })
@@ -13,11 +13,11 @@ function createSurface() {
   }
 }
 
-const surfaces = new WeakMap<object, ReturnType<typeof createSurface>>()
+const surfaces = new WeakMap<object, ReturnType<typeof createPageGestures>>()
 
 export const page = {
   onLoad(this: object) {
-    surfaces.set(this, createSurface())
+    surfaces.set(this, createPageGestures())
   },
   start(this: object, event: TouchEventLike) {
     return surfaces.get(this)?.onTouchStart(event)

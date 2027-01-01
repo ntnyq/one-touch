@@ -10,7 +10,7 @@ type Mode = NonNullable<PlaywrightDriverOptions['mode']>
 
 export const test = base.extend<{
   mode: Mode
-  drive: (locator: Locator) => Promise<Driver>
+  createGestureDriver: (locator: Locator) => Promise<Driver>
 }>({
   mode: [
     'synthetic',
@@ -18,7 +18,7 @@ export const test = base.extend<{
       option: true,
     },
   ],
-  async drive({ mode }, use) {
+  async createGestureDriver({ mode }, use) {
     const drivers: Driver[] = []
 
     try {

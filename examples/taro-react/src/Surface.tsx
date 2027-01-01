@@ -3,8 +3,9 @@ import { View } from '@tarojs/components'
 import { useDidHide } from '@tarojs/taro'
 import { useGesture } from 'one-touch/react'
 import { useState } from 'react'
+import { formatTransformMatrix } from '../../shared/formatTransformMatrix.ts'
 
-function isTouch(event: BaseEventOrig): event is ITouchEvent {
+function isTouchEvent(event: BaseEventOrig): event is ITouchEvent {
   return 'touches' in event && 'changedTouches' in event
 }
 
@@ -22,7 +23,7 @@ export default function Surface() {
       setResult('longPress')
     },
     onTransform({ matrix }) {
-      setResult(matrix.map(value => value.toFixed(2)).join(' '))
+      setResult(formatTransformMatrix(matrix))
     },
   })
 
@@ -37,10 +38,14 @@ export default function Surface() {
         background: '#e2f7f3',
         color: '#19334b',
       }}
-      onTouchStart={event => isTouch(event) && handlers.onTouchStart(event)}
-      onTouchMove={event => isTouch(event) && handlers.onTouchMove(event)}
-      onTouchEnd={event => isTouch(event) && handlers.onTouchEnd(event)}
-      onTouchCancel={event => isTouch(event) && handlers.onTouchCancel(event)}
+      onTouchStart={event =>
+        isTouchEvent(event) && handlers.onTouchStart(event)
+      }
+      onTouchMove={event => isTouchEvent(event) && handlers.onTouchMove(event)}
+      onTouchEnd={event => isTouchEvent(event) && handlers.onTouchEnd(event)}
+      onTouchCancel={event =>
+        isTouchEvent(event) && handlers.onTouchCancel(event)
+      }
     >
       <View>
         Taro React · Tap {taps} · Hold {holds}

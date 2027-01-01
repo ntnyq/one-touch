@@ -1,8 +1,8 @@
 import { expect, it } from 'vitest'
 import { buildTracePlot } from '../../docs/.vitepress/playground/utils/plotTrace.ts'
-import { runGenerated } from '../../scripts/runGenerated.ts'
-import { compareRun, generateTest } from './inspect.ts'
-import { defaults, modes } from './inspectPreset.ts'
+import { runGeneratedGestureTests } from '../../scripts/runGenerated.ts'
+import { replayRecording, generateReplayTest } from './inspect.ts'
+import { createDefaultPolicy, modes } from './inspectPreset.ts'
 
 it('compares deferred events by frame without firing beyond truncated input', () => {
   const point = {
@@ -26,7 +26,7 @@ it('compares deferred events by frame without firing beyond truncated input', ()
     version: 1,
     frames: [start, end],
   })
-  const run = compareRun(source, 8, 500)
+  const run = replayRecording(source, 8, 500)
 
   expect(run.events).toStrictEqual([
     [[0, 'transformStart']],
@@ -35,9 +35,9 @@ it('compares deferred events by frame without firing beyond truncated input', ()
       [600, 'transformEnd'],
     ],
   ])
-  expect(compareRun(source, 8, 800).events).not.toStrictEqual(run.events)
+  expect(replayRecording(source, 8, 800).events).not.toStrictEqual(run.events)
   expect(
-    compareRun(
+    replayRecording(
       JSON.stringify({
         version: 1,
         frames: [start],
@@ -46,8 +46,8 @@ it('compares deferred events by frame without firing beyond truncated input', ()
       500,
     ).events,
   ).toStrictEqual([[[0, 'transformStart']]])
-  expect(generateTest(run)).toContain('[500,"longPress"]')
-  expect(() => compareRun('{}', 8, 500)).toThrow('Unsupported recording')
+  expect(generateReplayTest(run)).toContain('[500,"longPress"]')
+  expect(() => replayRecording('{}', 8, 500)).toThrow('Unsupported recording')
 })
 
 it('exports matrix and velocity snapshots alongside configured thresholds', () => {
@@ -72,7 +72,7 @@ it('exports matrix and velocity snapshots alongside configured thresholds', () =
       timeStamp: i * 20,
     }
   })
-  const run = compareRun(
+  const run = replayRecording(
     JSON.stringify({
       version: 1,
       frames,
@@ -96,7 +96,7 @@ it('exports matrix and velocity snapshots alongside configured thresholds', () =
       },
     }),
   )
-  expect(generateTest(run)).toContain('"matrix":[2,0,0,2,10,0]')
+  expect(generateReplayTest(run)).toContain('"matrix":[2,0,0,2,10,0]')
 })
 
 it('replays custom travel with ordered arbitration and disabled recognizers', () => {
@@ -119,7 +119,7 @@ it('replays custom travel with ordered arbitration and disabled recognizers', ()
     frames,
   })
   const policy = {
-    ...defaults(),
+    ...createDefaultPolicy(),
     mode: 'race' as const,
     first: 'travel' as const,
     second: 'pan' as const,
@@ -131,7 +131,7 @@ it('replays custom travel with ordered arbitration and disabled recognizers', ()
     rotate: 3,
     swipe: 0.3,
   }
-  const winner = compareRun(source, 20, 500, {
+  const winner = replayRecording(source, 20, 500, {
     ...extra,
     policy,
   })
@@ -139,7 +139,7 @@ it('replays custom travel with ordered arbitration and disabled recognizers', ()
   expect(winner.events.flat()).toContainEqual([30, 'travel'])
   expect(winner.events.flat()).not.toContainEqual([60, 'pan'])
   expect(() =>
-    compareRun(source, 8, 500, {
+    replayRecording(source, 8, 500, {
       ...extra,
       policy: {
         ...policy,
@@ -148,7 +148,7 @@ it('replays custom travel with ordered arbitration and disabled recognizers', ()
     }),
   ).toThrow(RangeError)
   expect(() =>
-    compareRun(source, 8, 500, {
+    replayRecording(source, 8, 500, {
       ...extra,
       policy: {
         ...policy,
@@ -156,10 +156,10 @@ it('replays custom travel with ordered arbitration and disabled recognizers', ()
       },
     }),
   ).toThrow(RangeError)
-  runGenerated(
+  runGeneratedGestureTests(
     modes.map(mode =>
-      generateTest(
-        compareRun(source, 20, 500, {
+      generateReplayTest(
+        replayRecording(source, 20, 500, {
           ...extra,
           policy: {
             ...policy,
@@ -174,8 +174,10 @@ it('replays custom travel with ordered arbitration and disabled recognizers', ()
 it.each([-1, Infinity, NaN])(
   'rejects invalid threshold %s before replay',
   value => {
-    expect(() => compareRun('{}', value, 500)).toThrow('Invalid thresholds')
-    expect(() => compareRun('{}', 8, value)).toThrow('Invalid thresholds')
+    expect(() => replayRecording('{}', value, 500)).toThrow(
+      'Invalid thresholds',
+    )
+    expect(() => replayRecording('{}', 8, value)).toThrow('Invalid thresholds')
   },
 )
 
@@ -213,14 +215,26 @@ it('draws the release position with or without an intermediate move', () => {
     ],
   } as const
 
-  expect(buildTracePlot([start, end], 1)).toStrictEqual({
-    segments: ['30,100 450,100'],
-    activePoints: [],
+  const direct = buildTracePlot([start, end], 400, 200)
+  const drag = buildTracePlot([start, move, end], 400, 200)
+
+  expect(direct.origin).toStrictEqual({
+    id: 1,
+    x: 36,
+    y: 100,
   })
-  expect(buildTracePlot([start, move, end], 2).segments).toStrictEqual([
-    '30,100 240,100',
-    '240,100 450,100',
+  expect(direct.scale).toBe(3.28)
+  expect(direct.path).toBe('M36,100L364,100')
+  expect(direct.steps[1]?.activePoints).toStrictEqual([])
+  expect(direct.steps[1]?.liftedPoints).toStrictEqual([
+    {
+      id: 1,
+      x: 364,
+      y: 100,
+    },
   ])
+  expect(drag.path.slice(0, drag.steps[1]?.pathLength)).toBe('M36,100L200,100')
+  expect(drag.path).toBe('M36,100L200,100M200,100L364,100')
 })
 
 it('matches lifted contacts by id when release order differs', () => {
@@ -258,8 +272,9 @@ it('matches lifted contacts by id when release order differs', () => {
         ],
       },
     ],
-    1,
+    400,
+    200,
   )
 
-  expect(plot.segments).toStrictEqual(['30,100 135,100', '450,100 345,100'])
+  expect(plot.path).toBe('M364,100L282,100M36,100L118,100')
 })

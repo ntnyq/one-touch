@@ -1,11 +1,22 @@
 import { inspectRecording } from 'one-touch/devtools'
 import type { Recording } from 'one-touch/devtools'
-import { makePreset, defaults, modes, pluginNames } from './inspectPreset.ts'
+import {
+  createInspectorGesture,
+  createDefaultPolicy,
+  modes,
+  pluginNames,
+} from './inspectPreset.ts'
 import type { Policy } from './inspectPreset.ts'
 // oxlint-disable-next-line import/default -- Vite exposes raw TypeScript as a default string.
 import presetSource from './inspectPreset.ts?raw'
 
-export function compareRun(
+export const DEFAULT_ADDITIONAL_THRESHOLDS = {
+  pinch: 0.02,
+  rotate: 3,
+  swipe: 0.3,
+} as const
+
+export function replayRecording(
   source: string | Recording,
   threshold: number,
   delay: number,
@@ -14,13 +25,9 @@ export function compareRun(
     rotate: number
     swipe: number
     policy?: Policy | undefined
-  } = {
-    pinch: 0.02,
-    rotate: 3,
-    swipe: 0.3,
-  },
+  } = DEFAULT_ADDITIONAL_THRESHOLDS,
 ) {
-  const policy = extra.policy ?? defaults()
+  const policy = extra.policy ?? createDefaultPolicy()
 
   if (
     ![extra.pinch, extra.rotate, extra.swipe].every(
@@ -34,11 +41,11 @@ export function compareRun(
     throw new RangeError('Invalid thresholds')
   }
 
-  checkPolicy(policy)
-  const settings = recognizers(threshold, delay, extra)
+  validateGesturePolicy(policy)
+  const settings = createRecognizerSettings(threshold, delay, extra)
   const payloads: Record<string, unknown>[] = []
   const steps = inspectRecording(source, options =>
-    makePreset(options, settings, policy, payloads),
+    createInspectorGesture(options, settings, policy, payloads),
   )
   let offset = 0
   const recording: Recording = {
@@ -56,11 +63,14 @@ export function compareRun(
     settings,
     policy,
     events,
+    failures: steps.map(step =>
+      step.entries.filter(entry => entry.kind === 'failure'),
+    ),
     details: events.map(row => payloads.slice(offset, (offset += row.length))),
   }
 }
 
-export function generateTest(run: ReturnType<typeof compareRun>) {
+export function generateReplayTest(run: ReturnType<typeof replayRecording>) {
   return `import { expect, it } from 'vitest'
 import { inspectRecording } from 'one-touch/devtools'
 ${presetSource}
@@ -68,7 +78,7 @@ ${presetSource}
 it('replays the recorded gestures', () => {
   const payloads: unknown[] = []
   const steps = inspectRecording(${JSON.stringify(run.recording)}, options =>
-    makePreset(options, ${JSON.stringify(run.settings)}, ${JSON.stringify(run.policy)}, payloads))
+    createInspectorGesture(options, ${JSON.stringify(run.settings)}, ${JSON.stringify(run.policy)}, payloads))
   // Browser and Node math functions can differ in the last decimal place.
   const expected = JSON.parse(JSON.stringify(${JSON.stringify(run.details.flat())}),
     (key, value) => typeof value === 'number' && key !== 'id' && key !== 'timeStamp'
@@ -82,7 +92,7 @@ it('replays the recorded gestures', () => {
 `
 }
 
-function recognizers(
+function createRecognizerSettings(
   threshold: number,
   delay: number,
   extra: { pinch: number; rotate: number; swipe: number },
@@ -106,7 +116,7 @@ function recognizers(
   }
 }
 
-function checkPolicy(p: Policy) {
+function validateGesturePolicy(p: Policy) {
   if (
     !modes.includes(p.mode)
     || !pluginNames.includes(p.first)

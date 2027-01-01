@@ -10,7 +10,7 @@ pnpm run example
 
 ## Playground
 
-The four scenes share [playground.ts](playground.ts). Run the tests and start the documentation server.
+Image preview, carousel, drawer and swipe to delete share [playground.ts](playground.ts). Run the tests and start the documentation server.
 
 ```sh
 pnpm exec vitest run examples/vanilla/playground.test.ts

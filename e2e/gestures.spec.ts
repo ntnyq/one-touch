@@ -1,6 +1,16 @@
 import { createPlaywrightDriver } from '@one-touch/test-utils/playwright'
+import type { Page } from '@playwright/test'
 import type { bindWheel, consumeScroll as scrollHelper } from 'one-touch/dom'
 import { expect, test } from './fixtures.ts'
+
+async function loadGestureFixture(page: Page, name: 'hold' | 'filters') {
+  await page.evaluate(
+    url => import(url),
+    `./@fs/${import.meta.dirname}/${name}.ts`,
+  )
+
+  return page.locator(`#${name}`)
+}
 
 test.beforeEach(async ({ page }) => {
   await page.goto('/examples/h5/')
@@ -9,7 +19,7 @@ test.beforeEach(async ({ page }) => {
 
 test('maps taps to local CSS pixels and tracks drag distance', async ({
   page,
-  drive,
+  createGestureDriver,
   mode,
 }) => {
   const surface = page.locator('#surface')
@@ -20,7 +30,7 @@ test('maps taps to local CSS pixels and tracks drag distance', async ({
       el.setAttribute('data-trusted', String(event.isTrusted)),
     ),
   )
-  const driver = await drive(surface)
+  const driver = await createGestureDriver(surface)
 
   await driver.tap({
     x: 50,
@@ -45,7 +55,7 @@ test('maps taps to local CSS pixels and tracks drag distance', async ({
 
 test('preserves the remaining pointer across a partial lift and cancels the pair', async ({
   page,
-  drive,
+  createGestureDriver,
 }) => {
   const surface = page.locator('#surface')
   const output = page.locator('output')
@@ -67,7 +77,7 @@ test('preserves the remaining pointer across a partial lift and cancels the pair
 
     return events
   })
-  const driver = await drive(surface)
+  const driver = await createGestureDriver(surface)
 
   await driver.press([
     {
@@ -127,9 +137,9 @@ test('preserves the remaining pointer across a partial lift and cancels the pair
 
 test('recovers after persisted pagehide and detaches on permanent pagehide', async ({
   page,
-  drive,
+  createGestureDriver,
 }) => {
-  const driver = await drive(page.locator('#surface'))
+  const driver = await createGestureDriver(page.locator('#surface'))
   const output = page.locator('output')
 
   await driver.press({
@@ -162,9 +172,9 @@ test('recovers after persisted pagehide and detaches on permanent pagehide', asy
 
 test('guards contact transitions and driver lifetime', async ({
   page,
-  drive,
+  createGestureDriver,
 }) => {
-  const driver = await drive(page.locator('#surface'))
+  const driver = await createGestureDriver(page.locator('#surface'))
 
   await driver.press({
     x: 30,
@@ -184,14 +194,10 @@ test('guards contact transitions and driver lifetime', async ({
 
 test('keeps page timers running during a hold and clears them on cancel', async ({
   page,
-  drive,
+  createGestureDriver,
 }) => {
-  await page.evaluate(
-    url => import(url),
-    `./@fs/${import.meta.dirname}/hold.ts`,
-  )
-  const area = page.locator('#hold')
-  const driver = await drive(area)
+  const area = await loadGestureFixture(page, 'hold')
+  const driver = await createGestureDriver(area)
 
   await driver.press({
     x: 70,
@@ -211,10 +217,10 @@ test('keeps page timers running during a hold and clears them on cancel', async 
 
 test('drops an interrupted contact when the original element is replaced', async ({
   page,
-  drive,
+  createGestureDriver,
 }) => {
   const surface = page.locator('#surface')
-  const driver = await drive(surface)
+  const driver = await createGestureDriver(surface)
 
   await driver.press({
     x: 80,
@@ -265,10 +271,10 @@ test('uses viewport coordinates and cancels outstanding contacts on disposal', a
 
 test('recovers after navigation and releases the original page for another driver', async ({
   page,
-  drive,
+  createGestureDriver,
 }) => {
   const surface = page.locator('#surface')
-  const driver = await drive(surface)
+  const driver = await createGestureDriver(surface)
   const point = {
     x: 76,
     y: 65,
@@ -278,7 +284,7 @@ test('recovers after navigation and releases the original page for another drive
   await page.reload()
   await expect(driver.release()).rejects.toThrow()
   expect(driver.points).toHaveLength(0)
-  const next = await drive(surface)
+  const next = await createGestureDriver(surface)
 
   await next.tap(point)
   await expect(page.locator('output')).toHaveText('Tap (76, 65)')
@@ -352,7 +358,7 @@ test('reports stylus input and wheel zoom and detaches the wheel listener', asyn
       }),
     ),
   )
-  const zoom = () =>
+  const dispatchCtrlWheel = () =>
     surface.evaluate(el =>
       el.dispatchEvent(
         new WheelEvent('wheel', {
@@ -363,12 +369,12 @@ test('reports stylus input and wheel zoom and detaches the wheel listener', asyn
       ),
     )
 
-  expect(await zoom()).toBe(false)
+  expect(await dispatchCtrlWheel()).toBe(false)
   await expect(output).toHaveText('Wheel 0 · 0 · 1.11')
   await page.evaluate(() =>
     window.dispatchEvent(new PageTransitionEvent('pagehide')),
   )
-  expect(await zoom()).toBe(true)
+  expect(await dispatchCtrlWheel()).toBe(true)
 })
 
 test('accumulates fractional motion before handing off at a geometric boundary', async ({
@@ -379,7 +385,7 @@ test('accumulates fractional motion before handing off at a geometric boundary',
     const mod: unknown = await import(path)
 
     // oxlint-disable-next-line unicorn/consistent-function-scoping -- This guard runs in the browser realm.
-    function isModule(
+    function hasConsumeScrollExport(
       value: unknown,
     ): value is { consumeScroll: typeof scrollHelper } {
       return (
@@ -390,7 +396,7 @@ test('accumulates fractional motion before handing off at a geometric boundary',
       )
     }
 
-    if (!isModule(mod)) {
+    if (!hasConsumeScrollExport(mod)) {
       throw new Error('Missing scroll helper')
     }
 
@@ -453,7 +459,7 @@ test('keeps wheel passive by default and permits explicit cancellation', async (
     const mod: unknown = await import(path)
 
     // oxlint-disable-next-line unicorn/consistent-function-scoping -- Runs inside the browser.
-    function hasWheel(
+    function hasBindWheelExport(
       value: unknown,
     ): value is { bindWheel: typeof bindWheel } {
       return (
@@ -464,24 +470,26 @@ test('keeps wheel passive by default and permits explicit cancellation', async (
       )
     }
 
-    if (!hasWheel(mod)) {
+    if (!hasBindWheelExport(mod)) {
       throw new Error('Missing wheel binding')
     }
 
     const element = document.createElement('div')
 
     document.body.append(element)
-    const dispatch = (cancelable: boolean) =>
+    const dispatchWheelEvent = (cancelable: boolean) =>
       element.dispatchEvent(
         new WheelEvent('wheel', {
           cancelable,
         }),
       )
-    const passive = mod.bindWheel(element, event => event.preventDefault?.())
-    const allowed = dispatch(true)
+    const unbindPassiveWheel = mod.bindWheel(element, event =>
+      event.preventDefault?.(),
+    )
+    const allowed = dispatchWheelEvent(true)
 
-    passive()
-    const active = mod.bindWheel(
+    unbindPassiveWheel()
+    const unbindActiveWheel = mod.bindWheel(
       element,
       event => {
         if (event.cancelable === true) {
@@ -492,13 +500,100 @@ test('keeps wheel passive by default and permits explicit cancellation', async (
         passive: false,
       },
     )
-    const blocked = dispatch(true)
-    const fixed = dispatch(false)
+    const blocked = dispatchWheelEvent(true)
+    const fixed = dispatchWheelEvent(false)
 
-    active()
+    unbindActiveWheel()
 
-    return [allowed, blocked, fixed, dispatch(true)]
+    return [allowed, blocked, fixed, dispatchWheelEvent(true)]
   })
 
   expect(result).toStrictEqual([true, false, true, true])
+})
+
+test('filters nested controls and cancels a captured mouse drag outside the bounds', async ({
+  page,
+}) => {
+  const surface = await loadGestureFixture(page, 'filters')
+
+  await surface.locator('span').click()
+  expect(await surface.getAttribute('data-state')).toBeNull()
+  await surface.hover({
+    position: {
+      x: 100,
+      y: 60,
+    },
+  })
+  await page.mouse.down({
+    button: 'right',
+  })
+  await surface.hover({
+    position: {
+      x: 140,
+      y: 60,
+    },
+  })
+  await expect(surface).toHaveAttribute('data-state', 'drag')
+  await page.mouse.move(1, 1)
+  await page.mouse.up({
+    button: 'right',
+  })
+  await expect(surface).toHaveAttribute('data-state', 'cancel')
+  await surface.click({
+    position: {
+      x: 100,
+      y: 60,
+    },
+  })
+  await expect(surface).toHaveAttribute('data-state', 'tap')
+})
+
+test('exports a local recording with recognition and dispatch statistics', async ({
+  page,
+  createGestureDriver,
+}) => {
+  const control = page.locator('#record')
+
+  await control.click()
+  const driver = await createGestureDriver(page.locator('#surface'))
+
+  await driver.tap({
+    x: 40,
+    y: 60,
+  })
+  await control.click()
+  await expect(page.locator('#stats')).toContainText('Recognition P95')
+  const link = page.locator('#download')
+
+  await expect(link).toBeVisible()
+  const result: unknown = await link.evaluate(async element => {
+    const response = await fetch(element.getAttribute('href') ?? '')
+
+    const data: unknown = await response.json()
+
+    return data
+  })
+
+  expect(result).toMatchObject({
+    version: 1,
+    frames: [
+      {
+        type: 'start',
+        timeStamp: 0,
+      },
+      {
+        type: 'end',
+      },
+    ],
+    metrics: {
+      recognitionMs: {
+        count: 2,
+      },
+      events: {
+        tap: 1,
+      },
+    },
+  })
+  await control.click()
+  await expect(link).toBeHidden()
 })

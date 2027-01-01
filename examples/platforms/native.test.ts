@@ -4,14 +4,8 @@ import { runInNewContext } from 'node:vm'
 import { createGesture, normalizeTouch } from 'one-touch'
 import type { InputType } from 'one-touch/core'
 import { expect, it, vi } from 'vitest'
-
-function point(identifier: number, clientX: number, clientY = 0) {
-  return {
-    identifier,
-    clientX,
-    clientY,
-  }
-}
+import { createTouchPoint } from '../../tests/shared/touch.ts'
+import { createTransformFixture } from '../../tests/shared/transformFixture.ts'
 
 it('recognizes native UTS input without a WebView and cleans up timers', () => {
   vi.useFakeTimers()
@@ -43,10 +37,10 @@ it('recognizes native UTS input without a WebView and cleans up timers', () => {
       `${stripTypeScriptTypes(source)}\ngesture=new NativeGesture(m=>results.push(m))`,
       context,
     )
-    const send = (
+    const dispatchTouchEvent = (
       phase: string,
       timeStamp: number,
-      ...touches: ReturnType<typeof point>[]
+      ...touches: ReturnType<typeof createTouchPoint>[]
     ) =>
       context.gesture.feed(phase, {
         timeStamp,
@@ -54,14 +48,14 @@ it('recognizes native UTS input without a WebView and cleans up timers', () => {
         changedTouches: [],
       })
 
-    send('start', 0, point(1, 0))
-    send('end', 40)
-    send('start', 50, point(1, 0))
-    send('move', 80, point(1, 50))
-    send('end', 110)
-    send('start', 200, point(1, 0))
+    dispatchTouchEvent('start', 0, createTouchPoint(1, 0))
+    dispatchTouchEvent('end', 40)
+    dispatchTouchEvent('start', 50, createTouchPoint(1, 0))
+    dispatchTouchEvent('move', 80, createTouchPoint(1, 50))
+    dispatchTouchEvent('end', 110)
+    dispatchTouchEvent('start', 200, createTouchPoint(1, 0))
     vi.advanceTimersByTime(500)
-    send('end', 800)
+    dispatchTouchEvent('end', 800)
     expect(results.map(r => r.name)).toStrictEqual([
       'tap',
       'pan',
@@ -69,38 +63,64 @@ it('recognizes native UTS input without a WebView and cleans up timers', () => {
       'longPress',
       'longPressEnd',
     ])
-    send('start', 900, point(1, 0), point(2, 10))
-    send('move', 920, point(2, 0, 20), point(1, 0))
-    send('end', 930, point(2, 0, 20))
-    send('move', 940, point(2, 10, 20))
-    send('end', 950)
+    dispatchTouchEvent(
+      'start',
+      900,
+      createTouchPoint(1, 0),
+      createTouchPoint(2, 10),
+    )
+    dispatchTouchEvent(
+      'move',
+      920,
+      createTouchPoint(2, 0, 20),
+      createTouchPoint(1, 0),
+    )
+    dispatchTouchEvent('end', 930, createTouchPoint(2, 0, 20))
+    dispatchTouchEvent('move', 940, createTouchPoint(2, 10, 20))
+    dispatchTouchEvent('end', 950)
     expect(results.at(-1)).toMatchObject({
       name: 'transformEnd',
       scale: 2,
       rotation: 90,
       x: 5,
     })
-    send('start', 960, point(1, 0))
+    dispatchTouchEvent('start', 960, createTouchPoint(1, 0))
     vi.advanceTimersByTime(500)
-    send('start', 1460, point(1, 0), point(2, 10))
-    send('move', 1470, point(3, 100), point(1, 0))
+    dispatchTouchEvent(
+      'start',
+      1460,
+      createTouchPoint(1, 0),
+      createTouchPoint(2, 10),
+    )
+    dispatchTouchEvent(
+      'move',
+      1470,
+      createTouchPoint(3, 100),
+      createTouchPoint(1, 0),
+    )
     expect(results.at(-1)).toMatchObject({
       name: 'transform',
       x: 0,
       scale: 1,
     })
-    send('start', 1480, point(1, 0), point(3, 100), point(4, 30))
-    send('end', 1490)
+    dispatchTouchEvent(
+      'start',
+      1480,
+      createTouchPoint(1, 0),
+      createTouchPoint(3, 100),
+      createTouchPoint(4, 30),
+    )
+    dispatchTouchEvent('end', 1490)
     expect(results.slice(-4).map(r => r.name)).toStrictEqual([
       'longPress',
       'transform',
       'transform',
       'cancel',
     ])
-    send('start', 1500, point(1, 0))
+    dispatchTouchEvent('start', 1500, createTouchPoint(1, 0))
     context.gesture.cancel()
     context.gesture.destroy()
-    send('start', 1600, point(1, 0))
+    dispatchTouchEvent('start', 1600, createTouchPoint(1, 0))
     vi.advanceTimersByTime(1000)
     expect(results.at(-1)?.name).toBe('cancel')
     expect(vi.getTimerCount()).toBe(0)
@@ -124,8 +144,8 @@ g.feed('end',{touches:[],changedTouches:[end],timeStamp:100})
 `,
     {
       results,
-      start: point(1, 0),
-      end: point(1, 60),
+      start: createTouchPoint(1, 0),
+      end: createTouchPoint(1, 60),
       setTimeout,
       clearTimeout,
     },
@@ -178,18 +198,18 @@ it('matches preset swipe thresholds and allows per-instance overrides', () => {
       `${stripTypeScriptTypes(source)}
 const options=new NativeOptions()
 const g=new NativeGesture(m=>results.push(m), options)
-function swipe(){
+function simulateSwipe(){
 g.feed('start',{touches:[start],timeStamp:0})
 g.feed('end',{touches:[],changedTouches:[end],timeStamp:100})
 }
-swipe()
+simulateSwipe()
 options.swipeDistance=50
-swipe()
+simulateSwipe()
 `,
       {
         results,
-        start: point(1, 0),
-        end: point(1, distance),
+        start: createTouchPoint(1, 0),
+        end: createTouchPoint(1, distance),
         setTimeout,
         clearTimeout,
       },
@@ -210,12 +230,12 @@ swipe()
 
 type Sample = {
   type: InputType
-  touches: ReturnType<typeof point>[]
-  lifted?: ReturnType<typeof point>[]
+  touches: ReturnType<typeof createTouchPoint>[]
+  lifted?: ReturnType<typeof createTouchPoint>[]
 }
 const pair: Sample = {
   type: 'start',
-  touches: [point(1, 0), point(2, 10)],
+  touches: [createTouchPoint(1, 0), createTouchPoint(2, 10)],
 }
 const trajectories: { name: string; frames: Sample[]; expected: number[] }[] = [
   {
@@ -223,19 +243,19 @@ const trajectories: { name: string; frames: Sample[]; expected: number[] }[] = [
     frames: [
       {
         type: 'start',
-        touches: [point(1, 0), point(2, 10)],
+        touches: [createTouchPoint(1, 0), createTouchPoint(2, 10)],
       },
       {
         type: 'move',
-        touches: [point(2, 10, 20), point(1, 10)],
+        touches: [createTouchPoint(2, 10, 20), createTouchPoint(1, 10)],
       },
       {
         type: 'end',
-        touches: [point(1, 10)],
+        touches: [createTouchPoint(1, 10)],
       },
       {
         type: 'move',
-        touches: [point(1, 30)],
+        touches: [createTouchPoint(1, 30)],
       },
       {
         type: 'end',
@@ -251,7 +271,7 @@ const trajectories: { name: string; frames: Sample[]; expected: number[] }[] = [
       {
         type: 'end',
         touches: [],
-        lifted: [point(2, 30), point(1, 0)],
+        lifted: [createTouchPoint(2, 30), createTouchPoint(1, 0)],
       },
     ],
     expected: [10, 0, 3, 0],
@@ -262,13 +282,13 @@ const trajectories: { name: string; frames: Sample[]; expected: number[] }[] = [
       pair,
       {
         type: 'end',
-        touches: [point(1, 10)],
-        lifted: [point(2, 10, 20)],
+        touches: [createTouchPoint(1, 10)],
+        lifted: [createTouchPoint(2, 10, 20)],
       },
       {
         type: 'end',
         touches: [],
-        lifted: [point(1, 30)],
+        lifted: [createTouchPoint(1, 30)],
       },
     ],
     expected: [25, 10, 2, 90],
@@ -279,12 +299,12 @@ const trajectories: { name: string; frames: Sample[]; expected: number[] }[] = [
       pair,
       {
         type: 'move',
-        touches: [point(1, 0), point(2, 20)],
+        touches: [createTouchPoint(1, 0), createTouchPoint(2, 20)],
       },
       {
         type: 'end',
         touches: [],
-        lifted: [point(1, 0), point(2, 0, 30)],
+        lifted: [createTouchPoint(1, 0), createTouchPoint(2, 0, 30)],
       },
     ],
     expected: [-5, 15, 3, 90],
@@ -294,12 +314,12 @@ const trajectories: { name: string; frames: Sample[]; expected: number[] }[] = [
     frames: [
       {
         type: 'start',
-        touches: [point(1, 0), point(2, 1e-8)],
+        touches: [createTouchPoint(1, 0), createTouchPoint(2, 1e-8)],
       },
       {
         type: 'end',
         touches: [],
-        lifted: [point(1, 0), point(2, 0, 20)],
+        lifted: [createTouchPoint(1, 0), createTouchPoint(2, 0, 20)],
       },
     ],
     expected: [-5e-9, 10, 1, 0],
@@ -309,12 +329,12 @@ const trajectories: { name: string; frames: Sample[]; expected: number[] }[] = [
     frames: [
       {
         type: 'start',
-        touches: [point(1, 0)],
+        touches: [createTouchPoint(1, 0)],
       },
       {
         type: 'end',
         touches: [],
-        lifted: [point(1, 60)],
+        lifted: [createTouchPoint(1, 60)],
       },
     ],
     expected: [60, 0, 1, 0],
@@ -339,33 +359,16 @@ it.each(trajectories)(
       'packages/platforms/miniprogram/native.uts',
       'utf8',
     ).replaceAll('export ', '')
-    const module = {
-      exports: {
-        transform(_event: unknown, _owner: unknown) {},
-      },
-    }
-
-    runInNewContext(
-      readFileSync('packages/platforms/miniprogram/transform.wxs', 'utf8'),
-      {
-        module,
+    const { instance, dispatchTransform } = createTransformFixture(
+      {},
+      (_, transform) => {
+        traces.push(transform)
       },
     )
-    const state = {}
-    const instance = {
-      getState: () => state,
-      getDataset: () => ({}),
-      setStyle() {},
-    }
-    const owner = {
-      callMethod(_: string, v: (typeof traces)[number]) {
-        traces.push(v)
-      },
-    }
     const samples = []
 
     for (const [i, { type, touches, lifted }] of frames.entries()) {
-      const changedTouches = changes(
+      const changedTouches = getChangedTouches(
         type,
         touches,
         frames[i - 1]?.touches,
@@ -380,7 +383,7 @@ it.each(trajectories)(
         instance,
       }
 
-      module.exports.transform(event, owner)
+      dispatchTransform(event)
       const input = normalizeTouch(type, event)
 
       preset.feed(input)
@@ -411,11 +414,11 @@ g.destroy()
   },
 )
 
-function changes(
+function getChangedTouches(
   type: InputType,
-  touches: ReturnType<typeof point>[],
-  before: ReturnType<typeof point>[] | undefined,
-  lifted?: ReturnType<typeof point>[],
+  touches: ReturnType<typeof createTouchPoint>[],
+  before: ReturnType<typeof createTouchPoint>[] | undefined,
+  lifted?: ReturnType<typeof createTouchPoint>[],
 ) {
   const ids = new Set(touches.map(p => p.identifier))
 
@@ -535,8 +538,8 @@ it.each([
       {
         options,
         results,
-        start: point(1, 0),
-        lift: point(1, x),
+        start: createTouchPoint(1, 0),
+        lift: createTouchPoint(1, x),
         setTimeout,
         clearTimeout,
         tick: () => vi.advanceTimersByTime(100),

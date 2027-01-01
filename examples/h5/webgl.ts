@@ -2,11 +2,12 @@ import { createGesture } from 'one-touch'
 import { bindGesture } from 'one-touch/dom'
 import { createCanvasMapper } from 'one-touch/math'
 import type { Matrix } from 'one-touch/math'
+import { bindSurfaceMapping } from './bindSurfaceMapping.ts'
 
-function link(gl: WebGLRenderingContext) {
+function createShaderProgram(gl: WebGLRenderingContext) {
   const program = gl.createProgram()
 
-  function attach(type: number, source: string) {
+  function compileAndAttachShader(type: number, source: string) {
     const shader = gl.createShader(type)
 
     if (!shader) {
@@ -19,7 +20,7 @@ function link(gl: WebGLRenderingContext) {
     gl.deleteShader(shader)
   }
 
-  attach(
+  compileAndAttachShader(
     gl.VERTEX_SHADER,
     `
  attribute vec2 position;
@@ -32,7 +33,7 @@ function link(gl: WebGLRenderingContext) {
    tint = color;
  }`,
   )
-  attach(
+  compileAndAttachShader(
     gl.FRAGMENT_SHADER,
     `
  precision mediump float;
@@ -48,8 +49,8 @@ function link(gl: WebGLRenderingContext) {
   return program
 }
 
-function renderer(gl: WebGLRenderingContext) {
-  const program = link(gl)
+function createTriangleRenderer(gl: WebGLRenderingContext) {
+  const program = createShaderProgram(gl)
 
   gl.useProgram(program)
   const buffer = gl.createBuffer()
@@ -90,7 +91,7 @@ function renderer(gl: WebGLRenderingContext) {
   }
 }
 
-function multiply(
+function multiplyMatrices(
   [a, b, c, d, e, f]: Matrix,
   [g, h, i, j, k, l]: Matrix,
 ): Matrix {
@@ -104,7 +105,7 @@ function multiply(
   ]
 }
 
-function mount(elements: {
+function mountWebglDemo(elements: {
   canvas: HTMLCanvasElement
   output: HTMLOutputElement
   button: HTMLButtonElement
@@ -121,7 +122,7 @@ function mount(elements: {
     return
   }
 
-  const scene = createScene(gl, output)
+  const scene = createTriangleScene(gl, output)
   let map = createCanvasMapper()
   const gesture = createGesture({
     mapPoint: p => map(p),
@@ -129,24 +130,29 @@ function mount(elements: {
     onTransform: e => scene.move(e.matrix),
     onTransformEnd(e) {
       scene.move(e.matrix)
-      measure()
+      refreshCanvasMapping()
     },
     onTransformCancel() {
       scene.cancel()
-      measure()
+      refreshCanvasMapping()
     },
   })
 
-  function measure() {
+  function refreshCanvasMapping() {
     if (!gesture.getState() && canvas.clientWidth) {
-      map = projection(canvas)
+      map = resizeCanvasAndCreateMapper(canvas)
       scene.draw()
     }
   }
 
-  const dispose = manageContext(elements, gesture, scene, measure)
+  const dispose = bindContextEvents(
+    elements,
+    gesture,
+    scene,
+    refreshCanvasMapping,
+  )
 
-  listen(
+  bindSceneControls(
     elements,
     gesture,
     {
@@ -156,20 +162,24 @@ function mount(elements: {
       },
     },
     {
-      measure,
+      refreshCanvasMapping,
       restore: () => scene.reset(),
     },
   )
 }
 
-function createScene(gl: WebGLRenderingContext, output: HTMLOutputElement) {
+function createTriangleScene(
+  gl: WebGLRenderingContext,
+  output: HTMLOutputElement,
+) {
   const label = output
   const identity: Matrix = [1, 0, 0, 1, 0, 0]
   const small: Matrix = [0.35, 0, 0, 0.35, 0.65, 0.65]
   const objects = [identity, small]
   let active = 0
   let base = identity
-  let gpu: ReturnType<typeof renderer> | undefined = renderer(gl)
+  let gpu: ReturnType<typeof createTriangleRenderer> | undefined =
+    createTriangleRenderer(gl)
 
   function draw() {
     if (!gpu) {
@@ -185,7 +195,9 @@ function createScene(gl: WebGLRenderingContext, output: HTMLOutputElement) {
   return {
     draw,
     start(point: { x: number; y: number }) {
-      const index = objects.findLastIndex(matrix => hit(matrix, point))
+      const index = objects.findLastIndex(matrix =>
+        isPointInTriangle(matrix, point),
+      )
 
       if (index >= 0) {
         active = index
@@ -194,7 +206,7 @@ function createScene(gl: WebGLRenderingContext, output: HTMLOutputElement) {
       base = objects[active] ?? identity
     },
     move(matrix: Matrix) {
-      objects[active] = multiply(matrix, base)
+      objects[active] = multiplyMatrices(matrix, base)
       draw()
     },
     cancel() {
@@ -212,7 +224,7 @@ function createScene(gl: WebGLRenderingContext, output: HTMLOutputElement) {
       label.textContent = 'WebGL context lost'
     },
     restore() {
-      gpu = renderer(gl)
+      gpu = createTriangleRenderer(gl)
       draw()
     },
     destroy() {
@@ -221,7 +233,7 @@ function createScene(gl: WebGLRenderingContext, output: HTMLOutputElement) {
   }
 }
 
-function hit(matrix: Matrix, point: { x: number; y: number }) {
+function isPointInTriangle(matrix: Matrix, point: { x: number; y: number }) {
   const [a, b, c, d] = matrix
 
   if (!(a * d - b * c)) {
@@ -235,62 +247,63 @@ function hit(matrix: Matrix, point: { x: number; y: number }) {
   return y >= -0.65 && y <= 0.45 && Math.abs(x) <= (0.62 * (y + 0.65)) / 1.1
 }
 
-function manageContext(
+function bindContextEvents(
   { canvas, button }: { canvas: HTMLCanvasElement; button: HTMLButtonElement },
   gesture: ReturnType<typeof createGesture>,
-  scene: ReturnType<typeof createScene>,
-  measure: () => void,
+  scene: ReturnType<typeof createTriangleScene>,
+  refreshCanvasMapping: () => void,
 ) {
   const control = button
 
-  function lost(event: Event) {
+  function handleContextLost(event: Event) {
     event.preventDefault()
     gesture.disable()
     control.disabled = true
     scene.lost()
   }
 
-  function restored() {
+  function handleContextRestored() {
     scene.restore()
     gesture.enable()
     control.disabled = false
-    measure()
+    refreshCanvasMapping()
   }
 
-  canvas.addEventListener('webglcontextlost', lost)
-  canvas.addEventListener('webglcontextrestored', restored)
+  canvas.addEventListener('webglcontextlost', handleContextLost)
+  canvas.addEventListener('webglcontextrestored', handleContextRestored)
 
   return () => {
-    canvas.removeEventListener('webglcontextlost', lost)
-    canvas.removeEventListener('webglcontextrestored', restored)
+    canvas.removeEventListener('webglcontextlost', handleContextLost)
+    canvas.removeEventListener('webglcontextrestored', handleContextRestored)
   }
 }
 
-function listen(
+function bindSceneControls(
   elements: { canvas: HTMLCanvasElement; button: HTMLButtonElement },
   gesture: ReturnType<typeof createGesture>,
   scene: { destroy: () => void },
-  { measure, restore }: { measure: () => void; restore: () => void },
+  {
+    refreshCanvasMapping,
+    restore,
+  }: { refreshCanvasMapping: () => void; restore: () => void },
 ) {
   const { canvas, button } = elements
 
-  measure()
-  const start = 'onpointerdown' in canvas ? 'pointerdown' : 'touchstart'
-
-  canvas.addEventListener(start, measure)
+  refreshCanvasMapping()
+  const unbindMapping = bindSurfaceMapping(canvas, refreshCanvasMapping)
   const unbind = bindGesture(canvas, gesture, {
     touchAction: 'none',
   })
-  const observer = new ResizeObserver(measure)
+  const observer = new ResizeObserver(refreshCanvasMapping)
 
   observer.observe(canvas)
 
-  function reset() {
+  function resetScene() {
     gesture.cancel()
     restore()
   }
 
-  button.addEventListener('click', reset)
+  button.addEventListener('click', resetScene)
   window.addEventListener('pagehide', event => {
     gesture.cancel()
 
@@ -299,8 +312,8 @@ function listen(
     }
 
     observer.disconnect()
-    canvas.removeEventListener(start, measure)
-    button.removeEventListener('click', reset)
+    unbindMapping()
+    button.removeEventListener('click', resetScene)
     unbind()
     gesture.destroy()
     scene.destroy()
@@ -312,14 +325,14 @@ const output = document.querySelector('output')
 const button = document.querySelector('button')
 
 if (canvas && output && button) {
-  mount({
+  mountWebglDemo({
     canvas,
     output,
     button,
   })
 }
 
-function projection(element: HTMLCanvasElement) {
+function resizeCanvasAndCreateMapper(element: HTMLCanvasElement) {
   const surface = element
   const { left, top, width } = surface.getBoundingClientRect()
 

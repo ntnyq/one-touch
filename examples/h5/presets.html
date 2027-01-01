@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>OneTouch · Editing presets</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0 auto;
+        padding: 24px 20px 56px;
+        max-width: 740px;
+        background: #f7f8f5;
+        color: #192f32;
+        font:
+          16px/1.45 system-ui,
+          sans-serif;
+      }
+      a {
+        color: #19675f;
+      }
+      h1,
+      h2 {
+        letter-spacing: -0.035em;
+        line-height: 1.2;
+      }
+      h1 {
+        font-size: 30px;
+        margin: 18px 0 32px;
+      }
+      h2 {
+        font-size: 20px;
+        margin: 0;
+      }
+      section + section {
+        border-top: 1px solid #cfdad4;
+        padding-top: 25px;
+        margin-top: 28px;
+      }
+      p {
+        margin: 6px 0 14px;
+        color: #4b6366;
+        font-size: 14px;
+      }
+      #split,
+      #board,
+      #crop {
+        user-select: none;
+        -webkit-user-select: none;
+      }
+      #split {
+        display: grid;
+        grid-template-columns: 1fr 28px 1fr;
+        text-align: center;
+        overflow: hidden;
+        border-radius: 12px;
+      }
+      #split output {
+        padding: 24px 0;
+        font: 600 20px/1.5 system-ui;
+        background: #dbece5;
+        min-width: 0;
+      }
+      #split output:last-child {
+        background: #e0e8f7;
+        color: #2b5181;
+      }
+      #divider {
+        display: grid;
+        place-items: center;
+        background: #17685c;
+        cursor: ew-resize;
+        touch-action: pan-y;
+      }
+      #divider::before {
+        content: '';
+        width: 4px;
+        height: 24px;
+        border-inline: 1px solid white;
+      }
+      #board {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 12px;
+        touch-action: none;
+      }
+      .lane {
+        background: #e7ede9;
+        padding: 12px;
+        border-radius: 12px;
+        min-width: 0;
+        min-height: 152px;
+      }
+      h3 {
+        font-size: 13px;
+        margin: 0 2px 12px;
+      }
+      .card {
+        padding: 11px 12px;
+        background: white;
+        cursor: grab;
+        margin-top: 9px;
+        box-shadow: 0 1px 3px #19392e20;
+        border-radius: 7px;
+        font-size: 14px;
+        overflow-wrap: anywhere;
+      }
+      .card::before {
+        content: '⠿';
+        color: #558479;
+        margin-right: 7px;
+      }
+      .source {
+        opacity: 0.34;
+      }
+      .lane.active {
+        outline: 2px solid #17685c;
+      }
+      .before {
+        position: relative;
+      }
+      .before::after,
+      .append::after {
+        content: '';
+        display: block;
+        height: 3px;
+        background: #17685c;
+        border-radius: 4px;
+      }
+      .before::after {
+        position: absolute;
+        inset: -6px 0 auto;
+      }
+      .append::after {
+        margin: 4px 0 -7px;
+      }
+      #ghost {
+        pointer-events: none;
+        position: fixed;
+        z-index: 3;
+        margin: 0;
+        background: #17685c;
+        color: white;
+        box-shadow: 0 6px 18px #19392e35;
+      }
+      #crop {
+        position: relative;
+        overflow: hidden;
+        border-radius: 10px;
+        touch-action: none;
+        background: #dbece5;
+      }
+      canvas {
+        display: block;
+        width: 100%;
+        height: auto;
+      }
+      #selection {
+        position: absolute;
+        box-shadow:
+          0 0 0 900px #0c253966,
+          inset 0 0 0 2px white;
+        cursor: move;
+        background:
+          linear-gradient(
+            90deg,
+            transparent 33%,
+            #ffffff82 33%,
+            #ffffff82 33.5%,
+            transparent 33.5%,
+            transparent 66.5%,
+            #ffffff82 66.5%,
+            #ffffff82 67%,
+            transparent 67%
+          ),
+          linear-gradient(
+            0deg,
+            transparent 33%,
+            #ffffff82 33%,
+            #ffffff82 33.5%,
+            transparent 33.5%,
+            transparent 66.5%,
+            #ffffff82 66.5%,
+            #ffffff82 67%,
+            transparent 67%
+          );
+      }
+      #selection i {
+        position: absolute;
+        width: 10px;
+        height: 10px;
+        box-shadow: 0 1px 4px #16444560;
+        border-radius: 2px;
+        background: white;
+        transform: translate(-50%, -50%);
+        pointer-events: none;
+      }
+      footer {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        margin-top: 16px;
+        font-size: 14px;
+        font-variant-numeric: tabular-nums;
+      }
+      #result {
+        width: 116px;
+        border-radius: 7px;
+      }
+      #dimensions {
+        display: block;
+        font-weight: 600;
+        margin-bottom: 4px;
+      }
+    </style>
+  </head>
+  <body>
+    <a href="./">← OneTouch</a>
+    <h1>Editing presets</h1>
+    <section>
+      <h2>Split panes</h2>
+      <p>Drag the divider. It snaps to thirds and halves.</p>
+      <div id="split">
+        <output>50%</output>
+        <div id="divider"></div>
+        <output>50%</output>
+      </div>
+    </section>
+    <section>
+      <h2>Task board</h2>
+      <p>Reorder cards or move them between columns.</p>
+      <div id="board">
+        <div class="lane" id="planned">
+          <h3>Planned</h3>
+          <div class="card">Pick a photo</div>
+          <div class="card">Edit caption</div>
+        </div>
+        <div class="lane" id="done">
+          <h3>Done</h3>
+          <div class="card">Choose layout</div>
+        </div>
+      </div>
+      <div id="ghost" class="card" hidden></div>
+    </section>
+    <section>
+      <h2>Image crop</h2>
+      <p>Move the frame or drag its edges to resize the 3:2 crop.</p>
+      <div id="crop">
+        <canvas width="960" height="500" id="source"></canvas>
+        <div id="selection"></div>
+      </div>
+      <footer>
+        <canvas id="result" width="480" height="320"></canvas>
+        <div>
+          <output id="dimensions"></output
+          ><a id="save" download="lake.png">Download PNG</a>
+        </div>
+      </footer>
+    </section>
+    <script type="module" src="./presets.ts"></script>
+  </body>
+</html>

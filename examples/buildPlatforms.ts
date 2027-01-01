@@ -1,64 +1,127 @@
-import { cpSync, mkdirSync, writeFileSync } from 'node:fs'
-import { build } from 'rolldown'
+import { cp, mkdir, writeFile } from 'node:fs/promises'
+import { bundleExampleEntry } from './bundleExampleEntry.ts'
 
-const root = 'examples/platforms'
-const output = `${root}/dist`
+const PLATFORM_SOURCE_DIR = 'examples/platforms'
+const PLATFORM_OUTPUT_DIR = `${PLATFORM_SOURCE_DIR}/dist`
+const UNI_APP_X_OUTPUT_DIR = `${PLATFORM_OUTPUT_DIR}/uni-app-x`
+const UNI_APP_X_WEBVIEW_DIR = `${UNI_APP_X_OUTPUT_DIR}/hybrid/html`
+const DOUYIN_GAME_OUTPUT_DIR = `${PLATFORM_OUTPUT_DIR}/douyin-game`
 
-const hosts = [
+const UNI_APP_X_WEBVIEW_HTML = `<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>One Touch · uni-app x WebView</title>
+  </head>
+  <body>
+    Ready
+    <script src="gesture.js"></script>
+  </body>
+</html>
+`
+
+const MINI_PROGRAM_TARGETS = [
+  ['douyin', 'ttml'],
+  ['alipay', 'axml'],
   ['kuaishou', 'ksml'],
   ['baidu', 'swan'],
 ] as const
 
-await Promise.all(
-  hosts.map(async ([host, extension]) => {
-    const dir = `${output}/${host}`
-
-    mkdirSync(dir, {
-      recursive: true,
-    })
-    cpSync(`${root}/index.${extension}`, `${dir}/index.${extension}`)
-    writeFileSync(`${dir}/app.js`, 'App({})\n')
-    writeFileSync(
-      `${dir}/app.json`,
-      JSON.stringify({
-        pages: ['index'],
-      }),
-    )
-    writeFileSync(`${dir}/index.json`, '{}\n')
-    await bundle('native', `${dir}/index.js`)
+await ensureDir(PLATFORM_OUTPUT_DIR)
+await Promise.all([
+  ...MINI_PROGRAM_TARGETS.map(buildMiniProgram),
+  buildUniAppX(),
+  buildDouyinGame(),
+  buildArkUI(),
+  cp(
+    `${PLATFORM_SOURCE_DIR}/phaser.html`,
+    `${PLATFORM_OUTPUT_DIR}/phaser.html`,
+  ),
+  bundleExampleEntry({
+    input: `${PLATFORM_SOURCE_DIR}/engines.ts`,
+    file: `${PLATFORM_OUTPUT_DIR}/engines.js`,
+    format: 'esm',
   }),
-)
+])
 
-const app = `${output}/uni-app-x`
+async function buildMiniProgram([
+  host,
+  extension,
+]: (typeof MINI_PROGRAM_TARGETS)[number]) {
+  const dir = `${PLATFORM_OUTPUT_DIR}/${host}`
 
-cpSync(`${root}/uni-app-x`, app, {
-  recursive: true,
-})
-cpSync('packages/platforms/miniprogram/native.uts', `${app}/pages/native.uts`)
-const web = `${app}/hybrid/html`
+  await ensureDir(dir)
+  await Promise.all([
+    cp(
+      `${PLATFORM_SOURCE_DIR}/index.${extension}`,
+      `${dir}/index.${extension}`,
+    ),
+    writeFile(`${dir}/app.js`, 'App({})\n'),
+    writeJson(`${dir}/app.json`, {
+      pages: ['index'],
+    }),
+    writeJson(`${dir}/index.json`, {}),
+    bundlePlatformEntry('native', `${dir}/index.js`),
+  ])
+}
 
-mkdirSync(web, {
-  recursive: true,
-})
-writeFileSync(
-  `${web}/index.html`,
-  '<!doctype html><meta name="viewport" content="width=device-width"><body>Ready<script src="gesture.js"></script></body>',
-)
-await bundle('webview', `${web}/gesture.js`)
+async function buildUniAppX() {
+  // Create the shared parent before copying the template and creating the WebView directory in parallel.
+  await ensureDir(UNI_APP_X_OUTPUT_DIR)
+  await Promise.all([
+    cp(`${PLATFORM_SOURCE_DIR}/uni-app-x`, UNI_APP_X_OUTPUT_DIR, {
+      recursive: true,
+    }),
+    ensureDir(UNI_APP_X_WEBVIEW_DIR),
+  ])
+  await Promise.all([
+    cp(
+      'packages/platforms/miniprogram/native.uts',
+      `${UNI_APP_X_OUTPUT_DIR}/pages/native.uts`,
+    ),
+    writeFile(`${UNI_APP_X_WEBVIEW_DIR}/index.html`, UNI_APP_X_WEBVIEW_HTML),
+    bundlePlatformEntry('webview', `${UNI_APP_X_WEBVIEW_DIR}/gesture.js`),
+  ])
+}
 
-async function bundle(entry: string, file: string) {
-  await build({
-    input: `${root}/${entry}.ts`,
-    platform: 'neutral',
-    transform: {
-      target: 'es2018',
-    },
-    output: {
-      format: 'iife',
-      file,
-    },
-    onLog(level, log, handler) {
-      handler(level === 'warn' ? 'error' : level, log)
-    },
+async function buildDouyinGame() {
+  await ensureDir(DOUYIN_GAME_OUTPUT_DIR)
+  await Promise.all([
+    writeJson(`${DOUYIN_GAME_OUTPUT_DIR}/game.json`, {
+      deviceOrientation: 'portrait',
+    }),
+    bundlePlatformEntry('douyinGame', `${DOUYIN_GAME_OUTPUT_DIR}/game.js`),
+  ])
+}
+
+async function buildArkUI() {
+  const dir = `${PLATFORM_OUTPUT_DIR}/arkui`
+
+  await cp(`${PLATFORM_SOURCE_DIR}/arkui`, dir, {
+    recursive: true,
+  })
+  await bundleExampleEntry({
+    input: `${PLATFORM_SOURCE_DIR}/arkui.ts`,
+    file: `${dir}/gesture.js`,
+    format: 'esm',
+  })
+}
+
+function ensureDir(dir: string) {
+  return mkdir(dir, {
+    recursive: true,
+  })
+}
+
+function writeJson(file: string, data: Record<string, unknown>) {
+  return writeFile(file, `${JSON.stringify(data, null, 2)}\n`)
+}
+
+function bundlePlatformEntry(entry: string, file: string) {
+  return bundleExampleEntry({
+    input: `${PLATFORM_SOURCE_DIR}/${entry}.ts`,
+    format: 'iife',
+    file,
   })
 }

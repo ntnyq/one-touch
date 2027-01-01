@@ -23,8 +23,20 @@ pnpm run test:e2e --project=webkit-synthetic
 pnpm run test:e2e --repeat-each=2
 ```
 
+## Playground 无障碍测试
+
+运行 `pnpm run test:e2e playgroundAccessibility.spec.ts`。测试使用 axe-core 扫描英文浅色页面和中文深色页面，覆盖控件展开和录制无效等状态，并通过 Playwright 检查角色、描述、可聚焦操作和状态消息。使用屏幕阅读器人工复核连续缩放、逐帧切换、删除后撤销时的播报时机。
+
+### Safari 与 VoiceOver 复测
+
+在 Safari 中打开中文 Playground，启用 VoiceOver 和字幕面板。按 Tab 移动键盘焦点，用 Control + Option + 空格键激活按钮。
+
+1. 放大图片后重新聚焦预览区，核对图片名称、缩放比例和偏移量。轮播切到第二张后重新聚焦，核对“落日灯塔”和“2 / 3”。
+2. 在“滑动删除”中删除首项，再撤销。操作说明应在选择场景时读出。删除后焦点应落在下一项，撤销后应回到恢复项。
+3. 将“录制 JSON”留空并按 Enter，载入示例。用滑块切到第 4 帧，按 Tab 和 Shift + Tab 分别聚焦前后两个按钮。核对滑块和按钮均读出“4 / 6”和“120 ms”。切换焦点后仍读出旧帧号时，检查按钮的 `aria-describedby` 是否随当前帧更新。
+
 ## 编写用例
 
-从 `./fixtures.ts` 导入 `test` 和 `expect`。通过 `await drive(locator)` 获得当前项目对应的驱动器。测试结束后自动销毁。各操作按顺序等待完成，同一页面的 CDP 输入共享触点状态，一次使用一个驱动器。
+从 `./fixtures.ts` 导入 `test` 和 `expect`。通过 `await createGestureDriver(locator)` 获得当前项目对应的驱动器。测试结束后自动销毁。各操作按顺序等待完成，同一页面的 CDP 输入共享触点状态，一次使用一个驱动器。
 
 [Playwright 驱动、坐标与计时](https://one-touch.ntnyq.dev/zh/packages/test-utils) · [浏览器测试说明](https://one-touch.ntnyq.dev/zh/develop/monorepo#browser-tests)

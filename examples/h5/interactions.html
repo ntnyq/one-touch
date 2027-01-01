@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>OneTouch · Drag interactions</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        max-width: 44rem;
+        margin: 0 auto;
+        padding: 1rem 1.25rem 3rem;
+        color: #16344a;
+        background: #f9faf7;
+        font:
+          16px/1.45 system-ui,
+          sans-serif;
+      }
+      a {
+        color: #106655;
+      }
+      h1 {
+        margin: 0.8rem 0;
+        font-size: 1.8rem;
+        letter-spacing: -0.04em;
+      }
+      h2 {
+        margin: 1.5rem 0 0.3rem;
+        font-size: 1.1rem;
+      }
+      p {
+        margin: 0 0 0.75rem;
+        color: #485f6e;
+        font-size: 0.92rem;
+      }
+      #list,
+      .lane,
+      #stage {
+        background: #fff;
+        border-radius: 10px;
+        box-shadow: 0 0 0 1px #ccd9d6;
+      }
+      #list {
+        height: 176px;
+        overflow: auto;
+        overscroll-behavior: contain;
+      }
+      :focus-visible,
+      #list:focus-visible .row[aria-selected='true'] {
+        outline: 3px solid #854000;
+        outline-offset: -3px;
+      }
+      #card:focus-visible {
+        outline-offset: 3px;
+      }
+      .row {
+        height: 44px;
+        line-height: 44px;
+        border-bottom: 1px solid #e6eeeb;
+        padding: 0 14px;
+        cursor: grab;
+      }
+      .row::before {
+        content: '⠿';
+        color: #51766f;
+        margin-right: 12px;
+      }
+      .row.active,
+      #card {
+        position: relative;
+        z-index: 1;
+        color: white;
+        background: #14695f;
+        border-radius: 8px;
+        box-shadow: 0 4px 12px #113d3526;
+      }
+      .row.target:not(.active) {
+        background: #d3ebe1;
+      }
+      #stage {
+        position: relative;
+        height: 160px;
+        background-image: radial-gradient(#b6cfcc 1px, transparent 1px);
+        background-size: 10px 10px;
+      }
+      #box {
+        position: absolute;
+        display: grid;
+        place-items: center;
+        background: #dcf4e9;
+        color: #14695f;
+        outline: 2px solid;
+      }
+      #handle {
+        position: absolute;
+        bottom: 0;
+        right: 0;
+        width: 32px;
+        height: 32px;
+        cursor: nwse-resize;
+        background: linear-gradient(135deg, transparent 50%, #14695f 50%);
+      }
+      #board {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 12px;
+      }
+      .lane {
+        min-height: 104px;
+        padding: 12px;
+        font-size: 14px;
+        font-weight: 600;
+      }
+      .lane.active {
+        background: #d3ebe1;
+        outline: 2px solid #14695f;
+      }
+      #card {
+        display: block;
+        width: 100%;
+        border: none;
+        font: inherit;
+        margin-top: 8px;
+        padding: 12px;
+        cursor: grab;
+        text-align: center;
+      }
+      #list,
+      #card,
+      #handle {
+        touch-action: none;
+        user-select: none;
+        -webkit-user-select: none;
+      }
+    </style>
+  </head>
+  <body>
+    <a href="./">← OneTouch</a>
+    <h1>Drag interactions</h1>
+    <h2>Sort a list</h2>
+    <p id="sort-help">
+      Hold and drag a row, or use ↑ and ↓ to select one. Press Space or Enter to
+      start moving, use ↑ and ↓ to reorder, then press Space or Enter to finish.
+      Escape cancels.
+    </p>
+    <div
+      id="list"
+      role="listbox"
+      tabindex="0"
+      aria-label="Sort items"
+      aria-describedby="sort-help"
+    ></div>
+    <div id="sort-status" role="status"></div>
+    <h2>Resize on a grid</h2>
+    <p id="resize-help">
+      Drag the green corner or use the arrow keys to resize in 10-pixel steps.
+    </p>
+    <div id="stage">
+      <div id="box">
+        <output id="size"></output
+        ><span
+          id="handle"
+          tabindex="0"
+          role="group"
+          aria-label="Resize box"
+          aria-describedby="resize-help size"
+        ></span>
+      </div>
+    </div>
+    <h2>Move between columns</h2>
+    <p id="move-help">Drag the card or activate it to switch columns.</p>
+    <div id="board">
+      <div class="lane" aria-label="Planned" role="group">
+        Planned
+        <button
+          id="card"
+          type="button"
+          aria-describedby="move-help card-status"
+        >
+          Review layout
+        </button>
+      </div>
+      <div class="lane" aria-label="Done" role="group">Done</div>
+    </div>
+    <div id="card-status" role="status">Review layout in Planned</div>
+    <script type="module" src="./interactions.ts"></script>
+  </body>
+</html>

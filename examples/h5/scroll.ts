@@ -1,7 +1,7 @@
 import { createGesture } from 'one-touch'
 import { bindGesture } from 'one-touch/dom'
 
-export function mountButton(button: HTMLButtonElement) {
+export function mountPressButton(button: HTMLButtonElement) {
   const { dataset } = button
   const gesture = createGesture({
     onInput(frame) {

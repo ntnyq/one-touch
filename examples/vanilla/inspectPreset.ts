@@ -5,7 +5,7 @@ import type {
   GestureTrace,
   CompositionRule,
 } from 'one-touch/manager'
-import { defineRecognizer } from 'one-touch/plugin'
+import { definePlugin } from 'one-touch/plugin'
 import type { BuiltinOptions } from 'one-touch/plugin'
 import { createDefaultPlugins } from 'one-touch/recognizers'
 
@@ -15,8 +15,8 @@ declare module 'one-touch/plugin' {
   }
 }
 
-function travel(limit: number, axis: 'x' | 'y') {
-  return defineRecognizer({
+function createTravelRecognizer(limit: number, axis: 'x' | 'y') {
+  return definePlugin({
     name: 'travel',
     events: ['travel'],
     setup({ emit, fail }) {
@@ -70,7 +70,7 @@ export interface Policy {
   axis: 'x' | 'y'
   distance: number
 }
-export function defaults(): Policy {
+export function createDefaultPolicy(): Policy {
   return {
     disabled: ['travel'],
     mode: 'simultaneous',
@@ -81,14 +81,18 @@ export function defaults(): Policy {
   }
 }
 
-export function makePreset(
-  options: { clock: GestureClock; trace: (entry: GestureTrace) => void },
+export function createInspectorGesture(
+  options: {
+    clock?: GestureClock
+    onInput?: (frame: GestureFrame) => void
+    trace: (entry: GestureTrace) => void
+  },
   settings: Partial<BuiltinOptions>,
   policy: Policy,
-  payloads: unknown[],
+  payloads?: unknown[],
 ) {
   const { mode, first, second, disabled, distance, axis } = policy
-  const plugin = travel(distance, axis)
+  const plugin = createTravelRecognizer(distance, axis)
   const gesture = createGesture({
     ...options,
     ...settings,
@@ -105,10 +109,12 @@ export function makePreset(
     gesture.disable(name)
   }
 
+  // Timer-based recognizers need subscribers even when the live view skips payload storage.
+
   for (const entry of [...createDefaultPlugins(), plugin]) {
     for (const name of entry.events) {
       gesture.subscribe(name, event =>
-        payloads.push({
+        payloads?.push({
           ...event,
         }),
       )

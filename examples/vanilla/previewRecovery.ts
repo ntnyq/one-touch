@@ -5,7 +5,7 @@ import type { createPreview } from './playground.ts'
 
 type Preview = ReturnType<typeof createPreview>
 
-function retainedPoint(
+function findRetainedTouch(
   active: readonly TouchPoint[],
   input: GestureInput,
   capturedId?: number,
@@ -28,13 +28,13 @@ function retainedPoint(
   return undefined
 }
 
-function createDrag(preview: Preview) {
+function createRecoveryPan(preview: Preview) {
   let offset: Point = {
     x: 0,
     y: 0,
   }
 
-  function translate({ movement }: { movement: Point }) {
+  function applyPanDelta({ movement }: { movement: Point }) {
     preview.translate({
       x: movement.x - offset.x,
       y: movement.y - offset.y,
@@ -44,8 +44,8 @@ function createDrag(preview: Preview) {
 
   const pan = createManager({
     plugins: [createPan()],
-    onPan: translate,
-    onPanEnd: translate,
+    onPan: applyPanDelta,
+    onPanEnd: applyPanDelta,
   })
 
   function resume(origin: TouchPoint, input: GestureInput) {
@@ -89,7 +89,11 @@ function createDrag(preview: Preview) {
   }
 }
 
-function matchesSurvivor(input: GestureInput, id: number, capturedId?: number) {
+function matchesRetainedTouch(
+  input: GestureInput,
+  id: number,
+  capturedId?: number,
+) {
   if (input.changedPoints.length !== 1 || input.changedPoints[0]?.id !== id) {
     return false
   }
@@ -106,8 +110,11 @@ function matchesSurvivor(input: GestureInput, id: number, capturedId?: number) {
   )
 }
 
-function projectInput(input: GestureInput, mapPoint: (point: Point) => Point) {
-  function project(point: TouchPoint) {
+function mapGestureInput(
+  input: GestureInput,
+  mapPoint: (point: Point) => Point,
+) {
+  function mapTouchPoint(point: TouchPoint) {
     const { x, y } = mapPoint(point)
 
     return {
@@ -120,8 +127,8 @@ function projectInput(input: GestureInput, mapPoint: (point: Point) => Point) {
   return {
     type: input.type,
     timeStamp: input.timeStamp,
-    points: input.points.map(project),
-    changedPoints: input.changedPoints.map(project),
+    points: input.points.map(mapTouchPoint),
+    changedPoints: input.changedPoints.map(mapTouchPoint),
   }
 }
 
@@ -133,7 +140,7 @@ export function createPreviewRecovery(
 ) {
   const { gesture } = preview
   let survivor: TouchPoint | undefined
-  const pan = createDrag(preview)
+  const pan = createRecoveryPan(preview)
 
   function cancel() {
     survivor = undefined
@@ -143,14 +150,14 @@ export function createPreviewRecovery(
 
   function feed(input: GestureInput, capturedId?: number) {
     if (survivor) {
-      if (!matchesSurvivor(input, survivor.id, capturedId)) {
+      if (!matchesRetainedTouch(input, survivor.id, capturedId)) {
         cancel()
 
         return undefined
       }
 
       try {
-        return pan.resume(survivor, projectInput(input, mapPoint))
+        return pan.resume(survivor, mapGestureInput(input, mapPoint))
       } finally {
         if (input.type === 'end') {
           cancel()
@@ -158,10 +165,10 @@ export function createPreviewRecovery(
       }
     }
 
-    const snapshot = projectInput(input, mapPoint)
+    const snapshot = mapGestureInput(input, mapPoint)
 
     if (input.type === 'cancel') {
-      survivor = retainedPoint(
+      survivor = findRetainedTouch(
         gesture.getState()?.points ?? [],
         input,
         capturedId,
