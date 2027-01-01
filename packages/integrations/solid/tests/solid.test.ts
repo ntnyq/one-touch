@@ -1,0 +1,59 @@
+// @vitest-environment happy-dom
+/// <reference lib="dom" />
+import { createDOMDriver } from '@one-touch/test-utils/dom'
+import { createTap } from 'one-touch/recognizers'
+import { createRoot, createSignal } from 'solid-js'
+import { expect, it, vi } from 'vitest'
+import { createGesture, createPluginGesture } from '../src/index.ts'
+
+vi.mock('solid-js', () => vi.importActual('solid-js/dist/solid.js'))
+
+it('updates a live gesture and cleans up each Solid owner', () => {
+  const el = document.createElement('div')
+  const driver = createDOMDriver(el)
+  const calls: string[] = []
+  const [label, setLabel] = createSignal('old')
+  const { dispose, gesture } = createRoot(stop => {
+    const binding = createGesture(() => {
+      const text = label()
+
+      return {
+        onTap: () => calls.push(text),
+        touchAction: 'none',
+      }
+    })
+
+    binding.ref(el)
+
+    return {
+      dispose: stop,
+      gesture: binding.gesture,
+    }
+  })
+
+  driver.press()
+  setLabel('new')
+  driver.release()
+  expect(gesture.getPluginOptions('tap')).toBeDefined()
+  dispose()
+  expect(gesture.getPluginOptions('tap')).toBeUndefined()
+  driver.tap()
+  const cleanup = createRoot(stop => {
+    createPluginGesture({
+      plugins: [createTap()],
+      options: {
+        tap: {
+          tolerance: 7,
+        },
+      },
+      onTap: () => calls.push('again'),
+    }).ref(el)
+
+    return stop
+  })
+
+  driver.tap()
+  cleanup()
+  driver.destroy()
+  expect(calls).toStrictEqual(['new', 'again'])
+})
