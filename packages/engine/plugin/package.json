@@ -1,6 +1,6 @@
 {
   "name": "@one-touch/plugin",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "description": "Plugin definitions and types for one-touch",
   "keywords": [
     "custom-gestures",

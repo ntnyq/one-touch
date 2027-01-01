@@ -1,6 +1,6 @@
 {
   "name": "@one-touch/react-native-reanimated",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "description": "UI-thread pan, pinch and rotation for React Native Gesture Handler and Reanimated",
   "keywords": [
     "gesture",

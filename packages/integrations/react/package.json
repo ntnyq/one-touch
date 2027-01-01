@@ -1,6 +1,6 @@
 {
   "name": "@one-touch/react",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "description": "React hooks for touch gestures with one-touch",
   "keywords": [
     "gesture",

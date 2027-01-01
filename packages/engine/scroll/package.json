@@ -1,6 +1,6 @@
 {
   "name": "@one-touch/scroll",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "description": "Model nested scrolling and momentum transfer",
   "keywords": [
     "gesture",

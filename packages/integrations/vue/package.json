@@ -1,6 +1,6 @@
 {
   "name": "@one-touch/vue",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "description": "Vue composables for touch gestures with one-touch",
   "keywords": [
     "composables",

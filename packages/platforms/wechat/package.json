@@ -1,6 +1,6 @@
 {
   "name": "@one-touch/wechat",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "description": "Native WeChat gesture components and WXS transforms",
   "keywords": [
     "gesture",

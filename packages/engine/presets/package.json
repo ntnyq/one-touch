@@ -1,6 +1,6 @@
 {
   "name": "@one-touch/presets",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "description": "Gesture presets for image previews, carousels, canvases, drawers, sorting, split panes, boards and image cropping",
   "keywords": [
     "gesture",

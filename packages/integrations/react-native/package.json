@@ -1,6 +1,6 @@
 {
   "name": "@one-touch/react-native",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "description": "React Native touch handlers and gesture hook for one-touch",
   "keywords": [
     "gesture",

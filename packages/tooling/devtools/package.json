@@ -1,6 +1,6 @@
 {
   "name": "@one-touch/devtools",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "description": "Record, replay and inspect touch gestures",
   "keywords": [
     "debug",

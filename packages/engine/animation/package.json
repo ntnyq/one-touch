@@ -1,6 +1,6 @@
 {
   "name": "@one-touch/animation",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "description": "Frame scheduling and playback for composable motion samplers",
   "keywords": [
     "gesture",

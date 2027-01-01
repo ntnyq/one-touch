@@ -1,6 +1,6 @@
 {
   "name": "@one-touch/bindings",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "description": "Shared bindings for one-touch framework integrations",
   "keywords": [
     "bindings",
