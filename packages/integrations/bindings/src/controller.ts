@@ -488,7 +488,7 @@ function createQueries<TRaw, TPlugins extends readonly PluginRegistration[]>(
  * @param current - Resolve the live session after a configuration change.
  * @param destroy - Permanently stop the binding.
  * @param isDestroyed - Whether new registrations should be ignored.
- * @returns Stable session methods and pause state for replacement managers.
+ * @returns Stable session methods that preserve input controls across manager replacements.
  */
 function createControls<TRaw, TPlugins extends readonly PluginRegistration[]>(
   current: () => Installation<TRaw> | undefined,

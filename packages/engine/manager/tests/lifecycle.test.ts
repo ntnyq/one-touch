@@ -12,6 +12,96 @@ const start = createInput('start', {
   points: [point],
 })
 
+function createDelayedPlugin(run: () => void) {
+  return definePlugin({
+    name: 'delayed',
+    events: [],
+    defaults: {
+      delay: 10,
+    },
+    setup({ schedule, options }) {
+      const enqueue = () => schedule(options.delay, run)
+
+      enqueue()
+
+      return {
+        extension: {
+          enqueue,
+        },
+        onStart: enqueue,
+      }
+    },
+  })
+}
+
+it('blocks plugin timers while disabled, including during reinstallation', () => {
+  const clock = createTestClock()
+  const run = vi.fn<() => void>()
+  const plugin = createDelayedPlugin(run)
+  const manager = createManager({
+    plugins: [plugin],
+    clock,
+  })
+
+  expect(clock.getPendingCount()).toBe(1)
+  manager.disable()
+  expect(clock.getPendingCount()).toBe(0)
+  manager.updateOptions({
+    delayed: {
+      delay: 20,
+    },
+  })
+  expect(clock.getPendingCount()).toBe(0)
+  manager.extensions.delayed.enqueue()
+  expect(clock.getPendingCount()).toBe(0)
+  manager.enable()
+  clock.advance(20)
+  expect(run).not.toHaveBeenCalled()
+  manager.feed(start)
+  clock.advance(20)
+  expect(run).toHaveBeenCalledOnce()
+  manager.destroy()
+})
+
+it.each([
+  {
+    name: undefined,
+    isFirst: undefined,
+  },
+  {
+    name: 'delayed',
+    isFirst: true,
+  },
+] as const)(
+  'drops replacement timers when cancellation calls disable($name)',
+  ({ name, isFirst }) => {
+    const clock = createTestClock()
+    const run = vi.fn<() => void>()
+    const plugin = createDelayedPlugin(run)
+    const onInput = vi.fn<() => void>()
+    const manager = createManager({
+      plugins: [plugin],
+      clock,
+      onInput,
+    })
+
+    manager.feed(start)
+    onInput.mockImplementationOnce(() => manager.disable(name))
+    manager.updateOptions({
+      delayed: {
+        delay: 20,
+      },
+    })
+    expect(clock.getPendingCount()).toBe(0)
+    expect(manager.feed(start)?.isFirst).toBe(isFirst)
+    expect(clock.getPendingCount()).toBe(0)
+    manager.enable(name)
+    clock.advance(20)
+    expect(run).not.toHaveBeenCalled()
+    manager.destroy()
+  },
+)
+
 it('checks every name, event and version before setup', () => {
   const setup = vi.fn<() => { onFrame: () => void }>(() => ({
     onFrame() {},

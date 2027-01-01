@@ -109,6 +109,10 @@ function replaceRuntime<TPlugins extends readonly PluginRegistration[], TRaw>(
 
   try {
     current.cancel()
+
+    if (!current.isDestroyed) {
+      syncInputControls(current, next)
+    }
   } catch (error) {
     try {
       next.clear(true, false)
@@ -126,17 +130,37 @@ function replaceRuntime<TPlugins extends readonly PluginRegistration[], TRaw>(
     return current
   }
 
+  return next
+}
+
+/**
+ * Apply changes made by cancellation listeners and discard work scheduled
+ * during setup under the previous input controls.
+ * @param current - Live manager after cancellation.
+ * @param next - Replacement initialized before cancellation.
+ */
+function syncInputControls<
+  TPlugins extends readonly PluginRegistration[],
+  TRaw,
+>(current: Runtime<TPlugins, TRaw>, next: Runtime<TPlugins, TRaw>) {
+  if (
+    current.isPaused === next.isPaused
+    && current.disabledPlugins.size === next.disabledPlugins.size
+    && [...current.disabledPlugins].every(name =>
+      next.disabledPlugins.has(name),
+    )
+  ) {
+    return
+  }
+
+  next.setPaused(current.isPaused)
   next.disabledPlugins.clear()
 
   for (const name of current.disabledPlugins) {
     next.disabledPlugins.add(name)
   }
 
-  if (current.isPaused) {
-    next.setPaused(true)
-  }
-
-  return next
+  next.clear(false, false)
 }
 
 /**

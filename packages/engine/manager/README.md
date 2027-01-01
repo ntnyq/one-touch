@@ -43,7 +43,7 @@ export const manager = createManager({
 
 The first recognizer to activate wins the race.
 
-Call `manager.disable()` to cancel the current session and stop input. If you disabled Pan with `manager.disable('pan')`, it stays disabled after `manager.enable()`. Call `manager.enable('pan')` to restore it.
+Call `manager.disable()` to cancel the current session and clear pending tasks. Plugins cannot schedule tasks while input is disabled, even during reinstallation. If you disabled Pan with `manager.disable('pan')`, it stays disabled after `manager.enable()`. Call `manager.enable('pan')` to restore it.
 
 Use `createNestedGesture(candidates, { native })` to hand a drag from child to parent and reserve native scrolling when the predicate returns true. Call `manager.destroy()` on disposal.
 

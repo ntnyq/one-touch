@@ -43,7 +43,7 @@ export const manager = createManager({
 
 最先激活的识别器胜出。
 
-调用 `manager.disable()` 会取消当前会话并禁用全部输入。调用 `manager.enable()` 后，先前通过 `manager.disable('pan')` 禁用的拖动识别器仍保持禁用。调用 `manager.enable('pan')` 可重新启用它。
+调用 `manager.disable()` 会取消当前会话并清理待执行任务。禁用输入期间，插件无法调度新任务，包括重新安装时。调用 `manager.enable()` 后，先前通过 `manager.disable('pan')` 禁用的拖动识别器仍保持禁用。调用 `manager.enable('pan')` 可重新启用它。
 
 使用 `createNestedGesture(candidates, { native })` 将拖动从子组件移交给父组件。`native` 返回 true 时由宿主接管滚动。卸载时调用 `manager.destroy()`。
 

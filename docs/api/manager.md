@@ -187,7 +187,7 @@ Core session with typed subscriptions and namespaced plugin capabilities.
 
 - **Input controls**
 
-  Call `disable()` to cancel the current session and clear pending tasks. After `enable()`, input starts with a new press. Individually disabled plugins stay disabled. Pass a registered name to control one plugin.
+  Call `disable()` to cancel the current session and clear pending tasks. While input is disabled, plugins cannot schedule tasks, even during `updateOptions()`. After `enable()`, input starts with a new press. Individually disabled plugins stay disabled. Pass a registered name to control one plugin.
 
 - **Plugin inspection**
 

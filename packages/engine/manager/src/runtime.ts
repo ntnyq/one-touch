@@ -128,6 +128,11 @@ export class Runtime<TPlugins extends readonly PluginRegistration[], TRaw> {
       onInput: this.dispatch.bind(this),
     })
 
+    // Setup can schedule work before the replacement becomes the live manager.
+    if (previous) {
+      this.setPaused(previous.isPaused)
+    }
+
     this.inspection = createInspection<TPlugins>(this.config, overrides)
     this.registry = this.inspection.registry
     const composition = createComposition(config.rules ?? [], this.registry)
@@ -250,7 +255,7 @@ export class Runtime<TPlugins extends readonly PluginRegistration[], TRaw> {
     const options = this.inspection.resolve(plugin)
     const lifecycle = new PluginDispatch<TRaw>(
       entry,
-      () => this.disabledPlugins.has(name),
+      () => this.isPaused || this.disabledPlugins.has(name),
       () => this.isInterrupted,
     )
 
