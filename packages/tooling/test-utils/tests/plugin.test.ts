@@ -24,6 +24,7 @@ it('uses press and release for default and simultaneous contacts', () => {
       id: 9,
     },
   ])
+  expect(tester.points.map(point => point.id)).toStrictEqual([3, 7, 9])
   tester.release([3, 9])
   expect(tester.points.map(point => point.id)).toStrictEqual([7])
   tester.cancel()

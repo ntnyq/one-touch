@@ -1,7 +1,8 @@
-import type * as scopedCore from '@one-touch/core'
-import type * as scopedPlugin from '@one-touch/plugin'
+import * as scopedCore from '@one-touch/core'
+import * as scopedPlugin from '@one-touch/plugin'
 import { createPluginTester } from '@one-touch/test-utils'
 import { createGesture } from 'one-touch'
+import type { GestureOptions } from 'one-touch'
 import { createSession } from 'one-touch/core'
 import type * as core from 'one-touch/core'
 import { createDebugger, createGestureProfiler } from 'one-touch/devtools'
@@ -37,6 +38,15 @@ import {
 
 const options: core.CoreGestureOptions = {}
 const session = createSession(options)
+const scopedOptions: scopedCore.CoreGestureOptions<{ id: number }> = {
+  onInput(frame) {
+    frame.rawEvent?.id.toFixed()
+  },
+}
+const scopedSession: core.GestureInstance<{ id: number }> =
+  scopedCore.createSession(scopedOptions)
+
+scopedSession.destroy()
 
 // @ts-expect-error The Core subpath no longer exports the preset factory name.
 export type RemovedCoreFactory = typeof core.createGesture
@@ -115,7 +125,7 @@ export const browserOptions: BindGestureOptions = {
   cancelOnLeave: true,
 }
 
-const gesture = createGesture<{ source: string }>({
+const presetOptions: GestureOptions<{ source: string }> = {
   pan: {
     threshold: [10, 5],
     axisAngle: 30,
@@ -140,7 +150,8 @@ const gesture = createGesture<{ source: string }>({
       source,
     }
   },
-})
+}
+const gesture = createGesture(presetOptions)
 
 const inspector = createDebugger()
 const manager = createManager({
@@ -331,7 +342,7 @@ export type RemovedTesterEnd = ReturnType<typeof createPluginTester>['end']
 
 export function checkPluginTester() {
   const tap = createTap()
-  const counter = definePlugin({
+  const counter = scopedPlugin.definePlugin({
     name: 'counter',
     requires: [tap],
     events: {
@@ -359,7 +370,7 @@ export function checkPluginTester() {
   tupleTester.assertEvent('pan')
   tupleTester.destroy()
 
-  const rulesPlugin = definePlugin({
+  const rulesPlugin = scopedPlugin.definePlugin({
     name: 'rules',
     defaults: {
       limit: 1,
@@ -373,6 +384,16 @@ export function checkPluginTester() {
     },
   }
 
+  const invalidSettings = {
+    rules: {
+      limit: '2',
+    },
+  }
+
+  // @ts-expect-error A plugin named rules keeps its numeric settings in the single-plugin form.
+  createPluginTester(rulesPlugin, invalidSettings)
+  // @ts-expect-error The tuple shortcut also validates the rules plugin's settings.
+  createPluginTester([tap, rulesPlugin], invalidSettings)
   createPluginTester(rulesPlugin, settings).destroy()
   createPluginTester([tap, rulesPlugin], settings).destroy()
   createPluginTester({
