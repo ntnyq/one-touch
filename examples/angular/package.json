@@ -1,0 +1,21 @@
+{
+  "name": "@one-touch/angular-example",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "vite build",
+    "dev": "vite",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@angular/common": "catalog:",
+    "@angular/compiler": "catalog:",
+    "@angular/core": "catalog:",
+    "@angular/platform-browser": "catalog:",
+    "highlight.js": "catalog:",
+    "one-touch": "workspace:*"
+  },
+  "devDependencies": {
+    "vite": "catalog:"
+  }
+}

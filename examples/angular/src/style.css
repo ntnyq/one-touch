@@ -1,0 +1,181 @@
+@import "./surface.css";
+@import "highlight.js/styles/tokyo-night-dark.css";
+header span {
+  margin-left: auto;
+  font-size: 14px;
+  color: #555e80;
+  font-weight: 500;
+}
+:root {
+  font:
+    16px/1.5 "Avenir Next",
+    "PingFang SC",
+    system-ui,
+    sans-serif;
+  color: #182142;
+  background: #f6f8fe;
+  --accent: #4654db;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: auto;
+  width: min(1160px, 92%);
+}
+header,
+.bar,
+nav {
+  display: flex;
+  align-items: center;
+}
+header {
+  gap: 10px;
+  font-size: 21px;
+  font-weight: 700;
+  padding: 26px 0;
+  border-bottom: 1px solid #dae0ef;
+}
+main {
+  padding: 34px 0 48px;
+}
+h1,
+h2,
+p,
+pre {
+  margin: 0;
+}
+h1 {
+  font-size: clamp(28px, 4vw, 42px);
+  letter-spacing: -0.04em;
+}
+h2 {
+  font-size: 20px;
+}
+button {
+  color: inherit;
+  font: inherit;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  padding: 10px 14px;
+  border-radius: 10px;
+}
+:focus-visible {
+  outline: 3px solid #0076bc;
+  outline-offset: 4px;
+}
+nav {
+  gap: 5px;
+  margin: 20px 0;
+  flex-wrap: wrap;
+}
+nav button,
+aside {
+  font:
+    14px/1.6 "SFMono-Regular",
+    Consolas,
+    monospace;
+}
+nav button {
+  font-weight: 600;
+}
+nav button:hover,
+.reset:hover {
+  background: #dbe2fe;
+}
+nav button[aria-pressed="true"] {
+  background: var(--accent);
+  color: white;
+}
+section {
+  display: grid;
+  grid-template-columns: 43% minmax(0, 1fr);
+  border-radius: 24px;
+  overflow: hidden;
+  background: #e8ecff;
+}
+article {
+  position: relative;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  background: radial-gradient(#ced5f6 1px, transparent 1px) center/20px 20px;
+}
+.bar {
+  height: 66px;
+  padding: 0 24px;
+  justify-content: space-between;
+}
+article .bar,
+p {
+  background: #e8ecff;
+}
+.reset {
+  position: absolute;
+  top: 11px;
+  right: 12px;
+  font-size: 14px;
+  color: #3644b3;
+}
+p {
+  text-align: center;
+  padding: 18px 14px 26px;
+  font-size: 15px;
+}
+.stage {
+  display: grid;
+  place-items: center;
+  min-height: 288px;
+  user-select: none;
+  -webkit-user-select: none;
+}
+aside {
+  min-width: 0;
+  background: #1a1b26;
+  color: #c0caf5;
+}
+aside .bar {
+  height: 52px;
+  color: #9ba7d4;
+  border-bottom: 1px solid #363951;
+  font-size: 12px;
+}
+aside .bar span {
+  color: #f0f3ff;
+  font-size: 14px;
+}
+pre {
+  height: clamp(390px, 55vh, 630px);
+  padding: 20px 24px;
+  overflow: auto;
+  font-size: 13px;
+  tab-size: 2;
+}
+pre:focus-visible {
+  outline-offset: -4px;
+}
+@media (max-width: 850px) {
+  section {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  header {
+    padding: 14px 0;
+  }
+  main {
+    padding-top: 20px;
+  }
+  nav button {
+    font-size: 12px;
+    padding: 9px;
+  }
+  nav {
+    margin: 14px 0;
+  }
+  .bar {
+    padding: 0 16px;
+  }
+  pre {
+    padding: 16px;
+    font-size: 12px;
+  }
+}
