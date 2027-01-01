@@ -18,69 +18,594 @@ function limit(value, min, max) {
   return value
 }
 
-function update(view, a, b, data) {
+// Accumulate uncompressed movement so the same distance has the same resistance
+// regardless of the number of input samples.
+function resist(value, min, max, extent) {
+  var edge = limit(value, min, max)
+  var delta = value - edge
+  if (!delta || !(extent > 0 && extent < Infinity)) return edge
+  return edge + delta / (1 + Math.abs(delta) / extent)
+}
+
+// Resume an interrupted return from its displayed position without compressing twice.
+function unresist(value, min, max, extent) {
+  var edge = limit(value, min, max)
+  var delta = value - edge
+  if (!delta || !(extent > Math.abs(delta))) return value
+  return edge + delta / (1 - Math.abs(delta) / extent)
+}
+
+// Use the untransformed viewport so repeated measurements never accumulate zoom.
+function bounds(data, scale, rotation) {
+  var rect = data.viewport
+  if (!data.autoBounds || !rect) return data
+  var w = data.contentWidth > 0 ? data.contentWidth : rect.width
+  var h = data.contentHeight > 0 ? data.contentHeight : rect.height
+  var fit = data.fit === 'contain' ? Math.min(rect.width/w, rect.height/h) : (data.fit === 'cover' ? Math.max(rect.width/w, rect.height/h) : 1)
+  var angle = rotation * Math.PI / 180
+  var c = Math.abs(Math.cos(angle))
+  var s = Math.abs(Math.sin(angle))
+  var x = Math.max(0, ((w*c+h*s)*fit*scale-rect.width)/2)
+  var y = Math.max(0, ((h*c+w*s)*fit*scale-rect.height)/2)
+  return { minX: -x, maxX: x, minY: -y, maxY: y }
+}
+
+function clampView(data, v, scale, rotation) {
+  var limits = bounds(data, scale, rotation)
+  return { x: limit(v.x, limits.minX, limits.maxX), y: limit(v.y, limits.minY, limits.maxY), scale: scale, rotation: rotation }
+}
+
+// A tap must stay within 10 client pixels for its entire contact.
+function checkTap(state, data, event, done) {
+  var p = state.previous
+  var start = state.start
+  if (event.changedTouches && done && event.changedTouches.length) p = snapshot(event.changedTouches)
+  if (state.paired || Math.abs(start.x-p.x)>10 || Math.abs(start.y-p.y)>10 || event.timeStamp-state.started>300) {
+    state.moved = true
+    state.tap = null
+  }
+  if (!done || state.moved) return
+  var last = state.tap
+  state.tap = { x:p.x, y:p.y, time:event.timeStamp }
+  if (!last || event.timeStamp-last.time>300 || Math.abs(last.x-p.x)>24 || Math.abs(last.y-p.y)>24) return
+  state.tap = null
+  var v = state.view
+  var base = limit(1, data.minScale, data.maxScale)
+  var scale = v.scale > base ? base : limit(data.doubleTapScale, data.minScale, data.maxScale)
+  var rect = data.viewport
+  var x = p.x - (rect ? rect.left+rect.width/2 : data.originX || 0)
+  var y = p.y - (rect ? rect.top+rect.height/2 : data.originY || 0)
+  state.view = clampView(data, {x:x-(x-v.x)*scale/v.scale, y:y-(y-v.y)*scale/v.scale}, scale, v.rotation)
+  state.vx = 0
+  state.vy = 0
+}
+
+function snapAngle(data, angle) {
+  var target = angle
+  var best = data.snapTolerance || 0
+  for (var i=0; data.snapAngles && i<data.snapAngles.length; i++) {
+    var point = data.snapAngles[i]
+    if (typeof point !== 'number') continue
+    var delta = point-angle-360*Math.round((point-angle)/360)
+    if (Math.abs(delta)<=best) {
+      best = Math.abs(delta)
+      target = angle+delta
+    }
+  }
+  return target
+}
+
+function positive(value, fallback) {
+  return typeof value === 'number' && value > 0 && value < Infinity ? value : fallback
+}
+
+// Project exponential decay at the same friction and rest speed as createDecay.
+// A boundary or a snap point replaces free decay with a critically damped return.
+function destination(from, speed, min, max, points, data, velocity) {
+  var options = data.inertiaOptions || {}
+  var rate = options.deceleration > 0 && options.deceleration < 1 ? -Math.log(options.deceleration) : 0.005
+  var spring = data.springOptions || {}
+  var edge = limit(from, min, max)
+  var duration = Math.abs(speed) > 0.01 ? Math.log(Math.abs(speed) / 0.01) / rate : 0
+  var projected = from + speed * (1 - Math.exp(-rate * duration)) / rate
+  var target = edge !== from ? edge : limit(projected, min, max)
+  var nearest = Infinity
+  if (points && points.length) {
+    for (var i = 0; i < points.length; i++) {
+      var point = points[i]
+      if (typeof point !== 'number' || limit(point, min, max) !== point) continue
+      if (data.snapMode === 'direction' && velocity && (point-from)*velocity <= 0) continue
+      var distance = Math.abs((data.snapMode === 'direction' || data.snapMode === 'mandatory' ? from : target) - point)
+      if (distance < nearest) {
+        nearest = distance
+        edge = point
+      }
+    }
+  }
+  if (nearest < Infinity) target = edge
+  var returning = target !== projected
+  return { to: target, speed: speed, rate: rate, spring: returning, duration: target === from ? 0 : (returning ? positive(spring.duration, 600) : duration) }
+}
+
+function planRelease(state, data) {
+  var v = state.view
+  var axis = state.axis || data.axis
+  var rotation = snapAngle(data, v.rotation)
+  var scale = limit(v.scale, data.minScale, data.maxScale)
+  var limits = bounds(data, scale, rotation)
+  var options = data.springOptions || {}
+  var coastX = data.inertia || (data.snapMode === 'velocity' && data.snapX && data.snapX.length)
+  var coastY = data.inertia || (data.snapMode === 'velocity' && data.snapY && data.snapY.length)
+  var x = destination(v.x, coastX ? state.vx : 0, limits.minX, limits.maxX, axis === 'y' ? null : data.snapX, data, state.vx)
+  var y = destination(v.y, coastY ? state.vy : 0, limits.minY, limits.maxY, axis === 'x' ? null : data.snapY, data, state.vy)
+  var duration = Math.max(x.duration, y.duration, rotation !== v.rotation || scale !== v.scale ? positive(options.duration, 600) : 0)
+  if (duration) return { from: v, x: x, y: y, duration: duration, scale: scale, rotation: rotation, springOptions: options }
+}
+
+// Keep this function self-contained: the native JS copy also runs in Skyline.
+function sample(plan, elapsed) {
+  'worklet'
+  var from = plan.from
+  var options = plan.springOptions || {}
+  var mass = options.mass > 0 ? options.mass : 1
+  var damping = (options.damping > 0 ? options.damping : 40) / (2*mass)
+  var stiffness = (options.stiffness > 0 ? options.stiffness : 400) / mass
+  var time = elapsed / 1000
+  var diff = damping*damping-stiffness
+  var w = Math.sqrt(Math.abs(diff))
+  var spring = (1+damping*time)*Math.exp(-damping*time)
+  if (diff < -0.000001) spring = Math.exp(-damping*time)*(Math.cos(w*time)+damping*Math.sin(w*time)/w)
+  if (diff > 0.000001) spring = ((damping+w)*Math.exp((w-damping)*time)+(w-damping)*Math.exp((-w-damping)*time))/(2*w)
+  if (plan.target) {
+    var to = plan.target
+    if (elapsed >= plan.duration) return to
+    var progress = Math.max(0, elapsed / plan.duration)
+    var t = plan.springOptions ? 1-spring : progress * progress * (3 - 2 * progress)
+    return {
+      x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t,
+      scale: from.scale + (to.scale - from.scale) * t,
+      rotation: from.rotation + (to.rotation - from.rotation) * t
+    }
+  }
+  var x = plan.x
+  var y = plan.y
+  var rate = x.rate || 0.005
+  var decay = (1 - Math.exp(-rate * elapsed)) / rate
+  if (elapsed >= plan.duration) spring = 0
+  return {
+    x: elapsed >= x.duration ? x.to : (x.spring ? x.to + (from.x - x.to) * spring : from.x + x.speed * decay),
+    y: elapsed >= y.duration ? y.to : (y.spring ? y.to + (from.y - y.to) * spring : from.y + y.speed * decay),
+    scale: plan.scale == null ? from.scale : plan.scale+(from.scale-plan.scale)*spring,
+    rotation: plan.rotation == null ? from.rotation : plan.rotation+(from.rotation-plan.rotation)*spring
+  }
+}
+
+function trackSpeed(state, previous, event, data) {
+  var now = event.timeStamp
+  var elapsed = now - state.time
+  var changedPair = event.type === 'touchend' && (event.touches.length || (event.changedTouches && event.changedTouches.length > 1))
+  var options = data.inertiaOptions || {}
+  var cap = options.maxVelocity >= 0 && options.maxVelocity < Infinity ? options.maxVelocity : 3
+  var windowMs = options.velocityWindow >= 0 && options.velocityWindow < Infinity ? options.velocityWindow : 80
+  if (event.type === 'touchstart' || changedPair || event.touches.length > 1 || elapsed > windowMs || elapsed < 0) {
+    state.vx = 0
+    state.vy = 0
+  } else if (elapsed > 0 && (event.type !== 'touchend' || previous.x !== state.view.x || previous.y !== state.view.y)) {
+    state.vx = limit((state.view.x - previous.x) / elapsed, -cap, cap)
+    state.vy = limit((state.view.y - previous.y) / elapsed, -cap, cap)
+  }
+  state.time = now
+}
+
+function update(state, b, data) {
+  var view = state.view
+  var a = state.previous
+  var kind = state.kind
   if (a.count !== b.count || a.first !== b.first || a.last !== b.last) return view
+  if (kind === 'swipe') {
+    state.last = b
+    return view
+  }
+  var isolated = kind === 'pinch' || kind === 'rotate'
+  if (isolated && b.count !== 2) return view
   var dot = a.dx * b.dx + a.dy * b.dy
   var cross = a.dx * b.dy - a.dy * b.dx
   var length = a.dx * a.dx + a.dy * a.dy
   var next = b.dx * b.dx + b.dy * b.dy
-  var valid = length >= 1e-12 && next >= 1e-12
-  var angle = valid ? Math.atan2(cross, dot) : 0
-  var scale = limit(view.scale * (valid ? Math.sqrt(next / length) : 1), data.minScale, data.maxScale)
+  var valid = length >= 0.000000000001 && next >= 0.000000000001
+  var angle = valid && kind !== 'pinch' && data.rotatable !== false ? Math.atan2(cross, dot) : 0
+  var rawScale = unresist(view.scale, data.minScale, data.maxScale, data.scaleRebound)
+  var scale = kind === 'rotate' || kind === 'pan' ? view.scale : resist(rawScale * (valid ? Math.sqrt(next / length) : 1), data.minScale, data.maxScale, data.scaleRebound)
   var x = view.x + b.x - a.x
   var y = view.y + b.y - a.y
-  if (valid && data.originX != null && data.originY != null) {
-    var dx = a.x - data.originX - view.x
-    var dy = a.y - data.originY - view.y
+  var rect = data.viewport
+  var ox = rect ? rect.left+rect.width/2 : data.originX
+  var oy = rect ? rect.top+rect.height/2 : data.originY
+  if (isolated) {
+    x = view.x
+    y = view.y
+  } else if (valid && ox != null && oy != null) {
+    var dx = a.x - ox - view.x
+    var dy = a.y - oy - view.y
     var ratio = scale / view.scale
-    x = b.x - data.originX - ratio * (dx * Math.cos(angle) - dy * Math.sin(angle))
-    y = b.y - data.originY - ratio * (dx * Math.sin(angle) + dy * Math.cos(angle))
+    x = b.x - ox - ratio * (dx * Math.cos(angle) - dy * Math.sin(angle))
+    y = b.y - oy - ratio * (dx * Math.sin(angle) + dy * Math.cos(angle))
   }
+  if (data.axis === 'auto' && !state.axis && (x !== view.x || y !== view.y)) {
+    state.axis = Math.abs(x - view.x) >= Math.abs(y - view.y) ? 'x' : 'y'
+  }
+  var axis = state.axis || data.axis
+  var nested = (kind === 'pan' || (kind === 'transform' && b.count === 1)) && data.handoff
+  var extent = nested ? 0 : data.rebound
+  var elastic = extent > 0 && extent < Infinity
+  state.rawX = (elastic ? state.rawX : view.x) + (x - view.x)
+  state.rawY = (elastic ? state.rawY : view.y) + (y - view.y)
+  var rotation = view.rotation + angle * 180 / Math.PI
+  var limits = bounds(data, scale, rotation)
+  var nextView = {
+    x: isolated || axis === 'y' ? view.x : resist(state.rawX, limits.minX, limits.maxX, extent),
+    y: isolated || axis === 'x' ? view.y : resist(state.rawY, limits.minY, limits.maxY, extent),
+    scale: scale, rotation: rotation
+  }
+  if (nested) {
+    if (axis !== 'x' && axis !== 'y') axis = Math.abs(x-view.x)>=Math.abs(y-view.y) ? 'x' : 'y'
+    var delta = axis === 'x' ? state.rawX - nextView.x : state.rawY - nextView.y
+    if (delta) state.handoff = { axis: axis, delta: delta, reason: 'edge' }
+  }
+  return nextView
+}
+
+// Use total displacement so a stationary final frame preserves swipe direction.
+function recognizeSwipe(state, time) {
+  var duration = time - state.started
+  if (!(duration > 0 && duration <= 500)) return
+  var x = state.last.x - state.start.x
+  var y = state.last.y - state.start.y
+  var distance = Math.sqrt(x * x + y * y)
+  if (distance < 30 || distance / duration < 0.3) return
   return {
-    x: limit(x, data.minX, data.maxX), y: limit(y, data.minY, data.maxY),
-    scale: scale, rotation: view.rotation + angle * 180 / Math.PI
+    direction: Math.abs(x) >= Math.abs(y) ? (x < 0 ? 'left' : 'right') : (y < 0 ? 'up' : 'down'),
+    movement: { x: x, y: y }, velocity: { x: x / duration, y: y / duration },
+    center: { x: state.last.x, y: state.last.y }
   }
 }
 
-function transform(event, owner) {
-  var node = event.instance
-  var state = node.getState()
-  var points = event.touches
-  var data = node.getDataset()
-  if (state.revision !== data.revision) {
+// Keep the original contact until the dominant displacement reaches the threshold.
+// Once chosen, the axis stays fixed even when the finger reverses at an edge.
+function routePan(state, event, data, cancelled) {
+  var end = event.type === 'touchend'
+  var contact = end ? event.changedTouches && event.changedTouches[0] : event.touches[0]
+  if (cancelled || !contact || contact.identifier !== state.start.first) {
+    if (state.intent && !state.pass) return
     state.active = false
-    state.view = null
-    state.revision = data.revision
+    return { skip: true }
   }
+  var dx = contact.clientX - state.previous.x
+  var dy = contact.clientY - state.previous.y
+  if (!state.intent) {
+    var distance = Math.max(Math.abs(dx), Math.abs(dy))
+    if (!distance || (data.axisThreshold < Infinity && distance < data.axisThreshold)) {
+      if (end) state.active = false
+      return { skip: true }
+    }
+    state.intent = Math.abs(dx) >= Math.abs(dy) ? 'x' : 'y'
+    if (data.handoff) {
+      state.pass = (data.axis === 'x' || data.axis === 'y') && data.axis !== state.intent
+      state.axis = state.intent
+    }
+  }
+  if (state.pass) {
+    state.previous = snapshot([contact])
+    if (end) state.active = false
+    var delta = state.intent === 'x' ? dx : dy
+    if (!delta) return { skip: true }
+    return { handoff: { axis: state.intent, delta: delta, reason: 'direction' } }
+  }
+}
+
+// The JS renderer uses this same function without a WXS node or owner.
+// Track the first finger of the qualifying group even if the host reorders it.
+function findContact(points, id) {
+  for (var i = 0; points && i < points.length; i++) {
+    if (points[i].identifier === id) return points[i]
+  }
+}
+
+function checkIntent(data, dx, dy, elapsed) {
+  var distance = Math.sqrt(dx * dx + dy * dy)
+  if (!distance || distance < data.minDistance || Math.max(Math.abs(dx), Math.abs(dy)) < data.axisThreshold) return 'distance'
+  if (elapsed < data.activationDelay) return 'delay'
+  if (data.minVelocity > 0 && (!(elapsed > 0) || distance / elapsed < data.minVelocity)) return 'velocity'
+  var direction = data.direction
+  var horizontal = direction === 'left' || direction === 'right'
+  var vertical = direction === 'up' || direction === 'down'
+  var x = horizontal || (!vertical && (data.axis === 'x' || (data.axis !== 'y' && Math.abs(dx) >= Math.abs(dy))))
+  if ((direction === 'left' && dx >= 0) || (direction === 'right' && dx <= 0) ||
+      (direction === 'up' && dy >= 0) || (direction === 'down' && dy <= 0)) return 'direction'
+  var angle = Math.atan2(Math.abs(x ? dy : dx), Math.abs(x ? dx : dy)) * 180 / Math.PI
+  if (typeof data.maxAngle === 'number' && data.maxAngle >= 0 && data.maxAngle <= 90 && angle > data.maxAngle + 0.000000001) return 'angle'
+  return ''
+}
+
+// A rejected child can still route the complete perpendicular drag to its parent.
+function passRejected(state, gate, contact, done, cancel) {
+  state.active = false
+  if (done) state.gate = null
+  if (!contact || cancel) return
+  var delta = gate.rejected === 'x' ? contact.clientX - gate.last.x : contact.clientY - gate.last.y
+  gate.last = snapshot([contact])
+  if (delta) return { handoff: { axis: gate.rejected, delta: delta, reason: 'direction' } }
+}
+
+// Delay recognition without losing the initial position or committing rejected input.
+function advancePan(state, event, data) {
+  var points = event.touches
+  var min = data.minPointers >= 1 && data.minPointers < Infinity ? Math.floor(data.minPointers) : 1
+  var max = data.maxPointers >= 1 && data.maxPointers < Infinity ? Math.floor(data.maxPointers) : min
+  var gate = state.gate
+  if (gate && gate.blocked) {
+    if (!points.length) state.gate = null
+    return
+  }
+  if (!gate) {
+    if (event.type !== 'touchstart' || !points.length) return
+    state.flight = null
+    gate = { ready: false, active: false }
+    state.gate = gate
+  }
+  var cancel = event.type === 'touchcancel' || points.length > max || min > max
+  var reason = event.type === 'touchcancel' ? 'touchcancel' : 'pointers'
+  if (!gate.ready && !cancel && points.length >= min) {
+    gate.ready = true
+    gate.id = points[0].identifier
+    gate.start = snapshot([points[0]])
+    gate.time = event.timeStamp
+    advanceMotion(state, { type: 'touchstart', touches: [points[0]], timeStamp: gate.time }, data, 'pan')
+    return
+  }
+  var point = findContact(points, gate.id)
+  var lift = event.type === 'touchend' && (points.length < min || !point)
+  if (!gate.ready && !cancel && points.length && !lift) return
+  if (lift && !point) point = findContact(event.changedTouches, gate.id)
+  if (!point && !lift) cancel = true
+  var decision
+  if (gate.rejected) return passRejected(state, gate, point, cancel || lift, cancel)
+  if (!gate.active && !cancel && point) {
+    reason = checkIntent(data, point.clientX - gate.start.x, point.clientY - gate.start.y, event.timeStamp - gate.time)
+    if (reason && !lift && reason !== 'angle' && reason !== 'direction') return
+    var dx = Math.abs(point.clientX - gate.start.x)
+    var dy = Math.abs(point.clientY - gate.start.y)
+    var axis = dx >= dy ? 'x' : 'y'
+    if (data.handoff && (reason === 'angle' || reason === 'direction' || (!reason && (data.axis === 'x' || data.axis === 'y') && data.axis !== axis))) {
+      gate.rejected = axis
+      gate.last = gate.start
+      var rejected = passRejected(state, gate, point, lift, false) || {}
+      rejected.decision = { type: 'fail', reason: reason || 'direction' }
+      return rejected
+    }
+    if (!reason) {
+      gate.active = true
+      decision = { type: 'activate', reason: 'accepted' }
+    }
+  }
+  if (cancel || lift || !gate.active) {
+    state.gate = points.length ? { blocked: true } : null
+    if (!gate.active) {
+      state.active = false
+      return { decision: { type: 'fail', reason: reason } }
+    }
+  }
+  if (cancel) decision = { type: 'cancel', reason: reason }
+  var phase = lift ? 'touchend' : 'touchmove'
+  var result = advanceMotion(state, {
+    type: cancel ? 'touchcancel' : phase, timeStamp: event.timeStamp,
+    touches: cancel || lift ? [] : [point], changedTouches: point ? [point] : []
+  }, data, 'pan')
+  if (decision) {
+    if (!result) result = {}
+    result.decision = decision
+  }
+  return result
+}
+
+function advance(state, event, data, kind) {
+  if (state.gate && (state.revision !== data.revision || state.kind !== kind || data.disabled)) state.gate = null
+  if (kind === 'pan' && (data.direction || typeof data.maxAngle === 'number' || data.minDistance > 0 || data.minVelocity > 0 || data.activationDelay > 0 || data.minPointers > 0 || data.maxPointers > 0)) {
+    if (state.revision !== data.revision || data.disabled || state.kind !== kind) {
+      state.gate = null
+      state.active = false
+      state.view = null
+      state.kind = kind
+      state.revision = data.revision
+    }
+    if (!data.disabled) return advancePan(state, event, data)
+    return
+  }
+  return advanceMotion(state, event, data, kind)
+}
+
+function advanceMotion(state, event, data, kind) {
+  var points = event.touches
+  if (state.revision !== data.revision || state.kind !== kind || data.disabled) {
+    state.active = false
+    state.flight = null
+    state.view = null
+    state.tap = null
+    state.revision = data.revision
+    state.kind = kind
+  }
+  if (data.disabled) return
   if (!state.active) {
-    if (event.type !== 'touchstart') return
+    if (event.type !== 'touchstart' || !points.length) return
+    state.flight = null
     state.active = true
+    state.axis = ''
+    state.intent = ''
+    state.pass = false
+    state.lastMove = null
+    state.started = event.timeStamp
+    state.time = event.timeStamp
+    state.vx = 0
+    state.vy = 0
     state.base = state.view || { x: data.x || 0, y: data.y || 0, scale: data.scale || 1, rotation: data.rotation || 0 }
     state.view = state.base
+    var initialBounds = bounds(data, state.view.scale, state.view.rotation)
+    state.rawX = unresist(state.view.x, initialBounds.minX, initialBounds.maxX, data.rebound)
+    state.rawY = unresist(state.view.y, initialBounds.minY, initialBounds.maxY, data.rebound)
     state.previous = snapshot(points)
+    state.start = state.previous
+    state.last = state.start
+    state.paired = false
+    state.moved = false
   }
-  var cancelled = event.type === 'touchcancel' || points.length > 2
+  var previous = state.view
+  var single = data.dragOnly || kind === 'pan' || kind === 'swipe'
+  var cancelled = event.type === 'touchcancel' || points.length > (single ? 1 : 2)
+  state.handoff = undefined
+  if (kind === 'pan' && (data.handoff || (data.axisThreshold > 0 && data.axisThreshold < Infinity))) {
+    if (points.length && points[0].identifier !== state.start.first) cancelled = true
+    var route = routePan(state, event, data, cancelled)
+    if (route) return route.skip ? undefined : route
+  }
   if (!cancelled && event.type === 'touchend' && event.changedTouches && event.changedTouches.length) {
     var ending = points.concat(event.changedTouches)
     if (ending.length === state.previous.count) {
-      state.view = update(state.view, state.previous, snapshot(ending), data)
+      state.view = update(state, snapshot(ending), data)
     }
   }
   if (cancelled) {
+    state.tap = null
     state.view = state.base
+    if (data.rebound > 0 || data.scaleRebound > 0) {
+      state.view = clampView(data, state.base, limit(state.base.scale, data.minScale, data.maxScale), state.base.rotation)
+    }
   } else if (points.length) {
     var current = snapshot(points)
-    state.view = update(state.view, state.previous, current, data)
+    state.view = update(state, current, data)
     state.previous = current
+    if (points.length === 2) state.paired = true
   }
-  var v = state.view
+  var done = cancelled || !points.length
+  if (done) state.active = false
+  if (kind === 'swipe') {
+    if (!done || cancelled) return
+    var swipe = recognizeSwipe(state, event.timeStamp)
+    if (swipe) return { swipe: swipe }
+    return
+  }
+  if ((kind === 'pinch' || kind === 'rotate') && (!state.paired || (!done && points.length !== 2))) return
+  var plan
+  var physics = data.scaleRebound > 0 || (data.snapAngles && data.snapAngles.length) || data.inertia || data.rebound > 0 || (data.snapX && data.snapX.length) || (data.snapY && data.snapY.length)
+  if (kind === 'transform' && data.doubleTapScale > 0 && !cancelled) checkTap(state, data, event, done)
+  if (physics && (kind === 'pan' || kind === 'transform' || data.scaleRebound || (data.snapAngles && data.snapAngles.length))) {
+    trackSpeed(state, previous, event, data)
+    if (done && !cancelled) plan = planRelease(state, data)
+  }
+  var move = false
+  if (!done && event.type === 'touchmove' && data.emitMove) {
+    var interval = data.moveInterval >= 0 && data.moveInterval < Infinity ? data.moveInterval : 16
+    if (state.lastMove == null || event.timeStamp - state.lastMove >= interval) {
+      state.lastMove = event.timeStamp
+      move = true
+    }
+  }
+  return { handoff: state.handoff, plan: plan, view: state.view, cancelled: cancelled, done: done, move: move }
+}
+
+function paint(node, v) {
   node.setStyle({ transform: 'translate(' + v.x + 'px,' + v.y + 'px) rotate(' + v.rotation + 'deg) scale(' + v.scale + ')' })
-  if (cancelled || !points.length) {
-    state.active = false
-    owner.callMethod(data.commit || 'commitTransform', {
-      id: data.id, cancelled: cancelled, x: v.x, y: v.y, scale: v.scale, rotation: v.rotation
+}
+
+function animate(node, owner, state, plan, id) {
+  state.flight = plan
+  var start = getDate().getTime()
+  function tick() {
+    if (state.flight !== plan || node.getDataset().id !== id) return
+    var elapsed = Math.max(0, getDate().getTime() - start)
+    state.view = sample(plan, elapsed)
+    paint(node, state.view)
+    if (elapsed < plan.duration) {
+      owner.requestAnimationFrame(tick)
+    } else {
+      state.flight = null
+      owner.callMethod('settleTransform', { id: id, view: state.view })
+    }
+  }
+  owner.requestAnimationFrame(tick)
+}
+
+// End-only still interrupts a running command on contact and propagates cancellation.
+function shouldMirror(state, event, data, result) {
+  var policy = data.syncMode
+  if (event.type === 'touchstart') {
+    state.lastSync = null
+    return true
+  }
+  if (event.type === 'touchcancel' || !event.touches.length || (result && result.done)) return true
+  if (policy === 'end') return false
+  if (event.type !== 'touchmove' || (result && result.decision)) return true
+  if (policy === 'interval') {
+    var interval = data.syncInterval >= 0 && data.syncInterval < Infinity ? data.syncInterval : 50
+    if (state.lastSync != null && event.timeStamp - state.lastSync < interval) return false
+    state.lastSync = event.timeStamp
+    return true
+  }
+  if (policy === 'decision') return false
+  return policy === 'frame' || data.syncState
+}
+
+function render(event, owner, mode) {
+  var node = event.instance
+  var data = node.getDataset()
+  var state = node.getState()
+  var result = advance(state, event, data, mode || (data.dragOnly ? 'pan' : data.gesture) || 'transform')
+  // Mirror contact boundaries and release curves. Per-move synchronization is opt-in.
+  if (data.native && !data.disabled && shouldMirror(state, event, data, result)) {
+    owner.callMethod('syncMotion', {
+      id: data.id, active: !!state.active, start: event.type === 'touchstart',
+      view: state.view || null, plan: (result && result.plan) || null
+    })
+  }
+  if (!result) return
+  if (result.decision) {
+    owner.callMethod('reportDecision', { id: data.id, decision: result.decision })
+    if (!result.view && !result.handoff) return
+  }
+  if (result.swipe) {
+    owner.callMethod(data.swipeCommit || 'commitSwipe', { id: data.id, swipe: result.swipe })
+    return
+  }
+  if (result.handoff) {
+    owner.callMethod('forwardHandoff', { id: data.id, handoff: result.handoff })
+    if (!result.view) return
+  }
+  var v = result.view
+  paint(node, v)
+  if (result.plan) {
+    if (owner.requestAnimationFrame) {
+      animate(node, owner, node.getState(), result.plan, data.id)
+      owner.callMethod('releaseTransform', { id: data.id, view: v })
+    } else {
+      owner.callMethod('releaseTransform', { id: data.id, view: v })
+      var target = sample(result.plan, result.plan.duration)
+      node.getState().view = target
+      paint(node, target)
+      owner.callMethod('settleTransform', { id: data.id, view: target })
+    }
+    return
+  }
+  if (result.done || result.move) {
+    var method = result.done ? (data.commit || 'commitTransform') : (data.move || 'previewTransform')
+    owner.callMethod(method, {
+      id: data.id, cancelled: result.cancelled, x: v.x, y: v.y, scale: v.scale, rotation: v.rotation
     })
   }
 }
 
-module.exports = { transform: transform }
+function transform(event, owner) { render(event, owner, '') }
+function pan(event, owner) { render(event, owner, 'pan') }
+function pinch(event, owner) { render(event, owner, 'pinch') }
+function rotate(event, owner) { render(event, owner, 'rotate') }
+function swipe(event, owner) { render(event, owner, 'swipe') }
+
+module.exports = { sample: sample, advance: advance, transform: transform, pan: pan, pinch: pinch, rotate: rotate, swipe: swipe }

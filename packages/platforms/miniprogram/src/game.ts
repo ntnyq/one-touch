@@ -51,7 +51,10 @@ export function bindMiniGame<TRaw>(
   const removals: (() => void)[] = []
   let isBound = true
 
-  function listen(name: keyof typeof handlers) {
+  /**
+   * Guard a game touch callback against events after unbinding.
+   */
+  function createGameListener(name: keyof typeof handlers) {
     return (event: TouchEventLike & TRaw) => {
       if (isBound) {
         handlers[name](event)
@@ -63,10 +66,10 @@ export function bindMiniGame<TRaw>(
   sessions.add(gesture)
 
   try {
-    const start = listen('onTouchStart')
-    const move = listen('onTouchMove')
-    const end = listen('onTouchEnd')
-    const cancel = listen('onTouchCancel')
+    const start = createGameListener('onTouchStart')
+    const move = createGameListener('onTouchMove')
+    const end = createGameListener('onTouchEnd')
+    const cancel = createGameListener('onTouchCancel')
 
     // A host can register a listener before reporting a failure.
     removals.push(() => target.offTouchStart(start))
@@ -79,18 +82,21 @@ export function bindMiniGame<TRaw>(
     target.onTouchCancel(cancel)
   } catch (error) {
     isBound = false
-    release([error])
+    releaseGameListeners([error])
   }
 
   return () => {
     if (isBound) {
       isBound = false
       removals.push(() => gesture.cancel())
-      release()
+      releaseGameListeners()
     }
   }
 
-  function release(errors: unknown[] = []) {
+  /**
+   * Remove registered listeners and collect cleanup errors.
+   */
+  function releaseGameListeners(errors: unknown[] = []) {
     for (const remove of removals) {
       try {
         remove()

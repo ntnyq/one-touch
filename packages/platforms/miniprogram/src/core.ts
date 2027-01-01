@@ -22,7 +22,10 @@ import type {
  * ```
  */
 export function createTouchHandlers<TRaw>(gesture: GestureInstance<TRaw>) {
-  function forward(type: InputType) {
+  /**
+   * Create a platform touch handler for one input phase.
+   */
+  function createTouchHandler(type: InputType) {
     return (event: TRaw & TouchEventLike) => {
       const before = gesture.getState()
       const input = normalizeTouch(type, event, before?.points ?? [])
@@ -61,7 +64,7 @@ export function createTouchHandlers<TRaw>(gesture: GestureInstance<TRaw>) {
      * gesture.destroy()
      * ```
      */
-    onTouchStart: forward(INPUT_TYPE.start),
+    onTouchStart: createTouchHandler(INPUT_TYPE.start),
     /**
      * Update active positions on touchmove.
      * @param event - Platform event with current and changed touches.
@@ -79,7 +82,7 @@ export function createTouchHandlers<TRaw>(gesture: GestureInstance<TRaw>) {
      * gesture.destroy()
      * ```
      */
-    onTouchMove: forward(INPUT_TYPE.move),
+    onTouchMove: createTouchHandler(INPUT_TYPE.move),
     /**
      * Lift the changed contacts on touchend.
      * @param event - Platform event with current and changed touches.
@@ -96,7 +99,7 @@ export function createTouchHandlers<TRaw>(gesture: GestureInstance<TRaw>) {
      * gesture.destroy()
      * ```
      */
-    onTouchEnd: forward(INPUT_TYPE.end),
+    onTouchEnd: createTouchHandler(INPUT_TYPE.end),
     /**
      * Cancel the entire session on touchcancel.
      * @param event - Platform event with current and changed touches.
@@ -113,6 +116,6 @@ export function createTouchHandlers<TRaw>(gesture: GestureInstance<TRaw>) {
      * gesture.destroy()
      * ```
      */
-    onTouchCancel: forward(INPUT_TYPE.cancel),
+    onTouchCancel: createTouchHandler(INPUT_TYPE.cancel),
   }
 }

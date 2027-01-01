@@ -3,6 +3,7 @@
 import { createTestClock } from '@one-touch/test-utils'
 import { createDOMDriver } from '@one-touch/test-utils/dom'
 import { createMiniProgramDriver } from '@one-touch/test-utils/miniprogram'
+import { definePlugin } from 'one-touch/plugin'
 import { createTap } from 'one-touch/recognizers'
 import { createElement, StrictMode, useState } from 'react'
 import { flushSync } from 'react-dom'
@@ -42,7 +43,7 @@ it('keeps callback and handler identities separate under StrictMode', () => {
     return null
   }
 
-  function render(label: string) {
+  function renderSurface(label: string) {
     flushSync(() =>
       root.render(
         createElement(
@@ -58,7 +59,7 @@ it('keeps callback and handler identities separate under StrictMode', () => {
     return bindings.at(-1)
   }
 
-  const first = render('first')
+  const first = renderSurface('first')
 
   assert.isDefined(first)
   const driver = createMiniProgramDriver(first.handlers, clock)
@@ -69,10 +70,10 @@ it('keeps callback and handler identities separate under StrictMode', () => {
   }
 
   driver.press(point)
-  expect(render('second')).toBe(first)
+  expect(renderSurface('second')).toBe(first)
   driver.advance(20)
   driver.release(0)
-  render('third')
+  renderSurface('third')
   driver.advance(300)
   expect(calls).toStrictEqual(['third'])
   driver.tap({
@@ -107,7 +108,7 @@ it('binds a replacement browser node and restores both scrolling policies', () =
     })
   }
 
-  function mount(id: number) {
+  function mountSurface(id: number) {
     flushSync(() =>
       root.render(
         createElement(Surface, {
@@ -119,10 +120,10 @@ it('binds a replacement browser node and restores both scrolling policies', () =
     return container.querySelectorAll('div').item(0)
   }
 
-  const first = mount(1)
+  const first = mountSurface(1)
 
   expect(first.style.touchAction).toBe('none')
-  const second = mount(2)
+  const second = mountSurface(2)
 
   expect(first.style.touchAction).toBe('pan-y')
 
@@ -162,7 +163,9 @@ it('finishes the trace on unmount and ignores stale component handlers', () => {
     x: 4,
     y: 7,
   })
+  expect(binding.gesture.getDependencyGraph()?.nodes).toContain('pan')
   root.unmount()
+  expect(binding.gesture.getPlugins()).toBeUndefined()
   driver.advance(20)
   driver.release(0)
   driver.destroy()
@@ -208,7 +211,7 @@ it('keeps one pan across twenty state updates with reordered settings', () => {
     const [count, setCount] = useState(0)
 
     binding = useGesture({
-      ...orderedSettings(count),
+      ...createOrderedSettings(count),
       onPanStart: () => log.push('start'),
       onPan: () => setCount(count + 1),
       onPanEnd: () => log.push(`end ${String(count)}`),
@@ -255,7 +258,7 @@ it('keeps one pan across twenty state updates with reordered settings', () => {
   root.unmount()
 })
 
-function orderedSettings(count: number) {
+function createOrderedSettings(count: number) {
   const tap = {
     tolerance: 10,
   }
@@ -290,6 +293,11 @@ it('keeps a Tap-only press through StrictMode callback replacement', () => {
   function Surface({ value }: { value: number }) {
     const binding = usePluginGesture({
       plugins: [plugin],
+      options: {
+        tap: {
+          tolerance: 7,
+        },
+      },
       onTap: event => calls.push(event.center.x + value),
     })
 
@@ -298,7 +306,7 @@ it('keeps a Tap-only press through StrictMode callback replacement', () => {
     return null
   }
 
-  function render(value: number) {
+  function renderSurface(value: number) {
     flushSync(() =>
       root.render(
         createElement(
@@ -312,12 +320,12 @@ it('keeps a Tap-only press through StrictMode callback replacement', () => {
     )
   }
 
-  render(1)
+  renderSurface(1)
   const binding = bindings.at(-1)
 
   assert.isDefined(binding)
   binding.handlers.onTouchStart(start)
-  render(2)
+  renderSurface(2)
   binding.handlers.onTouchEnd({
     ...start,
     timeStamp: 10,
@@ -346,7 +354,7 @@ it('cancels active holds across StrictMode ref replacement and unmount', () => {
     })
   }
 
-  function mount(id: number) {
+  function mountSurface(id: number) {
     flushSync(() =>
       root.render(
         createElement(
@@ -362,11 +370,11 @@ it('cancels active holds across StrictMode ref replacement and unmount', () => {
     return createDOMDriver(container.querySelectorAll('div').item(0), clock)
   }
 
-  const first = mount(1)
+  const first = mountSurface(1)
 
   first.press()
   expect(clock.getPendingCount()).toBeGreaterThan(0)
-  const second = mount(2)
+  const second = mountSurface(2)
 
   expect(clock.getPendingCount()).toBe(0)
   first.advance(500)
@@ -381,4 +389,46 @@ it('cancels active holds across StrictMode ref replacement and unmount', () => {
   expect(clock.getPendingCount()).toBe(0)
   first.destroy()
   second.destroy()
+})
+
+it('disposes installed plugins when the first browser binding fails', () => {
+  const clock = createTestClock()
+  const errors: unknown[] = []
+  const root = createRoot(document.createElement('div'), {
+    onUncaughtError: error => errors.push(error),
+  })
+  const dispose = vi.fn<() => void>()
+  const pending = vi.fn<() => void>()
+  const probe = definePlugin({
+    name: 'probe',
+    events: [],
+    setup({ schedule, onDispose }) {
+      schedule(10, pending)
+      onDispose(dispose)
+
+      return {
+        onFrame() {},
+      }
+    },
+  })
+
+  function Surface() {
+    const { ref } = usePluginGesture({
+      plugins: [probe],
+      clock,
+      preventClick: true,
+    })
+
+    return createElement('div', {
+      ref,
+    })
+  }
+
+  flushSync(() => root.render(createElement(Surface)))
+  root.unmount()
+  expect(errors).toStrictEqual([new Error('Unknown gesture event: panEnd')])
+  expect(dispose).toHaveBeenCalledOnce()
+  expect(clock.getPendingCount()).toBe(0)
+  clock.advance(10)
+  expect(pending).not.toHaveBeenCalled()
 })

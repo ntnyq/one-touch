@@ -1,4 +1,4 @@
-import { createGesture, createSession } from '@one-touch/core'
+import { createSession } from '@one-touch/core'
 import type { Point } from '@one-touch/core'
 import { expect, expectTypeOf, it, vi } from 'vitest'
 import { createTouchHandlers } from '../src/index.ts'
@@ -16,8 +16,21 @@ const event = {
   detail: 'native',
 }
 
+function createTouchHandlerFixture() {
+  const phases: string[] = []
+  const gesture = createSession({
+    onInput: frame => phases.push(frame.type),
+  })
+
+  return {
+    phases,
+    gesture,
+    handlers: createTouchHandlers(gesture),
+  }
+}
+
 it('keeps raw event types, detached callbacks and partial lifts', () => {
-  const gesture = createGesture<typeof event>()
+  const gesture = createSession<typeof event>()
   const { onTouchStart, onTouchMove, onTouchEnd, onTouchCancel } =
     createTouchHandlers(gesture)
   const start = onTouchStart(event)
@@ -60,8 +73,8 @@ it('keeps raw event types, detached callbacks and partial lifts', () => {
 })
 
 it('keeps two components independent when the platform reports all touches', () => {
-  const first = createTouchHandlers(createGesture())
-  const second = createTouchHandlers(createGesture())
+  const first = createTouchHandlers(createSession())
+  const second = createTouchHandlers(createSession())
   const other = {
     ...touch,
     identifier: 2,
@@ -92,12 +105,8 @@ it('keeps two components independent when the platform reports all touches', () 
 })
 
 it('cancels every tracked contact even if the platform still lists one, then reuses its id', () => {
-  const phases: string[] = []
-  const gesture = createGesture({
-    onInput: frame => phases.push(frame.type),
-  })
-  const { onTouchStart, onTouchMove, onTouchEnd, onTouchCancel } =
-    createTouchHandlers(gesture)
+  const { phases, gesture, handlers } = createTouchHandlerFixture()
+  const { onTouchStart, onTouchMove, onTouchEnd, onTouchCancel } = handlers
   const second = {
     ...touch,
     identifier: 2,
@@ -156,7 +165,7 @@ it('cancels every tracked contact even if the platform still lists one, then reu
 
 it('keeps the last center on an empty cancellation and ignores a late release', () => {
   const { onTouchStart, onTouchEnd, onTouchCancel } =
-    createTouchHandlers(createGesture())
+    createTouchHandlers(createSession())
   const start = onTouchStart(event)
   const empty = {
     timeStamp: 12,
@@ -178,7 +187,7 @@ it('keeps the last center on an empty cancellation and ignores a late release', 
 
 it('does not readmit lifted contacts from a global list until their next start', () => {
   const { onTouchStart, onTouchMove, onTouchEnd } =
-    createTouchHandlers(createGesture())
+    createTouchHandlers(createSession())
   const second = {
     ...touch,
     identifier: 2,
@@ -234,11 +243,7 @@ it('does not readmit lifted contacts from a global list until their next start',
 })
 
 it('respects reset, disable and destruction through the original component callbacks', () => {
-  const phases: string[] = []
-  const gesture = createGesture({
-    onInput: frame => phases.push(frame.type),
-  })
-  const handlers = createTouchHandlers(gesture)
+  const { phases, gesture, handlers } = createTouchHandlerFixture()
 
   handlers.onTouchStart(event)
   gesture.reset()
@@ -260,7 +265,7 @@ it('respects reset, disable and destruction through the original component callb
 })
 
 it('discards late releases after cancellation and reuses the same contact ID', () => {
-  const gesture = createGesture<typeof event>()
+  const gesture = createSession<typeof event>()
   const handlers = createTouchHandlers(gesture)
 
   handlers.onTouchStart(event)
@@ -276,8 +281,8 @@ it('discards late releases after cancellation and reuses the same contact ID', (
 })
 
 it('keeps sibling component handlers isolated when the host reuses identifiers', () => {
-  const a = createGesture()
-  const b = createGesture()
+  const a = createSession()
+  const b = createSession()
   const first = createTouchHandlers(a)
   const second = createTouchHandlers(b)
 
@@ -302,7 +307,7 @@ it('keeps captured samples independent when a host reuses a contact object', () 
     touches: [point],
     changedTouches: [point],
   }
-  const handlers = createTouchHandlers(createGesture())
+  const handlers = createTouchHandlers(createSession())
   const first = handlers.onTouchStart(raw)
 
   point.clientX = 30
@@ -376,7 +381,7 @@ it('keeps the remaining contact when onInput throws after a partial lift', () =>
 it.each(['onTouchEnd', 'onTouchCancel'] as const)(
   'ignores invalid touch samples until %s',
   terminal => {
-    const gesture = createGesture()
+    const gesture = createSession()
     const handlers = createTouchHandlers(gesture)
 
     for (const raw of [
@@ -442,7 +447,7 @@ it.each(['onTouchEnd', 'onTouchCancel'] as const)(
 )
 
 it('checks identifiers before scoping a partial move or release', () => {
-  const gesture = createGesture()
+  const gesture = createSession()
   const handlers = createTouchHandlers(gesture)
   const second = {
     ...touch,

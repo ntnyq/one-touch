@@ -21,6 +21,15 @@ export function createBinding<
 >() {
   return createController<
     TRaw,
-    UseGestureOptions<TRaw, TPlugins> | UseGestureOptions<TRaw>
-  >(options => [...createDefaultPlugins(options), ...(options.plugins ?? [])])
+    UseGestureOptions<TRaw, TPlugins> | UseGestureOptions<TRaw>,
+    TPlugins,
+    true
+  >(
+    options =>
+      createDefaultPlugins<readonly PluginRegistration[]>({
+        ...options,
+        plugins: options.plugins ?? [],
+      }),
+    true,
+  )
 }

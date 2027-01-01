@@ -1,8 +1,8 @@
 export { usePluginGesture } from './controller.ts'
 export { useGesture } from './core.ts'
 export { vGesture } from './directive.ts'
-export type { GestureBinding } from './types.ts'
 export type {
+  GestureBinding,
   PluginGestureOptions,
   UseGestureOptions,
-} from '@one-touch/bindings'
+} from './types.ts'

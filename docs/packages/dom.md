@@ -16,8 +16,8 @@ Invalid pointer coordinates, pressure or pen axes cause starts and moves to be i
 
 Import these names from `@one-touch/dom` or `one-touch/dom`.
 
-- **Functions** `bindGesture`, `bindWheel`, `bindTrackpad`, `bindHover`, `consumeScroll`
-- **Types** `BindGestureOptions`, `GestureTarget`, `HoverSample`, `TrackpadSample`, `WheelSample`, `WheelOptions`
+- **Functions** [`bindGesture`](../api/dom.md#bind-gesture), [`bindWheel`](../api/dom.md#bind-wheel), [`bindTrackpad`](../api/dom.md#bind-trackpad), [`bindHover`](../api/dom.md#bind-hover), [`bindKeyboard`](../api/dom.md#bind-keyboard), [`consumeScroll`](../api/dom.md#consume-scroll), [`createAutoScroll`](../api/dom.md#create-auto-scroll)
+- **Types** [`BindGestureOptions`](../api/dom-types.md#bind-gesture-options), [`GestureTarget`](../api/dom-types.md#gesture-target), [`HoverSample`](../api/dom-types.md#hover-sample), [`TrackpadSample`](../api/dom-types.md#trackpad-sample), [`WheelSample`](../api/dom-types.md#wheel-sample), [`WheelOptions`](../api/dom-types.md#wheel-options), [`AutoScrollOptions`](../api/dom-types.md#auto-scroll-options)
 
 `GestureTarget` describes the element interface. Set `BindGestureOptions.touchAction` to control browser scrolling.
 
@@ -106,3 +106,27 @@ When a bare session rejects a release or cancellation during coordinate mapping,
 Both `bindWheel` and `bindTrackpad` accept a third argument of type `WheelOptions`. Listeners are passive by default. If an existing handler calls `preventDefault`, pass `{ passive: false }` and call `event.preventDefault?.()` only when `event.cancelable === true`.
 
 A mouse drag is canceled on element or window blur, a context menu, or a move whose `buttons` mask reports the primary button released. Capture is released. Missing button data and pen or touch moves do not trigger this check.
+
+## Browser input policy
+
+`pointerTypes` filters devices on press, e.g. `['touch', 'pen']`. Omit for all devices or pass an empty array to disable contact input. Touch Events count as `touch`. `preventClick: true` requires a manager with `pan` and intercepts the next pointer click in capture after `panEnd`. A new press clears the guard. Keyboard clicks remain available. `preventContextMenu: true` prevents the default menu on the surface. Both flags default to false. Pass `signal` to detach with `AbortController.abort()`. An already aborted signal skips installation.
+
+## Input filtering and boundary cancellation
+
+`buttons` accepts a mouse button mask from 0 to 31. Primary is 1 (default), secondary 2, middle 4, back 8 and forward 16. Use 3 for either primary or secondary, or 0 to exclude mice. Use `preventContextMenu: true` for secondary-button drags to keep the browser menu from interrupting them. A move with no allowed button held cancels the session.
+
+`ignore` accepts a CSS selector such as `'button, input'` or a predicate receiving the native event. It skips presses on matching descendants and their children or when the predicate returns `true`. The check runs once per press. Later moves, releases and cancellations from ignored contacts are skipped. `cancelOnLeave` defaults to false. Enable it to cancel the entire session, including pending holds, when a tracked contact moves or lifts outside the target's `getBoundingClientRect()`. Edges are inclusive. The check uses client coordinates before mapping.
+
+Pass the scroll container to `createAutoScroll({ container })`. Call `update({ x, y })` with viewport coordinates during a drag, `stop()` on release or cancellation, and `destroy()` on unmount.
+
+`createAutoScroll` uses both axes by default. Limit it with `axis: 'x'` or `'y'`. The default `threshold` is 60 CSS pixels, capped at half the visible extent. The default `maxSpeed` is 800 CSS pixels per second. Zero disables scrolling. The curve exponent `acceleration` defaults to 2. Holding the pointer still near an edge continues scrolling.
+
+Use synchronous scrolling with nonnegative offsets. List `parents` nearest first to pass unconsumed motion outward per axis. The `onScroll({ x, y })` callback receives the total actual displacement across the chain. Call the sort preset or drop controller’s `refresh()` there. Call `stop()` on release or cancellation and `destroy()` on teardown.
+
+## Keyboard controls
+
+For keyboard dragging, sorting, resizing, focus navigation and announcements see [one-touch/accessibility](./accessibility.md).
+
+Import `bindKeyboard(target, handle)` from `one-touch/dom` to give a focusable control a keyboard alternative to dragging. The handler receives `key` and `repeat`. Return `true` to prevent the default action. Call the returned cleanup on unmount.
+
+Tab, modified shortcuts, composition, editing, descendant events and previously consumed keys pass through. Supply a name, instructions and a visible focus indicator. Use native buttons for activation and announce results with `role="status"`.

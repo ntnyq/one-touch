@@ -1,4 +1,4 @@
-import type { PluginRegistration } from '@one-touch/manager'
+import type { BuiltinOptions } from '@one-touch/plugin'
 import type { BindingSettings } from './types.ts'
 
 /**
@@ -7,12 +7,28 @@ import type { BindingSettings } from './types.ts'
 const FIELD_LIST = Symbol('fields')
 
 /**
+ * Preset fields consumed by createDefaultPlugins. Browser policies and
+ * callback identities are tracked independently by the binding.
+ */
+const BUILTIN_KEYS = new Set<string>([
+  'tap',
+  'doubleTap',
+  'longPress',
+  'pan',
+  'swipe',
+  'pinch',
+  'rotate',
+  'twoFingerPan',
+  'transform',
+] satisfies (keyof BuiltinOptions)[])
+
+/**
  * Sort only fresh key arrays. Keep plugin and composition sequences intact
  * and support hosts without Array.prototype.toSorted.
  * @param source - Settings object owned by the caller.
  * @returns Stable key order for shallow snapshot comparisons.
  */
-function sortedKeys(source: object) {
+function getSortedKeys(source: object) {
   const keys = Object.keys(source)
 
   keys.sort()
@@ -38,16 +54,21 @@ function isPlainObject(value: unknown): value is object {
 
 /**
  * Snapshot plain options without traversing nested application data.
+ * @param tap - Compare the pair limits of an explicit tap registration by value.
  * @param object - One recognizer's options.
  * @returns Ordered field names and values.
  */
-function collectFields(object: object) {
+function collectFields(object: object, tap = false) {
   const values: unknown[] = []
 
-  for (const field of sortedKeys(object)) {
+  for (const field of getSortedKeys(object)) {
     const value: unknown = Reflect.get(object, field)
 
-    if (value !== undefined) {
+    if (tap && field === 'doubleTap' && isPlainObject(value)) {
+      const limits = collectFields(value)
+
+      values.push(field, FIELD_LIST, limits.length, ...limits)
+    } else if (value !== undefined) {
       values.push(field, value)
     }
   }
@@ -56,39 +77,22 @@ function collectFields(object: object) {
 }
 
 /**
- * Forward the registered fields without installing render-time callbacks.
- * @param options - Props passed by a framework adapter.
- * @param plugins - Preset and additional registrations.
- * @returns Plugin configuration keyed by registration name.
- */
-export function getPluginOptions(
-  options: object,
-  plugins: readonly PluginRegistration[],
-): Record<string, unknown> {
-  return Object.fromEntries(
-    plugins
-      .filter(({ name }) => Object.hasOwn(options, name))
-      .map(({ name }) => [name, Reflect.get(options, name) as unknown]),
-  )
-}
-
-/**
  * Compare plain options by field and other plugin objects by reference.
- * @param source - Top-level gesture settings.
- * @param names - Registered plugins whose options may have any value.
+ * @param source - Settings keyed by plugin name.
+ * @param keys - Preset shortcut keys or own keys from the override map.
  * @returns Comparable keys and values without callback identities.
  */
-function createSnapshot(source: object, names: ReadonlySet<string>) {
+function createSnapshot(source: object, keys: readonly string[]) {
   const values: unknown[] = []
 
-  for (const key of sortedKeys(source)) {
+  for (const key of keys) {
     const value: unknown = Reflect.get(source, key)
 
     if (isPlainObject(value)) {
-      const entries = collectFields(value)
+      const entries = collectFields(value, key === 'tap')
 
       values.push(key, FIELD_LIST, entries.length, ...entries)
-    } else if (names.has(key)) {
+    } else {
       values.push(key, value)
     }
   }
@@ -97,17 +101,48 @@ function createSnapshot(source: object, names: ReadonlySet<string>) {
 }
 
 /**
+ * Track additions on reactive hosts while ignoring inherited configuration.
+ * @param source - Current binding options.
+ * @returns The caller's own settings map or an empty map when omitted.
+ */
+function getPluginSettings<TRaw>(source: BindingSettings<TRaw>) {
+  const settings: unknown =
+    'options' in source && Object.hasOwn(source, 'options')
+      ? source.options
+      : undefined
+
+  if (settings === undefined) {
+    return {}
+  }
+
+  if (
+    settings === null
+    || typeof settings !== 'object'
+    || Array.isArray(settings)
+  ) {
+    throw new TypeError('Expected a plugin settings map')
+  }
+
+  return settings
+}
+
+/**
  * Capture thresholds and rules independently of callback identities.
  * @param options - Current component props.
- * @returns Comparable values. Plugin definitions are compared by identity.
+ * @param preset - Include shortcuts only for bindings using the default preset.
+ * @returns The inspected settings and comparison snapshot for the same update.
  */
-export function collectSettings<TRaw>(options: BindingSettings<TRaw>) {
-  const { plugins, rules, clock, trace, ...preset } = options
-  const names = new Set(plugins?.map(plugin => plugin.name))
+export function collectSettings<TRaw>(
+  options: BindingSettings<TRaw>,
+  preset: boolean,
+) {
+  const { plugins, rules, clock, trace, lifecycleNow } = options
+  const settings = getPluginSettings(options)
   const values: unknown[] = [
     options.mapPoint,
     clock,
     !!trace,
+    lifecycleNow,
     ...(plugins ?? []),
   ]
 
@@ -115,5 +150,21 @@ export function collectSettings<TRaw>(options: BindingSettings<TRaw>) {
     values.push(rule.mode, rule.names.length, ...rule.names)
   }
 
-  return [...values, ...createSnapshot(preset, names)]
+  // Enumerating own keys lets reactive hosts track added and removed shortcuts.
+  const shortcuts = preset
+    ? createSnapshot(
+        options,
+        getSortedKeys(options).filter(key => BUILTIN_KEYS.has(key)),
+      )
+    : []
+
+  return {
+    settings,
+    snapshot: [
+      ...values,
+      shortcuts.length,
+      ...shortcuts,
+      ...createSnapshot(settings, getSortedKeys(settings)),
+    ],
+  }
 }

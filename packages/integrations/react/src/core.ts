@@ -18,8 +18,33 @@ import { useController } from './controller.ts'
 export function useGesture<
   TRaw = unknown,
   const TPlugins extends readonly PluginRegistration[] = readonly [],
->(options: UseGestureOptions<TRaw, TPlugins>): GestureBinding<TRaw>
+>(options: UseGestureOptions<TRaw, TPlugins>): GestureBinding<TRaw, TPlugins>
+/**
+ * Create a session with the default recognizers and no initial callbacks.
+ * @template TRaw - Native event retained on input frames.
+ * @returns Session controls, component handlers and a browser callback ref.
+ * @example
+ * ```typescript
+ * import { useGesture } from 'one-touch/react'
+ * function useSurface() {
+ *   const { ref } = useGesture()
+ *   return ref
+ * }
+ * ```
+ */
 export function useGesture<TRaw = unknown>(): GestureBinding<TRaw>
+/**
+ * Keep one binding for the lifetime of the component.
+ * @param options - Current settings and callbacks, defaulting to the built-in preset.
+ * @returns The binding managed by React.
+ * @example
+ * ```typescript
+ * import { useGesture } from 'one-touch/react'
+ * function useTap() {
+ *   return useGesture({ onTap: console.log })
+ * }
+ * ```
+ */
 export function useGesture<
   TRaw,
   TPlugins extends readonly PluginRegistration[],

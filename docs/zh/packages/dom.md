@@ -16,8 +16,8 @@
 
 以下成员可从 `@one-touch/dom` 或 `one-touch/dom` 导入。
 
-- **函数** `bindGesture`、`bindWheel`、`bindTrackpad`、`bindHover`、`consumeScroll`
-- **类型** `BindGestureOptions`、`GestureTarget`、`HoverSample`、`TrackpadSample`、`WheelSample`、`WheelOptions`
+- **函数** [`bindGesture`](../api/dom.md#bind-gesture)、[`bindWheel`](../api/dom.md#bind-wheel)、[`bindTrackpad`](../api/dom.md#bind-trackpad)、[`bindHover`](../api/dom.md#bind-hover)、[`bindKeyboard`](../api/dom.md#bind-keyboard)、[`consumeScroll`](../api/dom.md#consume-scroll)、[`createAutoScroll`](../api/dom.md#create-auto-scroll)
+- **类型** [`BindGestureOptions`](../api/dom-types.md#bind-gesture-options)、[`GestureTarget`](../api/dom-types.md#gesture-target)、[`HoverSample`](../api/dom-types.md#hover-sample)、[`TrackpadSample`](../api/dom-types.md#trackpad-sample)、[`WheelSample`](../api/dom-types.md#wheel-sample)、[`WheelOptions`](../api/dom-types.md#wheel-options)、[`AutoScrollOptions`](../api/dom-types.md#auto-scroll-options)
 
 `GestureTarget` 描述目标元素接口。通过 `BindGestureOptions.touchAction` 设置浏览器滚动策略。
 
@@ -106,3 +106,27 @@ export function mountDesktop(surface: HTMLElement) {
 `bindWheel` 和 `bindTrackpad` 的第三个参数为 `WheelOptions`，默认使用被动监听。已有回调若需阻止滚动，升级时传入 `{ passive: false }`，并且仅在 `event.cancelable === true` 时调用 `event.preventDefault?.()`。
 
 鼠标拖动期间，元素或窗口失焦、打开上下文菜单，或移动事件的 `buttons` 明确显示主键已松开时，绑定器取消会话并释放捕获。缺少 `buttons` 时跳过按键判断，触控笔和触摸输入也跳过该判断。
+
+## 浏览器输入策略
+
+`pointerTypes` 按按下时的设备类型过滤，例如 `['touch', 'pen']`。省略时接受所有设备，空数组禁用触点输入。Touch Events 回退按 `touch` 处理。`preventClick: true` 需要注册了 `pan` 的管理器，在 `panEnd` 后捕获并拦截下一次指针点击。新按下会清除拦截标记，键盘点击保留。`preventContextMenu: true` 阻止目标上的默认菜单。两项默认关闭。传入 `signal` 后，调用 `AbortController.abort()` 会解绑；已中止的信号跳过绑定。
+
+## 输入过滤与移出取消
+
+`buttons` 是允许的鼠标按键位掩码，范围为 0 到 31。主键为 1（默认），次键为 2，中键为 4，后退和前进键分别为 8 和 16。设为 3 可接受主键或次键，0 禁用鼠标。使用次键拖动时，设置 `preventContextMenu: true` 避免浏览器菜单中断拖动。移动时允许的按键全部松开会取消会话。
+
+`ignore` 接受 CSS 选择器（例如 `'button, input'`）或接收原始事件的判断函数。仅在按下时检查。目标匹配选择器或判断函数返回 `true` 时，忽略该触点及其后续的移动、抬起和取消。`cancelOnLeave` 默认关闭。开启后，移动或抬起时任一参与触点超出目标的 `getBoundingClientRect()` 会取消整个会话，包括待触发的长按。边界上的点仍有效，检查使用坐标映射前的浏览器坐标。
+
+将滚动容器传入 `createAutoScroll({ container })`。拖动时调用 `update({ x, y })` 传入视口坐标，松手或取消时调用 `stop()`，卸载时调用 `destroy()`。
+
+`createAutoScroll` 默认同时处理两轴，设置 `axis` 为 `'x'` 或 `'y'` 可限制方向。`threshold` 默认 60 CSS 像素，最多占可见长度的一半。`maxSpeed` 默认每秒 800 CSS 像素，设为 0 时停止滚动。`acceleration` 是速度曲线指数，默认 2。指针停在边缘仍可滚动。
+
+使用同步滚动、偏移非负的容器。按从近到远的顺序传入 `parents`，内层到达边界后逐轴移交剩余位移。`onScroll({ x, y })` 接收各层实际滚动量之和。在回调中调用排序预设或拖放控制器的 `refresh()`。拖动结束和取消时调用 `stop()`，卸载时调用 `destroy()`。
+
+## 键盘操作
+
+键盘拖动、排序、调整尺寸、焦点导航和状态播报见 [one-touch/accessibility](./accessibility.md)。
+
+从 `one-touch/dom` 导入 `bindKeyboard(target, handle)`，为可聚焦控件提供拖动的键盘替代操作。回调接收 `key` 和 `repeat`，返回 `true` 时阻止默认行为。卸载时调用返回的解绑函数。
+
+保留 Tab、带修饰键的快捷键、输入法组合输入、表单编辑、子元素和已处理的事件。为控件提供可访问名称、操作说明和可见焦点。使用原生按钮处理激活，通过 `role="status"` 播报操作结果。

@@ -1,4 +1,4 @@
-import { createGesture } from '@one-touch/core'
+import { createSession } from '@one-touch/core'
 import type { TouchEventLike } from '@one-touch/core'
 import { it, expect, vi } from 'vitest'
 import { bindMiniGame } from '../src/index.ts'
@@ -64,11 +64,11 @@ const event = {
 it('removes only its own listeners and discards queued events after unbinding', () => {
   const { target, start, move, end, cancel } = createGame()
   const calls: string[] = []
-  const gesture = createGesture({
+  const gesture = createSession({
     onInput: frame => calls.push(frame.type),
   })
   const stop = bindMiniGame(target, gesture)
-  const other = createGesture()
+  const other = createSession()
   const finish = bindMiniGame(target, other)
   const [queued] = start.listeners
 
@@ -109,13 +109,13 @@ it('rolls back previous subscriptions when registration fails', () => {
   end.add.mockImplementation(() => {
     throw error
   })
-  expect(() => bindMiniGame(target, createGesture())).toThrow(error)
+  expect(() => bindMiniGame(target, createSession())).toThrow(error)
   expect(start.listeners.size + move.listeners.size).toBe(0)
 })
 
 it('cancels and finishes cleanup even if a removal throws', () => {
   const { target, start, cancel } = createGame()
-  const gesture = createGesture()
+  const gesture = createSession()
   const stop = bindMiniGame(target, gesture)
 
   start.send(event)
@@ -130,7 +130,7 @@ it('cancels and finishes cleanup even if a removal throws', () => {
 
 it('reserves each game and session pair only until cleanup or rollback', () => {
   const { target, start, end } = createGame()
-  const gesture = createGesture()
+  const gesture = createSession()
   const error = new Error('host')
 
   end.add.mockImplementationOnce(listener => {

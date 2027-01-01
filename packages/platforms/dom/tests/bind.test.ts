@@ -1,6 +1,6 @@
 import type { Point } from '@one-touch/core'
-import { createGesture } from '@one-touch/core'
-import { createGesture as preset } from 'one-touch'
+import { createSession } from '@one-touch/core'
+import { createGesture } from 'one-touch'
 import { expect, it, vi } from 'vitest'
 import {
   bindTrackpad,
@@ -46,7 +46,7 @@ function createElement(supportsPointerEvents = true) {
 
 it('uses one input family, ignores hover and secondary buttons and restores CSS once', () => {
   const target = createElement()
-  const gesture = createGesture()
+  const gesture = createSession()
   const unbind = bindGesture(target, gesture, {
     touchAction: 'none',
   })
@@ -74,7 +74,7 @@ it.each(['pointercancel', 'lostpointercapture'])(
   name => {
     const target = createElement()
     const frames: string[] = []
-    const gesture = createGesture({
+    const gesture = createSession({
       onInput: frame => frames.push(frame.type),
     })
     const unbind = bindGesture(target, gesture)
@@ -101,7 +101,7 @@ it('survives capture errors and drops stale pointers after disable or reset', ()
   target.releasePointerCapture.mockImplementation(() => {
     throw new Error('retired')
   })
-  const gesture = createGesture()
+  const gesture = createSession()
   const unbind = bindGesture(target, gesture)
 
   target.emit('pointerdown')
@@ -119,7 +119,7 @@ it('survives capture errors and drops stale pointers after disable or reset', ()
 
 it('accepts TouchList objects and releases touch listeners', () => {
   const target = createElement(false)
-  const gesture = createGesture()
+  const gesture = createSession()
   const unbind = bindGesture(target, gesture)
   const touch = {
     identifier: 1,
@@ -157,7 +157,7 @@ it('tracks only active pointers without capture support and ignores duplicate do
     ...withoutCapture
   } = target
   const phases: string[] = []
-  const gesture = createGesture({
+  const gesture = createSession({
     onInput: frame => phases.push(frame.type),
   })
   const unbind = bindGesture(withoutCapture, gesture)
@@ -227,7 +227,7 @@ it.each(['pointercancel', 'lostpointercapture'])(
   name => {
     const target = createElement()
     const phases: string[] = []
-    const gesture = createGesture({
+    const gesture = createSession({
       onInput: frame => phases.push(frame.type),
     })
     const unbind = bindGesture(target, gesture)
@@ -252,7 +252,7 @@ it.each(['pointercancel', 'lostpointercapture'])(
 it('unbinds silently and leaves a later binding intact when old cleanup runs again', () => {
   const target = createElement()
   const phases: string[] = []
-  const gesture = createGesture({
+  const gesture = createSession({
     onInput: frame => phases.push(frame.type),
   })
   const first = bindGesture(target, gesture)
@@ -283,7 +283,7 @@ it('unbinds silently and leaves a later binding intact when old cleanup runs aga
 
 it('filters page-wide touches and ignores incomplete fallback events', () => {
   const target = createElement(false)
-  const gesture = createGesture()
+  const gesture = createSession()
   const unbind = bindGesture(target, gesture)
   const local = {
     identifier: 0,
@@ -347,7 +347,7 @@ it('filters page-wide touches and ignores incomplete fallback events', () => {
 it('can unbind synchronously from a start callback without delivering further input', () => {
   const target = createElement()
   const phases: string[] = []
-  const gesture = createGesture({
+  const gesture = createSession({
     onInput(frame) {
       phases.push(frame.type)
       unbind()
@@ -370,7 +370,7 @@ it('can unbind synchronously from a start callback without delivering further in
 it('removes only the listeners installed by the binding', () => {
   const target = new EventTarget()
   const unrelated = vi.fn<(event: Event) => void>()
-  const gesture = createGesture()
+  const gesture = createSession()
   const surface = Object.assign(target, {
     onpointerdown: null,
     style: {
@@ -401,7 +401,7 @@ it('removes only the listeners installed by the binding', () => {
 it('allows a new binding after an interrupted drag without replaying the old release', () => {
   const target = createElement()
   const log: string[] = []
-  const gesture = createGesture({
+  const gesture = createSession({
     onInput: frame => log.push(frame.type),
   })
   const detach = bindGesture(target, gesture)
@@ -423,7 +423,7 @@ it('restores browser state even if a plugin reset fails during unmount', () => {
   const detach = bindGesture(
     target,
     {
-      ...createGesture(),
+      ...createSession(),
       reset() {
         throw error
       },
@@ -444,7 +444,7 @@ it('captures pointer pressure and the final coordinates at equal timestamps', ()
   const frames: unknown[] = []
   const release = bindGesture(
     target,
-    createGesture({
+    createSession({
       onInput({ timeStamp, changedPoints }) {
         return frames.push([timeStamp, changedPoints])
       },
@@ -510,7 +510,7 @@ it.each([
 
 it('keeps stationary pointers in viewport units until each feed', () => {
   const target = createElement()
-  const gesture = createGesture({
+  const gesture = createSession({
     mapPoint({ x, y }) {
       return {
         x: x * 2,
@@ -556,7 +556,7 @@ it('retains pen orientation through mapping and release without tagging other po
     ...pen,
   }
   const input = vi.fn<(event: unknown) => void>()
-  const gesture = createGesture({
+  const gesture = createSession({
     onInput: input,
     mapPoint(point) {
       return {
@@ -676,7 +676,7 @@ it('releases before propagating a pan error and accepts the same id again', () =
   const error = new RangeError('application')
   const tap = vi.fn<() => void>()
   const cancel = vi.fn<() => void>()
-  const gesture = preset({
+  const gesture = createGesture({
     onPan() {
       throw error
     },
@@ -717,12 +717,12 @@ it.each([true, false])(
   pointer => {
     const target = createElement(pointer)
     const phases: string[] = []
-    const gesture = createGesture({
+    const gesture = createSession({
       onInput: frame => phases.push(frame.type),
     })
     const unbind = bindGesture(target, gesture)
 
-    malformedRelease(target, pointer)
+    dispatchMalformedRelease(target, pointer)
     expect(target.releasePointerCapture).toHaveBeenCalledTimes(Number(pointer))
     expect(phases).toStrictEqual(['start', 'cancel'])
     expect(gesture.getState()).toBeUndefined()
@@ -730,7 +730,7 @@ it.each([true, false])(
   },
 )
 
-function malformedRelease(
+function dispatchMalformedRelease(
   target: ReturnType<typeof createElement>,
   pointer: boolean,
 ) {
@@ -774,13 +774,13 @@ it.each([
   'restores explicit policies when removing binding %i first',
   (first, last, expected) => {
     const target = createElement()
-    const a = bindGesture(target, createGesture(), {
+    const a = bindGesture(target, createSession(), {
       touchAction: 'pan-y',
     })
-    const b = bindGesture(target, createGesture(), {
+    const b = bindGesture(target, createSession(), {
       touchAction: 'none',
     })
-    const implicit = bindGesture(target, createGesture())
+    const implicit = bindGesture(target, createSession())
     const cleanup = [a, b] as const
 
     cleanup[first]()
@@ -789,7 +789,7 @@ it.each([
     cleanup[last]()
     expect(target.style.touchAction).toBe('auto')
     implicit()
-    const remove = bindGesture(target, createGesture(), {
+    const remove = bindGesture(target, createSession(), {
       touchAction: 'none',
     })
 
@@ -804,7 +804,7 @@ it.each(['destroy', 'reset', 'disable'] as const)(
   operation => {
     const target = createElement()
     const onInput = vi.fn<() => void>()
-    const gesture = createGesture({
+    const gesture = createSession({
       onInput,
     })
 
@@ -824,7 +824,7 @@ it('retains a bare session and its capture after an input callback fails', () =>
   const onInput = vi.fn<() => void>().mockImplementationOnce(() => {
     throw new Error('input')
   })
-  const gesture = createGesture({
+  const gesture = createSession({
     onInput,
   })
   const unbind = bindGesture(target, gesture)
@@ -842,7 +842,7 @@ it('cancels a pinch once on a single pointer interruption', () => {
   const onPinchCancel = vi.fn<() => void>()
   const onPinchEnd = vi.fn<() => void>()
   const onTap = vi.fn<() => void>()
-  const gesture = preset({
+  const gesture = createGesture({
     onPinchCancel,
     onPinchEnd,
     onTap,
@@ -887,7 +887,7 @@ it.each(['blur', 'contextmenu', 'window', 'buttons'] as const)(
       },
     }
     const frames: string[] = []
-    const gesture = createGesture({
+    const gesture = createSession({
       onInput: frame => frames.push(frame.type),
     })
     const stop = bindGesture(target, gesture)
@@ -924,7 +924,7 @@ it.each([
   ['mouse', 3],
 ] as const)('keeps %s input with buttons %i', (pointerType, buttons) => {
   const target = createElement()
-  const gesture = createGesture()
+  const gesture = createSession()
   const stop = bindGesture(target, gesture)
   const event = {
     pointerType,
@@ -985,12 +985,12 @@ it.each([
   expect(target.listeners.size).toBe(0)
 })
 
-function rejectedRelease(name: string) {
+function verifyRejectedRelease(name: string) {
   const pointer = name.startsWith('pointer')
   const target = createElement(pointer)
   const failure = new RangeError('projection failed')
   const mapPoint = vi.fn<(point: Point) => Point>(point => point)
-  const gesture = createGesture({
+  const gesture = createSession({
     mapPoint,
   })
   const detach = bindGesture(target, gesture)
@@ -1000,7 +1000,7 @@ function rejectedRelease(name: string) {
     clientY: 4,
   }
 
-  function send(phase: string) {
+  function dispatchInputPhase(phase: string) {
     if (pointer) {
       target.emit(phase)
     } else {
@@ -1015,7 +1015,7 @@ function rejectedRelease(name: string) {
   const start = pointer ? 'pointerdown' : 'touchstart'
 
   return {
-    send,
+    dispatchInputPhase,
     start,
     target,
     gesture,
@@ -1030,7 +1030,7 @@ it.each(['pointerup', 'pointercancel', 'touchend', 'touchcancel'])(
   'discards a rejected %s without losing the mapping error',
   name => {
     const {
-      send,
+      dispatchInputPhase,
       start,
       target,
       gesture,
@@ -1038,19 +1038,19 @@ it.each(['pointerup', 'pointercancel', 'touchend', 'touchcancel'])(
       detach,
       releases,
       mapPoint,
-    } = rejectedRelease(name)
+    } = verifyRejectedRelease(name)
 
-    send(start)
+    dispatchInputPhase(start)
     expect(gesture.getState()).toBeDefined()
     mapPoint.mockImplementationOnce(() => {
       throw failure
     })
-    expect(() => send(name)).toThrow(
+    expect(() => dispatchInputPhase(name)).toThrow(
       expect.toSatisfy(error => error === failure),
     )
     expect(gesture.getState()).toBeUndefined()
     expect(target.releasePointerCapture).toHaveBeenCalledTimes(releases)
-    send(start)
+    dispatchInputPhase(start)
     expect(gesture.getState()?.isFirst).toBe(true)
     detach()
   },
@@ -1059,7 +1059,7 @@ it.each(['pointerup', 'pointercancel', 'touchend', 'touchcancel'])(
 it('keeps the surviving pointer when a partial release callback throws', () => {
   const target = createElement()
   const onInput = vi.fn<() => void>()
-  const gesture = createGesture({
+  const gesture = createSession({
     onInput,
   })
   const detach = bindGesture(target, gesture)
@@ -1078,7 +1078,7 @@ it('keeps the surviving pointer when a partial release callback throws', () => {
   detach()
 })
 
-function failOn(name: string, expected: string, error: Error) {
+function throwOnMatchingEvent(name: string, expected: string, error: Error) {
   if (name === expected) {
     throw error
   }
@@ -1091,7 +1091,7 @@ it('rolls back element and window registrations without resetting the caller', (
       defaultView: host,
     },
   })
-  const session = createGesture()
+  const session = createSession()
   const reset = vi.spyOn(session, 'reset')
   const failure = new Error('add')
   const add = target.addEventListener
@@ -1099,7 +1099,7 @@ it('rolls back element and window registrations without resetting the caller', (
   vi.spyOn(target, 'addEventListener').mockImplementation((name, listener) => {
     const value = add(name, listener)
 
-    failOn(name, 'pointermove', failure)
+    throwOnMatchingEvent(name, 'pointermove', failure)
 
     return value
   })
@@ -1116,7 +1116,7 @@ it('rolls back element and window registrations without resetting the caller', (
 
 it('finishes unbinding after a removal fails and ignores stale input', () => {
   const target = createElement()
-  const session = createGesture()
+  const session = createSession()
   const reset = vi.spyOn(session, 'reset')
   const stop = bindGesture(target, session, {
     touchAction: 'none',
@@ -1127,7 +1127,7 @@ it('finishes unbinding after a removal fails and ignores stale input', () => {
 
   vi.spyOn(target, 'removeEventListener').mockImplementation(
     (name, listener) => {
-      failOn(name, 'pointerdown', new Error('remove'))
+      throwOnMatchingEvent(name, 'pointerdown', new Error('remove'))
 
       remove(name, listener)
     },
@@ -1148,7 +1148,7 @@ it('preserves registration errors during hover rollback and disables retained li
   const add = target.addEventListener
 
   vi.spyOn(target, 'addEventListener').mockImplementation((name, handler) => {
-    failOn(name, 'pointerleave', new Error('add'))
+    throwOnMatchingEvent(name, 'pointerleave', new Error('add'))
 
     return add(name, handler)
   })
@@ -1229,7 +1229,7 @@ it.each(['pressure', 'tiltX', 'tiltY', 'twist', 'tangentialPressure'])(
   'ignores invalid pen %s until release',
   field => {
     const target = createElement()
-    const gesture = createGesture()
+    const gesture = createSession()
     const stop = bindGesture(target, gesture)
     const point = {
       pointerId: 1,
@@ -1260,7 +1260,7 @@ it.each(['pressure', 'tiltX', 'tiltY', 'twist', 'tangentialPressure'])(
 
 it('ignores broken touch lists until a terminal sample', () => {
   const target = createElement(false)
-  const session = createGesture()
+  const session = createSession()
   const stop = bindGesture(target, session)
   const touches = [
     {
@@ -1296,7 +1296,7 @@ it('ignores broken touch lists until a terminal sample', () => {
 
 it('rejects duplicate pairs before changing listeners or touch action and permits rebinding', () => {
   const target = createElement()
-  const session = createGesture()
+  const session = createSession()
   const stop = bindGesture(target, session, {
     touchAction: 'none',
   })
@@ -1321,7 +1321,7 @@ it('rejects duplicate pairs before changing listeners or touch action and permit
 
 it('releases the binding reservation after registration or teardown fails', () => {
   const target = createElement()
-  const session = createGesture()
+  const session = createSession()
   const error = new Error('host')
 
   vi.spyOn(target, 'addEventListener').mockImplementationOnce(() => {
@@ -1335,4 +1335,281 @@ it('releases the binding reservation after registration or teardown fails', () =
   })
   expect(stop).toThrow(error)
   bindGesture(target, session)()
+})
+
+it('filters starts, suppresses only a pointer click after pan and detaches on abort', () => {
+  const target = createElement()
+  const gesture = createGesture()
+  const controller = new AbortController()
+  const unbind = bindGesture(target, gesture, {
+    pointerTypes: ['pen'],
+    preventClick: true,
+    preventContextMenu: true,
+    signal: controller.signal,
+  })
+
+  target.emit('pointerdown')
+  expect(gesture.getState()).toBeUndefined()
+
+  for (const [name, x] of [
+    ['pointerdown', 0],
+    ['pointermove', 10],
+    ['pointerup', 20],
+  ] as const) {
+    target.listeners.get(name)?.({
+      pointerId: 1,
+      pointerType: 'pen',
+      clientX: x,
+      clientY: 0,
+      timeStamp: x,
+    })
+  }
+
+  const preventDefault = vi.fn<() => void>()
+  const stopImmediatePropagation = vi.fn<() => void>()
+
+  for (const detail of [0, 1, 1]) {
+    target.listeners.get('click')?.({
+      detail,
+      preventDefault,
+      stopImmediatePropagation,
+    })
+  }
+
+  expect(stopImmediatePropagation).toHaveBeenCalledTimes(1)
+  target.listeners.get('contextmenu')?.({
+    preventDefault,
+  })
+  expect(preventDefault).toHaveBeenCalledTimes(2)
+  controller.abort()
+  unbind()
+  bindGesture(target, gesture, {
+    signal: controller.signal,
+  })
+  expect(target.listeners.size).toBe(0)
+  gesture.destroy()
+})
+
+it('honors touch filters in the fallback and rolls back invalid pan subscriptions', () => {
+  const target = createElement(false)
+  const gesture = createSession()
+  const stop = bindGesture(target, gesture, {
+    pointerTypes: ['pen'],
+  })
+
+  expect(target.listeners.has('touchstart')).toBe(false)
+  stop()
+  expect(() =>
+    bindGesture(target, gesture, {
+      preventClick: true,
+      touchAction: 'none',
+    }),
+  ).toThrow(TypeError)
+  expect(target.style.touchAction).toBe('auto')
+  expect(target.listeners.size).toBe(0)
+})
+
+it('admits secondary mouse presses and cancels on loss of the selected button', () => {
+  const target = createElement()
+  const gesture = createSession()
+  const stop = bindGesture(target, gesture, {
+    buttons: 2,
+  })
+
+  target.emit('pointerdown')
+  expect(gesture.getState()).toBeUndefined()
+  target.emit('pointerdown', 1, 2)
+  const dispatchMouseMove = (buttons: number) =>
+    target.listeners.get('pointermove')?.({
+      pointerId: 1,
+      pointerType: 'mouse',
+      clientX: 4,
+      clientY: 5,
+      timeStamp: 10,
+      buttons,
+    })
+
+  dispatchMouseMove(2)
+  expect(gesture.getState()?.center.x).toBe(4)
+  dispatchMouseMove(1)
+  expect(gesture.getState()).toBeUndefined()
+  expect(target.releasePointerCapture).toHaveBeenCalledExactlyOnceWith(1)
+  stop()
+})
+
+it('ignores nested controls only at press and cancels a captured drag beyond the rectangle', () => {
+  const target = {
+    ...createElement(),
+    getBoundingClientRect() {
+      return {
+        left: 0,
+        right: 100,
+        top: 0,
+        bottom: 50,
+      }
+    },
+  }
+  const onPanCancel = vi.fn<() => void>()
+  const gesture = createGesture({
+    onPanCancel,
+  })
+  const stop = bindGesture(target, gesture, {
+    ignore: 'button',
+    cancelOnLeave: true,
+  })
+  const child = {
+    matches: () => false,
+    parentElement: {
+      matches: (selector: string) => selector === 'button',
+      parentElement: target,
+    },
+  }
+  const dispatchPointerEvent = (name: string, x: number, source: unknown) =>
+    target.listeners.get(name)?.({
+      target: source,
+      pointerId: 1,
+      pointerType: 'touch',
+      clientX: x,
+      clientY: 10,
+      timeStamp: x,
+    })
+
+  dispatchPointerEvent('pointerdown', 1, child)
+  expect(gesture.getState()).toBeUndefined()
+  dispatchPointerEvent('pointerdown', 2, target)
+  dispatchPointerEvent('pointermove', 100, child)
+  expect(gesture.getState()?.center.x).toBe(100)
+  dispatchPointerEvent('pointermove', 101, child)
+  expect(onPanCancel).toHaveBeenCalledOnce()
+  expect(gesture.getState()).toBeUndefined()
+  stop()
+  gesture.destroy()
+})
+
+it('filters touch starts and checks the final client coordinates before mapping', () => {
+  const target = {
+    ...createElement(false),
+    getBoundingClientRect() {
+      return {
+        left: 0,
+        right: 100,
+        top: 0,
+        bottom: 50,
+      }
+    },
+  }
+  const onTap = vi.fn<() => void>()
+  const gesture = createGesture({
+    mapPoint() {
+      return {
+        x: 1,
+        y: 1,
+      }
+    },
+    onTap,
+  })
+  const point = {
+    identifier: 1,
+    clientX: 40,
+    clientY: 10,
+  }
+  const start = {
+    touches: [point],
+    changedTouches: [point],
+    timeStamp: 0,
+  }
+  const stop = bindGesture(target, gesture, {
+    ignore: event => event === start,
+    cancelOnLeave: true,
+  })
+
+  target.listeners.get('touchstart')?.(start)
+  expect(gesture.getState()).toBeUndefined()
+  target.listeners.get('touchstart')?.({
+    ...start,
+  })
+  expect(gesture.getState()).toBeDefined()
+  target.listeners.get('touchend')?.({
+    touches: [],
+    changedTouches: [
+      {
+        ...point,
+        clientX: 101,
+      },
+    ],
+    timeStamp: 50,
+  })
+  expect(onTap).not.toHaveBeenCalled()
+  expect(gesture.getState()).toBeUndefined()
+  stop()
+  gesture.destroy()
+})
+
+it('rejects invalid filters before acquiring a binding', () => {
+  const target = createElement()
+  const gesture = createSession()
+
+  expect(() =>
+    bindGesture(target, gesture, {
+      buttons: 32,
+    }),
+  ).toThrow(RangeError)
+  expect(() =>
+    bindGesture(target, gesture, {
+      cancelOnLeave: true,
+    }),
+  ).toThrow(TypeError)
+  expect(target.listeners.size).toBe(0)
+})
+
+it('ignores changes to excluded contacts during a valid touch session', () => {
+  const target = createElement(false)
+  const tap = vi.fn<() => void>()
+  const changes: number[][] = []
+  const gesture = createGesture({
+    onTap: tap,
+    onInput: frame => changes.push(frame.changedPoints.map(point => point.id)),
+  })
+  const active = {
+    identifier: 1,
+    clientX: 2,
+    clientY: 4,
+  }
+  const ignored = {
+    ...active,
+    identifier: 2,
+  }
+  const foreign = {
+    timeStamp: 10,
+    touches: [active, ignored],
+    changedTouches: [ignored],
+  }
+  const unbind = bindGesture(target, gesture, {
+    ignore: event => event === foreign,
+  })
+
+  target.listeners.get('touchstart')?.({
+    timeStamp: 0,
+    touches: [active],
+    changedTouches: [active],
+  })
+  target.listeners.get('touchstart')?.(foreign)
+  target.listeners.get('touchmove')?.(foreign)
+  target.listeners.get('touchmove')?.({
+    ...foreign,
+    changedTouches: [active, ignored],
+  })
+  target.listeners.get('touchcancel')?.({
+    ...foreign,
+    touches: [active],
+  })
+  target.listeners.get('touchend')?.({
+    timeStamp: 30,
+    touches: [],
+    changedTouches: [active],
+  })
+  expect(changes).toStrictEqual([[1], [1], [1]])
+  expect(tap).toHaveBeenCalledOnce()
+  unbind()
+  gesture.destroy()
 })

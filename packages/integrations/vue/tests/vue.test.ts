@@ -16,13 +16,28 @@ import {
   withDirectives,
 } from 'vue'
 import type { VNodeRef } from 'vue'
+import type { PluginGestureOptions, UseGestureOptions } from '../src/index.ts'
 import { usePluginGesture, useGesture, vGesture } from '../src/index.ts'
 
-function tap(element: HTMLElement) {
+function tapElement(element: HTMLElement) {
   const driver = createDOMDriver(element)
 
   driver.tap()
   driver.destroy()
+}
+
+async function expectUpdatedLongPressDelay(
+  driver: ReturnType<typeof createDOMDriver>,
+  onLongPress: () => void,
+) {
+  await nextTick()
+  expect(driver.clock.getPendingCount()).toBe(0)
+  driver.release()
+  driver.press()
+  driver.advance(199)
+  expect(onLongPress).not.toHaveBeenCalled()
+  driver.advance(1)
+  expect(onLongPress).toHaveBeenCalledOnce()
 }
 
 it('follows element refs and disposes a scoped composable', async () => {
@@ -33,22 +48,20 @@ it('follows element refs and disposes a scoped composable', async () => {
   const calls = vi.fn<() => void>()
 
   scope.run(() =>
-    useGesture(
-      {
-        onTap: calls,
-        touchAction: 'none',
-      },
+    useGesture({
       target,
-    ),
+      onTap: calls,
+      touchAction: 'none',
+    }),
   )
-  tap(a)
+  tapElement(a)
   target.value = b
   await nextTick()
-  tap(a)
-  tap(b)
+  tapElement(a)
+  tapElement(b)
   expect(calls).toHaveBeenCalledTimes(2)
   scope.stop()
-  tap(b)
+  tapElement(b)
   expect(calls).toHaveBeenCalledTimes(2)
 })
 
@@ -96,32 +109,36 @@ it('updates directive callbacks without interrupting a contact and isolates sibl
   driver.press()
   label.value = 'new'
   await nextTick()
-  tap(b)
+  tapElement(b)
   driver.release()
   driver.destroy()
   expect(log).toStrictEqual(['new2', 'new1'])
   app.unmount()
   expect(a.style.touchAction).toBe('auto')
-  tap(a)
+  tapElement(a)
   expect(log).toHaveLength(2)
 })
 
 it('uses the latest getter and stops pending holds on component unmount', async () => {
   const clock = createTestClock()
+  let readPlugins: (() => unknown) | undefined
   const label = shallowRef('old')
   const log: string[] = []
   const app = createApp({
     setup() {
       const surface = shallowRef<HTMLElement | null>(null)
 
-      useGesture(() => {
+      const binding = useGesture(() => {
         const value = label.value
 
         return {
           clock,
+          target: surface,
           onLongPress: () => log.push(value),
         }
-      }, surface)
+      })
+
+      readPlugins = () => binding.gesture.getPlugins()
 
       return () =>
         h('div', {
@@ -138,6 +155,7 @@ it('uses the latest getter and stops pending holds on component unmount', async 
   )
 
   driver.press()
+  expect(readPlugins?.()).toHaveLength(9)
   label.value = 'new'
   await nextTick()
   driver.advance(500)
@@ -147,6 +165,7 @@ it('uses the latest getter and stops pending holds on component unmount', async 
     id: 2,
   })
   app.unmount()
+  expect(readPlugins?.()).toBeUndefined()
   expect(clock.getPendingCount()).toBe(0)
   driver.advance(500)
   driver.destroy()
@@ -165,9 +184,9 @@ it('accepts callback refs in Vue templates and detaches on null', () => {
 
   expectTypeOf<NonNullable<typeof binding>['ref']>().toExtend<VNodeRef>()
   binding?.ref(element)
-  tap(element)
+  tapElement(element)
   binding?.ref(null)
-  tap(element)
+  tapElement(element)
   expect(calls).toHaveBeenCalledOnce()
   scope.stop()
 })
@@ -178,18 +197,16 @@ it('traces pointer input and stops tracing after scope disposal', () => {
   const log: string[] = []
 
   scope.run(() =>
-    useGesture(
-      {
-        trace(entry) {
-          log.push(entry.kind)
-        },
+    useGesture({
+      target: shallowRef(target),
+      trace(entry) {
+        log.push(entry.kind)
       },
-      shallowRef(target),
-    ),
+    }),
   )
-  tap(target)
+  tapElement(target)
   scope.stop()
-  tap(target)
+  tapElement(target)
   expect(log.filter(kind => ['input', 'destroy'].includes(kind))).toStrictEqual(
     ['input', 'input', 'destroy'],
   )
@@ -201,22 +218,20 @@ it('passes scene coordinates to a scoped tap callback', () => {
   const values: number[] = []
 
   scope.run(() =>
-    useGesture(
-      {
-        mapPoint({ x, y }) {
-          return {
-            x: x + 22,
-            y,
-          }
-        },
-        onTap: event => values.push(event.center.x),
+    useGesture({
+      target: shallowRef(target),
+      mapPoint({ x, y }) {
+        return {
+          x: x + 22,
+          y,
+        }
       },
-      shallowRef(target),
-    ),
+      onTap: event => values.push(event.center.x),
+    }),
   )
-  tap(target)
+  tapElement(target)
   scope.stop()
-  tap(target)
+  tapElement(target)
   expect(values).toStrictEqual([22])
 })
 
@@ -320,17 +335,23 @@ it('updates Tap-only callbacks in a scope and detaches on disposal', async () =>
       const value = version.value
 
       return {
+        target,
         plugins: [plugin] as const,
+        options: {
+          tap: {
+            tolerance: 7,
+          },
+        },
         onTap: event => calls.push(event.center.x + value),
       }
-    }, target),
+    }),
   )
-  tap(target)
+  tapElement(target)
   version.value++
   await nextTick()
-  tap(target)
+  tapElement(target)
   scope.stop()
-  tap(target)
+  tapElement(target)
   expect(calls).toHaveLength(2)
   expect(calls[1]).toBe(calls[0]! + 1)
 })
@@ -414,28 +435,20 @@ it('applies reactive hold settings to new contacts and cancels pending timers', 
   const driver = createDOMDriver(element, clock)
 
   scope.run(() =>
-    useGesture(
-      () => ({
-        clock,
-        onLongPress,
-        longPress: longPress.value,
-      }),
-      element,
-    ),
+    useGesture(() => ({
+      target: element,
+      clock,
+      onLongPress,
+      longPress: longPress.value,
+    })),
   )
   driver.press()
   driver.advance(50)
+  expect(clock.getPendingCount()).toBeGreaterThan(0)
   longPress.value = {
     delay: 200,
   }
-  await nextTick()
-  expect(clock.getPendingCount()).toBe(0)
-  driver.release()
-  driver.press()
-  driver.advance(199)
-  expect(onLongPress).not.toHaveBeenCalled()
-  driver.advance(1)
-  expect(onLongPress).toHaveBeenCalledOnce()
+  await expectUpdatedLongPressDelay(driver, onLongPress)
   scope.stop()
   driver.destroy()
 })
@@ -466,7 +479,9 @@ it('tracks shallow option fields without traversing opaque plugin data', async (
   scope.run(() =>
     usePluginGesture({
       plugins: [plugin],
-      vueSettings: settings,
+      options: {
+        vueSettings: settings,
+      },
     }),
   )
   expect(read).not.toHaveBeenCalled()
@@ -526,17 +541,309 @@ it('observes directive thresholds without walking nested data and stops on unmou
 
   driver.press()
   options.longPress.delay = 200
-  await nextTick()
-  expect(clock.getPendingCount()).toBe(0)
-  driver.release()
-  driver.press()
-  driver.advance(199)
-  expect(hold).not.toHaveBeenCalled()
-  driver.advance(1)
-  expect(hold).toHaveBeenCalledOnce()
+  await expectUpdatedLongPressDelay(driver, hold)
   app.unmount()
   options.longPress.delay = 10
   await nextTick()
   expect(read).not.toHaveBeenCalled()
   driver.destroy()
+})
+
+it('restores factory values when a reactive override is removed', async () => {
+  const scope = effectScope()
+  const tap = createTap({
+    tolerance: 12,
+  })
+  const options = reactive<{ tap?: { tolerance: number } }>({
+    tap: {
+      tolerance: 4,
+    },
+  })
+  const binding = scope.run(() =>
+    usePluginGesture({
+      plugins: [tap],
+      options,
+    }),
+  )
+
+  assert.isDefined(binding)
+  const { gesture } = binding
+
+  expect(gesture.getPluginOptions('tap')?.resolved.tolerance).toBe(4)
+  delete options.tap
+  await nextTick()
+  expect(gesture.getPluginOptions('tap')?.resolved.tolerance).toBe(12)
+  expect(gesture.getPluginOptions('tap')?.overrides).toBeUndefined()
+  scope.stop()
+  expect(gesture.getPlugins()).toBeUndefined()
+})
+
+it('tracks preset shortcuts added after a callback update', async () => {
+  const scope = effectScope()
+  const options = reactive<{
+    onTap?: () => void
+    tap?: { tolerance: number }
+  }>({
+    onTap: vi.fn<() => void>(),
+  })
+  const binding = scope.run(() => useGesture(options))
+
+  assert.isDefined(binding)
+  const { gesture } = binding
+  const initial = gesture.getPluginOptions('tap')?.resolved.tolerance
+
+  options.onTap = vi.fn<() => void>()
+  await nextTick()
+  options.tap = {
+    tolerance: 42,
+  }
+  await nextTick()
+  expect(gesture.getPluginOptions('tap')?.resolved.tolerance).toBe(42)
+  delete options.tap
+  await nextTick()
+  expect(gesture.getPluginOptions('tap')?.resolved.tolerance).toBe(initial)
+  scope.stop()
+})
+
+it('tracks pair limits by value on an explicit tap registration', async () => {
+  const scope = effectScope()
+  const options = reactive({
+    tap: {
+      doubleTap: {
+        interval: 100,
+        distance: 5,
+      },
+    },
+  })
+  const binding = scope.run(() =>
+    usePluginGesture({
+      plugins: [createTap()],
+      options,
+    }),
+  )
+
+  assert.isDefined(binding)
+  const { gesture } = binding
+  const first = gesture.extensions.tap
+
+  options.tap.doubleTap = {
+    interval: 100,
+    distance: 5,
+  }
+  await nextTick()
+  expect(gesture.extensions.tap).toBe(first)
+  options.tap.doubleTap.distance = 8
+  await nextTick()
+  expect(gesture.getPluginOptions('tap')?.resolved.doubleTap).toStrictEqual({
+    interval: 100,
+    distance: 8,
+  })
+  scope.stop()
+})
+
+it('binds a target-only ref and restores styles when it disappears', async () => {
+  const scope = effectScope()
+  const element = document.createElement('div')
+  const surface = shallowRef<HTMLElement>()
+  const binding = scope.run(() =>
+    useGesture({
+      target: surface,
+    }),
+  )
+  const onTap = vi.fn<() => void>()
+
+  assert.isDefined(binding)
+  binding.gesture.subscribe('tap', onTap)
+  element.style.touchAction = 'auto'
+  surface.value = element
+  await nextTick()
+  tapElement(element)
+  surface.value = undefined
+  await nextTick()
+  expect(element.style.touchAction).toBe('auto')
+  tapElement(element)
+  expect(onTap).toHaveBeenCalledOnce()
+  scope.stop()
+})
+
+it('follows a getter and a replaced options ref without reinstalling plugins', async () => {
+  const scope = effectScope()
+  const first = document.createElement('div')
+  const second = document.createElement('div')
+  const surface = shallowRef<HTMLElement | null>(first)
+  const onTap = vi.fn<() => void>()
+  const options = shallowRef<UseGestureOptions>({
+    target: () => surface.value,
+    touchAction: 'none',
+    onTap,
+  })
+  const binding = scope.run(() => useGesture(options))
+
+  assert.isDefined(binding)
+  const tap = binding.gesture.extensions.tap
+
+  tapElement(first)
+  surface.value = null
+  await nextTick()
+  tapElement(first)
+  surface.value = second
+  await nextTick()
+  tapElement(second)
+  options.value = {
+    target: first,
+    touchAction: 'none',
+    onTap,
+  }
+  await nextTick()
+  tapElement(first)
+  tapElement(second)
+  expect(binding.gesture.extensions.tap).toBe(tap)
+  options.value = {
+    touchAction: 'none',
+    onTap,
+  }
+  await nextTick()
+  tapElement(first)
+  expect(onTap).toHaveBeenCalledTimes(3)
+  scope.stop()
+})
+
+it('moves an explicit plugin binding across refs, getters and replaced settings', async () => {
+  const scope = effectScope()
+  const first = document.createElement('div')
+  const second = document.createElement('div')
+  const surface = shallowRef<HTMLElement | null>(first)
+  const onTap = vi.fn<() => void>()
+  const plugins = [createTap()] as const
+  const settings = shallowRef<PluginGestureOptions<typeof plugins>>({
+    plugins,
+    onTap,
+    target: surface,
+  })
+  const binding = scope.run(() => usePluginGesture(settings))
+
+  assert.isDefined(binding)
+  tapElement(first)
+  surface.value = second
+  await nextTick()
+  tapElement(first)
+  expect(onTap).toHaveBeenCalledOnce()
+  tapElement(second)
+  expect(onTap).toHaveBeenCalledTimes(2)
+
+  settings.value = {
+    plugins,
+    onTap,
+    target: () => surface.value,
+  }
+  await nextTick()
+  surface.value = null
+  await nextTick()
+  tapElement(second)
+  expect(onTap).toHaveBeenCalledTimes(2)
+  surface.value = first
+  await nextTick()
+  tapElement(first)
+  expect(onTap).toHaveBeenCalledTimes(3)
+  settings.value = {
+    plugins,
+    onTap,
+  }
+  await nextTick()
+  tapElement(first)
+  expect(onTap).toHaveBeenCalledTimes(3)
+  scope.stop()
+})
+
+it.each([
+  [
+    'preset',
+    (onTap: () => void) =>
+      useGesture({
+        onTap,
+      }),
+  ],
+  [
+    'explicit',
+    (onTap: () => void) =>
+      usePluginGesture({
+        plugins: [createTap()],
+        onTap,
+      }),
+  ],
+] as const)(
+  'keeps a %s callback ref assigned before the mounted hook',
+  (_, bind) => {
+    const onTap = vi.fn<() => void>()
+    const container = document.createElement('main')
+    const app = createApp({
+      setup() {
+        const binding = bind(onTap)
+
+        return () =>
+          h('div', {
+            ref: binding.ref,
+          })
+      },
+    })
+
+    app.mount(container)
+    const element = container.querySelectorAll('div').item(0)
+
+    tapElement(element)
+    app.unmount()
+    tapElement(element)
+    expect(onTap).toHaveBeenCalledOnce()
+  },
+)
+
+it('keeps a plugin named target independent of reactive element changes', async () => {
+  const plugin = definePlugin({
+    name: 'target',
+    events: [],
+    defaults: {
+      level: 1,
+    },
+    setup({ options }) {
+      return {
+        extension: {
+          level: options.level,
+        },
+        onFrame() {},
+      }
+    },
+  })
+  const scope = effectScope()
+  const surface = shallowRef(document.createElement('div'))
+  const settings = {
+    target: surface,
+    plugins: [plugin] as const,
+    options: {
+      target: {
+        level: 0,
+      },
+    },
+  }
+  const preset = scope.run(() => useGesture(settings))
+  const explicitSurface = shallowRef(document.createElement('div'))
+  const explicit = scope.run(() =>
+    usePluginGesture({
+      ...settings,
+      target: explicitSurface,
+    }),
+  )
+
+  assert.isDefined(preset)
+  assert.isDefined(explicit)
+  const presetTarget = preset.gesture.extensions.target
+  const explicitTarget = explicit.gesture.extensions.target
+
+  expect(presetTarget?.level).toBe(0)
+  expect(explicitTarget?.level).toBe(0)
+  surface.value = document.createElement('div')
+  explicitSurface.value = document.createElement('div')
+  await nextTick()
+  expect(preset.gesture.extensions.target).toBe(presetTarget)
+  expect(explicit.gesture.extensions.target).toBe(explicitTarget)
+  scope.stop()
 })

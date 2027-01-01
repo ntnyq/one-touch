@@ -51,6 +51,7 @@
     "prepack": "pnpm run build"
   },
   "dependencies": {
-    "@one-touch/core": "workspace:*"
+    "@one-touch/core": "workspace:*",
+    "@one-touch/interactions": "workspace:*"
   }
 }

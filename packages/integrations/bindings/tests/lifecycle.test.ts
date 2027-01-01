@@ -1,6 +1,6 @@
 import { createRaceRule } from '@one-touch/manager'
 import type { GestureTrace } from '@one-touch/manager'
-import { definePlugin } from '@one-touch/plugin'
+import { definePlugin, event } from '@one-touch/plugin'
 import { createTestClock } from '@one-touch/test-utils'
 import { createMiniProgramDriver } from '@one-touch/test-utils/miniprogram'
 import { createDefaultPlugins, createTap } from 'one-touch/recognizers'
@@ -147,7 +147,7 @@ declare module '@one-touch/plugin' {
   }
 }
 
-it('passes top-level plugin values and reinstalls only on changes', () => {
+it('passes nested plugin values and reinstalls only on changes', () => {
   const values: (number | undefined)[] = []
   const plugin = definePlugin({
     name: 'sensitivity',
@@ -165,15 +165,21 @@ it('passes top-level plugin values and reinstalls only on changes', () => {
 
   controller.update({
     plugins,
-    sensitivity: 0,
+    options: {
+      sensitivity: 0,
+    },
   })
   controller.update({
     plugins,
-    sensitivity: 0,
+    options: {
+      sensitivity: 0,
+    },
   })
   controller.update({
     plugins,
-    sensitivity: 3,
+    options: {
+      sensitivity: 3,
+    },
   })
   controller.dispose()
   expect(values).toStrictEqual([0, 3])
@@ -198,19 +204,21 @@ it('compares plain plugin options by field and other objects by reference', () =
   })
   const plugins = [plugin] as const
   const controller = createBinding<unknown, typeof plugins>()
-  const update = (thresholds: object) =>
+  const updateThresholds = (thresholds: object) =>
     controller.update({
       plugins,
-      thresholds,
+      options: {
+        thresholds,
+      },
     })
 
-  update({
+  updateThresholds({
     min: 2,
   })
-  update({
+  updateThresholds({
     min: 2,
   })
-  update({
+  updateThresholds({
     min: 3,
   })
   expect(installed).toHaveLength(2)
@@ -225,8 +233,8 @@ it('compares plain plugin options by field and other objects by reference', () =
   ]
 
   for (const instance of instances) {
-    update(instance)
-    update(instance)
+    updateThresholds(instance)
+    updateThresholds(instance)
     expect(installed.at(-1)).toBe(instance)
   }
 
@@ -340,6 +348,7 @@ it('isolates explicit registrations and reinstalls only for new plugin identitie
 
   expect(() =>
     duplicate.update({
+      // @ts-expect-error Duplicate names are also rejected at runtime.
       plugins: [tap, tap],
     }),
   ).toThrow('duplicate plugin: tap')
@@ -370,7 +379,7 @@ it('preserves preset ordering and only runs Tap when explicitly requested', () =
     clientX: 13,
   }
 
-  function drag(handlers: typeof preset.binding.handlers) {
+  function simulateDrag(handlers: typeof preset.binding.handlers) {
     handlers.onTouchStart(start)
     handlers.onTouchMove({
       touches: [moved],
@@ -383,7 +392,7 @@ it('preserves preset ordering and only runs Tap when explicitly requested', () =
     })
   }
 
-  drag(preset.binding.handlers)
+  simulateDrag(preset.binding.handlers)
   const current = events.splice(0)
 
   expect(current).toContain('panStart')
@@ -395,13 +404,13 @@ it('preserves preset ordering and only runs Tap when explicitly requested', () =
     ...options,
     plugins: createDefaultPlugins(),
   })
-  drag(explicit.binding.handlers)
+  simulateDrag(explicit.binding.handlers)
   expect(events.splice(0)).toStrictEqual(current)
   selected.update({
     ...options,
     plugins: [tap],
   })
-  drag(selected.binding.handlers)
+  simulateDrag(selected.binding.handlers)
   expect(events).toStrictEqual(['tap'])
   selected.dispose()
   explicit.dispose()
@@ -465,31 +474,33 @@ it('compares nested settings by identity and distinguishes empty objects from ze
   })
   const plugins = [plugin] as const
   const controller = createPluginBinding<typeof plugins>()
-  const update = (levels: object | number) =>
+  const updateLevels = (levels: object | number) =>
     controller.update({
       plugins,
-      levels,
+      options: {
+        levels,
+      },
     })
   const nested = {
     min: 1,
   }
 
-  update({
+  updateLevels({
     nested,
   })
   nested.min = 2
-  update({
+  updateLevels({
     nested,
   })
   expect(installed).toHaveLength(1)
-  update({
+  updateLevels({
     nested: {
       ...nested,
     },
   })
   expect(installed).toHaveLength(2)
-  update({})
-  update(0)
+  updateLevels({})
+  updateLevels(0)
   expect(installed.slice(2)).toStrictEqual([{}, 0])
   controller.dispose()
 })
@@ -516,4 +527,349 @@ it('retains double tap matching settings alongside explicit tap options', () => 
   clock.advance(1)
   expect(onSingleTap).toHaveBeenCalledOnce()
   controller.dispose()
+})
+
+it('keeps equivalent pointer filters and detaches on signal abort', () => {
+  const controller = createBinding()
+  const listeners = new Map<string, (event: unknown) => void>()
+  const signal = new AbortController()
+
+  controller.binding.ref({
+    style: {
+      touchAction: 'auto',
+    },
+    addEventListener: listeners.set.bind(listeners),
+    removeEventListener: listeners.delete.bind(listeners),
+  })
+  controller.update({
+    pointerTypes: ['touch'],
+    signal: signal.signal,
+    preventClick: true,
+  })
+  listeners.get('touchstart')?.(start)
+  const frame = controller.binding.gesture.getState()
+
+  expect(frame).toBeDefined()
+  controller.update({
+    pointerTypes: ['touch'],
+    signal: signal.signal,
+    preventClick: true,
+  })
+  expect(controller.binding.gesture.getState()).toBe(frame)
+  controller.update({
+    pointerTypes: ['pen'],
+    signal: signal.signal,
+    preventClick: true,
+  })
+  expect(controller.binding.gesture.getState()).toBeUndefined()
+  expect(listeners.has('touchstart')).toBe(false)
+  signal.abort()
+  expect(listeners.size).toBe(0)
+  controller.dispose()
+})
+
+it('installs preset providers once and releases dependent subscriptions on replacement', () => {
+  const listener = vi.fn<() => void>()
+  const dispose = vi.fn<() => void>()
+  const observer = definePlugin({
+    name: 'observer',
+    requires: ['tap'],
+    events: [],
+    setup({ subscribe, onDispose }) {
+      subscribe('tap', listener)
+      onDispose(dispose)
+
+      return {}
+    },
+  })
+  const plugins = [observer] as const
+  const controller = createBinding<unknown, typeof plugins>()
+  const { handlers } = controller.binding
+
+  controller.update({
+    plugins,
+  })
+  handlers.onTouchStart(start)
+  controller.update({
+    plugins,
+    onTap: vi.fn<() => void>(),
+  })
+  handlers.onTouchEnd(end)
+  expect(listener).toHaveBeenCalledTimes(1)
+  expect(dispose).not.toHaveBeenCalled()
+  controller.update({})
+  expect(dispose).toHaveBeenCalledTimes(1)
+  handlers.onTouchStart(start)
+  handlers.onTouchEnd(end)
+  expect(listener).toHaveBeenCalledTimes(1)
+  controller.dispose()
+})
+
+it('retains pending subscriptions across installations and clears them on disposal', () => {
+  const plugins = [createTap()] as const
+  const controller = createPluginBinding<typeof plugins>()
+  const { gesture, handlers } = controller.binding
+  const tap = () => {
+    handlers.onTouchStart(start)
+    handlers.onTouchEnd(end)
+  }
+  const listener = vi.fn<() => void>()
+  const once = vi.fn<() => void>()
+  const stop = gesture.subscribe('tap', listener)
+
+  gesture.once('tap', once)
+  gesture.subscribe('tap', listener)()
+  expect(gesture.extensions.tap).toBeUndefined()
+  controller.update({
+    plugins,
+  })
+  const first = gesture.extensions.tap
+
+  expect(first).toBeDefined()
+  controller.update({
+    plugins: [createTap()],
+  })
+  expect(gesture.extensions.tap).not.toBe(first)
+  tap()
+  controller.update({
+    plugins,
+  })
+  tap()
+  expect(once).toHaveBeenCalledOnce()
+  expect(listener).toHaveBeenCalledTimes(2)
+  stop()
+  stop()
+  tap()
+  expect(listener).toHaveBeenCalledTimes(2)
+  gesture.once('tap', once)
+  controller.dispose()
+  expect(gesture.extensions.tap).toBeUndefined()
+  controller.update({
+    plugins,
+  })
+  tap()
+  expect(once).toHaveBeenCalledOnce()
+  gesture.destroy()
+})
+
+it('restores subscriptions when an optional registration returns', () => {
+  const source = definePlugin({
+    name: 'source',
+    events: {
+      sample: event<number>(),
+    },
+    setup({ emit }) {
+      return {
+        extension: {
+          read: () => 3,
+        },
+        onStart: () => emit('sample', 3),
+      }
+    },
+  })
+  const plugins = [source] as const
+  const controller = createBinding<unknown, typeof plugins>()
+  const { gesture, handlers } = controller.binding
+  const values: number[] = []
+
+  controller.update({
+    plugins,
+  })
+  gesture.subscribe('sample', value => values.push(value))
+  controller.update({})
+  expect(gesture.extensions.source).toBeUndefined()
+  handlers.onTouchStart(start)
+  controller.update({
+    plugins,
+  })
+  expect(gesture.extensions.source?.read()).toBe(3)
+  handlers.onTouchStart(start)
+  expect(values).toStrictEqual([3])
+  controller.dispose()
+})
+
+it('keeps plugin overrides independent from global controls across replacements', () => {
+  const controller = createBinding()
+  const { gesture, handlers } = controller.binding
+  const listener = vi.fn<() => void>()
+  const tap = () => {
+    handlers.onTouchStart(start)
+    handlers.onTouchEnd(end)
+  }
+
+  gesture.disable('tap')
+  gesture.subscribe('tap', listener)
+  controller.update({})
+  tap()
+  gesture.disable()
+  gesture.enable()
+  controller.update({
+    pan: {
+      threshold: 9,
+    },
+  })
+  tap()
+  expect(listener).not.toHaveBeenCalled()
+  gesture.enable('tap')
+  tap()
+  expect(listener).toHaveBeenCalledOnce()
+  controller.dispose()
+})
+
+it('patches a committed plugin without losing listeners or retaining obsolete extensions', () => {
+  const source = definePlugin({
+    name: 'source',
+    defaults: {
+      value: 2,
+    },
+    enabled: false,
+    events: {
+      sample: event<number>(),
+    },
+    setup({ emit, options, debug }) {
+      return {
+        extension: {
+          read: () => options.value,
+        },
+        onStart() {
+          debug('value', options.value)
+          emit('sample', options.value)
+        },
+      }
+    },
+  })
+  const plugins = [source] as const
+  const controller = createPluginBinding<typeof plugins>()
+  const { gesture, handlers } = controller.binding
+  const values: number[] = []
+  const traces: GestureTrace[] = []
+  const trace = (entry: GestureTrace) => traces.push(entry)
+
+  controller.update({
+    plugins,
+    trace,
+  })
+  const firstOptions = gesture.getPluginOptions('source')
+  const first = gesture.extensions.source
+
+  gesture.subscribe('sample', value => values.push(value))
+  gesture.enable('source')
+  gesture.updateOptions({
+    source: {
+      value: 5,
+    },
+  })
+  expect(gesture.extensions.source).not.toBe(first)
+  expect(gesture.extensions.source?.read()).toBe(5)
+  expect(firstOptions?.resolved.value).toBe(2)
+  expect(gesture.getPluginOptions('source')?.resolved.value).toBe(5)
+  controller.update({
+    plugins,
+    trace,
+  })
+  handlers.onTouchStart(start)
+  handlers.onTouchEnd(end)
+  controller.update({
+    plugins,
+    trace,
+    options: {
+      source: {
+        value: 8,
+      },
+    },
+  })
+  handlers.onTouchStart(start)
+  expect(gesture.getPluginOptions('source')?.resolved.value).toBe(8)
+  expect(values).toStrictEqual([5, 8])
+  expect(
+    traces.filter(entry => entry.kind === 'debug').map(entry => entry.value),
+  ).toStrictEqual([5, 8])
+  controller.dispose()
+  gesture.updateOptions({
+    source: {
+      value: 10,
+    },
+  })
+  expect(gesture.extensions.source).toBeUndefined()
+})
+
+it('forwards the lifecycle clock to explicit registrations', () => {
+  const tap = createTap()
+  const controller = createPluginBinding<readonly [typeof tap]>()
+  const traces: GestureTrace[] = []
+
+  controller.update({
+    plugins: [tap],
+    lifecycleNow: () => 0,
+    trace: entry => traces.push(entry),
+  })
+  controller.dispose()
+  expect(
+    traces
+      .filter(entry => entry.kind === 'lifecycle')
+      .map(entry => entry.phase),
+  ).toStrictEqual(['setup', 'destroy'])
+})
+
+it('queries only the mounted manager through stable methods across remounts', () => {
+  const setup = vi.fn<() => { onFrame: () => void }>(() => ({
+    onFrame() {},
+  }))
+  const source = definePlugin({
+    name: 'meter',
+    defaults: {
+      value: 3,
+    },
+    resolveOptions(options) {
+      return {
+        total: options.value * 2,
+      }
+    },
+    events: [],
+    optional: ['absent'],
+    setup,
+  })
+  const plugins = [source] as const
+  const controller = createPluginBinding<typeof plugins>()
+  const { gesture } = controller.binding
+
+  function checkDetached() {
+    expect(gesture.getPlugins()).toBeUndefined()
+    expect(gesture.getDependencyGraph()).toBeUndefined()
+    expect(gesture.getPluginOptions('meter')).toBeUndefined()
+  }
+
+  checkDetached()
+
+  for (const value of [3, 5]) {
+    controller.update({
+      plugins,
+      options: {
+        meter: {
+          value,
+        },
+      },
+    })
+    expect(gesture.getPlugins()?.map(plugin => plugin.name)).toStrictEqual([
+      'meter',
+    ])
+    expect(gesture.getDependencyGraph()).toStrictEqual({
+      nodes: ['meter'],
+      edges: [
+        {
+          consumer: 'meter',
+          provider: 'absent',
+          required: false,
+          installed: false,
+        },
+      ],
+    })
+    expect(gesture.getPluginOptions('meter')?.resolved.total).toBe(value * 2)
+    // @ts-expect-error The preset is absent from the explicit tuple.
+    expect(() => gesture.getPluginOptions('tap')).toThrow('Unknown plugin: tap')
+    controller.dispose()
+    checkDetached()
+  }
+
+  expect(setup).toHaveBeenCalledTimes(2)
 })

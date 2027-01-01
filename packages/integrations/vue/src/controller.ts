@@ -1,11 +1,9 @@
 import { createPluginBinding } from '@one-touch/bindings'
-import type {
-  GestureBinding as SharedBinding,
-  PluginGestureOptions,
-} from '@one-touch/bindings'
+import type { GestureBinding as SharedBinding } from '@one-touch/bindings'
 import type { GestureTarget } from '@one-touch/dom'
 import type { PluginRegistration } from '@one-touch/manager'
 import {
+  computed,
   getCurrentInstance,
   onMounted,
   onScopeDispose,
@@ -14,14 +12,14 @@ import {
   watchEffect,
 } from 'vue'
 import type { MaybeRefOrGetter } from 'vue'
-import type { GestureBinding } from './types.ts'
+import type { GestureBinding, PluginGestureOptions } from './types.ts'
 
 /**
  * Narrow Vue refs without reading browser globals on the server.
  * @param value - Current template ref value.
  * @returns Whether the ref supports the browser binding.
  */
-function isTarget(value: unknown): value is GestureTarget {
+function isGestureTarget(value: unknown): value is GestureTarget {
   return (
     typeof value === 'object'
     && value !== null
@@ -33,16 +31,15 @@ function isTarget(value: unknown): value is GestureTarget {
 
 /**
  * Install only the given recognizers for this component.
- * @param options - Stable plugins and their settings and callbacks.
- * @param target - Reactive browser element to bind.
+ * @param options - Stable plugins, settings, callbacks and an optional reactive target. Pass a value, ref or getter.
  * @returns Component handlers, session controls and browser ref.
  * @example
  * ```typescript
  * import { usePluginGesture } from 'one-touch/vue'
  * import { createTap } from 'one-touch/recognizers'
  * const plugins = [createTap()] as const
- * function useTap() {
- *   return usePluginGesture({ plugins, onTap: event => console.log(event.center) })
+ * function useTap(surface: HTMLElement) {
+ *   return usePluginGesture({ plugins, target: surface, onTap: event => console.log(event.center) })
  * }
  * ```
  */
@@ -51,39 +48,54 @@ export function usePluginGesture<
   TRaw = unknown,
 >(
   options: MaybeRefOrGetter<PluginGestureOptions<TPlugins, TRaw>>,
-  target?: MaybeRefOrGetter<GestureTarget | null | undefined>,
-): GestureBinding<TRaw> {
+): GestureBinding<TRaw, TPlugins, false> {
+  // Both watchers must read the same result when the options getter creates a new object.
+  const source = computed(() => toValue(options))
+
   return useController(
     createPluginBinding<TPlugins, TRaw>(),
-    () => toValue(options),
-    target,
+    () => source.value,
+    () => toValue(source.value.target),
   )
 }
 
 /**
  * Commit settings and dispose the component's controller on unmount.
- * @param options - Current component configuration.
  * @param controller - Controller owned by this scope.
+ * @param options - Current component configuration.
  * @param target - Reactive browser element.
  * @returns Stable surface controls.
  */
-export function useController<TRaw, T>(
+export function useController<
+  TRaw,
+  T,
+  TPlugins extends readonly PluginRegistration[],
+  TPreset extends boolean,
+>(
   controller: {
-    binding: SharedBinding<TRaw>
+    binding: SharedBinding<TRaw, TPlugins, TPreset>
     update: (options: T) => void
     dispose: () => void
   },
   options: () => T,
   target?: MaybeRefOrGetter<GestureTarget | null | undefined>,
-) {
-  function start() {
+): GestureBinding<TRaw, TPlugins, TPreset> {
+  /**
+   * Track reactive changes to the binding options and target.
+   */
+  function startBindingWatchers() {
     // Track the fields the binding reads without traversing nested plugin data.
     watchEffect(() => controller.update(options()))
 
     if (target !== undefined) {
       watch(
         () => toValue(target),
-        value => controller.binding.ref(value ?? null),
+        (value, previous) => {
+          // Vue can set a callback ref before mount when no target was supplied.
+          if (value !== undefined || previous !== undefined) {
+            controller.binding.ref(value ?? null)
+          }
+        },
         {
           immediate: true,
           flush: 'post',
@@ -101,15 +113,15 @@ export function useController<TRaw, T>(
   })
 
   if (getCurrentInstance()) {
-    onMounted(start)
+    onMounted(startBindingWatchers)
   } else {
-    start()
+    startBindingWatchers()
   }
 
   return {
     ...controller.binding,
     ref(value: unknown) {
-      controller.binding.ref(isTarget(value) ? value : null)
+      controller.binding.ref(isGestureTarget(value) ? value : null)
     },
   }
 }

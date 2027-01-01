@@ -1,4 +1,4 @@
-import type { GestureTarget } from './core.ts'
+import type { GestureTarget } from './types.ts'
 
 /**
  * Own element and window listeners as one binding. Disable callbacks before
@@ -13,11 +13,14 @@ export function createListeners() {
     target: Pick<GestureTarget, 'addEventListener' | 'removeEventListener'>,
     name: string,
     listener: (event: unknown) => void,
-    options?: { passive: boolean },
+    options?: { passive?: boolean; capture?: boolean },
   ) {
     let callback: typeof listener | undefined = listener
 
-    function handle(event: unknown) {
+    /**
+     * Ignore callbacks after the listener has been deactivated.
+     */
+    function handleBoundEvent(event: unknown) {
       if (active) {
         callback?.(event)
       }
@@ -26,9 +29,10 @@ export function createListeners() {
     // Some hosts install the callback before reporting a registration failure.
     removals.push(() => {
       callback = undefined
-      target.removeEventListener(name, handle)
+
+      target.removeEventListener(name, handleBoundEvent, options)
     })
-    target.addEventListener(name, handle, options)
+    target.addEventListener(name, handleBoundEvent, options)
   }
 
   function dispose(errors: unknown[] = []) {

@@ -1,5 +1,16 @@
-import type { GestureTarget } from './core.ts'
+import { POINTER_TYPE } from './constants.ts'
 import { createListeners } from './listeners.ts'
+import type { GestureTarget } from './types.ts'
+
+/**
+ * CSS pixels per pixel, line or page, assuming 16 pixels per line and 50 lines per page.
+ */
+const WHEEL_DELTA_UNITS = [1, 16, 800] as const
+
+/**
+ * Vertical travel in CSS pixels for a one-unit change in the natural logarithm of scale.
+ */
+const ZOOM_PIXELS_PER_LOG_UNIT = 100
 
 /**
  * Browser listener policy for wheel and trackpad input.
@@ -30,8 +41,11 @@ export function bindWheel(
   listener: (event: WheelSample) => void,
   options: WheelOptions = {},
 ) {
-  const handle = (event: unknown) => {
-    if (isWheel(event)) {
+  /**
+   * Forward valid wheel events to the listener.
+   */
+  const handleWheelEvent = (event: unknown) => {
+    if (isWheelEvent(event)) {
       listener(event)
     }
   }
@@ -39,7 +53,7 @@ export function bindWheel(
   const { listen, bind } = createListeners()
 
   return bind(() =>
-    listen(target, 'wheel', handle, {
+    listen(target, 'wheel', handleWheelEvent, {
       passive: options.passive ?? true,
     }),
   )
@@ -65,14 +79,20 @@ export function bindHover(
   const enter = supportsPointerEvents ? 'pointerenter' : 'mouseenter'
   const leave = supportsPointerEvents ? 'pointerleave' : 'mouseleave'
 
-  function handle(event: unknown) {
-    if (!isHover(event) || (event.type !== enter && event.type !== leave)) {
+  /**
+   * Handle only the configured enter and leave events.
+   */
+  function handleHoverEvent(event: unknown) {
+    if (
+      !isHoverEvent(event)
+      || (event.type !== enter && event.type !== leave)
+    ) {
       return
     }
 
     const sample = event
 
-    if (sample.pointerType !== 'touch') {
+    if (sample.pointerType !== POINTER_TYPE.touch) {
       listener(sample.type === enter, sample)
     }
   }
@@ -80,8 +100,8 @@ export function bindHover(
   const { listen, bind } = createListeners()
 
   return bind(() => {
-    listen(target, enter, handle)
-    listen(target, leave, handle)
+    listen(target, enter, handleHoverEvent)
+    listen(target, leave, handleHoverEvent)
   })
 }
 
@@ -156,12 +176,12 @@ export interface HoverSample extends ClientPosition {
  * @param event - Platform event.
  * @returns Whether scroll deltas are available.
  */
-function isWheel(event: unknown): event is WheelSample {
+function isWheelEvent(event: unknown): event is WheelSample {
   return (
     typeof event === 'object'
     && event !== null
-    && validWheelMotion(event)
-    && validWheelControls(event)
+    && hasValidWheelMotion(event)
+    && hasValidWheelControls(event)
   )
 }
 
@@ -170,7 +190,7 @@ function isWheel(event: unknown): event is WheelSample {
  * @param event - Candidate wheel object.
  * @returns Whether wheel displacement can be interpreted.
  */
-function validWheelMotion(event: Partial<WheelSample>) {
+function hasValidWheelMotion(event: Partial<WheelSample>) {
   return (
     (event.deltaMode === 0 || event.deltaMode === 1 || event.deltaMode === 2)
     && Number.isFinite(event.deltaX)
@@ -185,7 +205,7 @@ function validWheelMotion(event: Partial<WheelSample>) {
  * @param event - Candidate wheel object.
  * @returns Whether optional controls are safe to read or call.
  */
-function validWheelControls(event: object) {
+function hasValidWheelControls(event: object) {
   return (
     (!('ctrlKey' in event) || typeof event.ctrlKey === 'boolean')
     && (!('cancelable' in event) || typeof event.cancelable === 'boolean')
@@ -199,7 +219,7 @@ function validWheelControls(event: object) {
  * @param event - Platform event.
  * @returns Whether viewport coordinates are available.
  */
-function isHover(event: unknown): event is HoverSample {
+function isHoverEvent(event: unknown): event is HoverSample {
   return (
     typeof event === 'object'
     && event !== null
@@ -254,8 +274,7 @@ export function bindTrackpad(
     event => {
       const { deltaMode, deltaX, deltaY, ctrlKey } = event
 
-      // Estimate a line as 16 CSS pixels and a page as 50 lines on DOM-free targets.
-      const unit = [1, 16, 800][deltaMode]
+      const unit = WHEEL_DELTA_UNITS[deltaMode]
 
       if (unit === undefined) {
         return
@@ -271,9 +290,11 @@ export function bindTrackpad(
         return
       }
 
-      // Bound a single zoom step to a factor of e, with 100 pixels per natural log unit.
+      // Bound a single zoom step to a factor of e.
       const scale = ctrlKey
-        ? Math.exp(Math.max(-1, Math.min(1, -pixelsY / 100)))
+        ? Math.exp(
+            Math.max(-1, Math.min(1, -pixelsY / ZOOM_PIXELS_PER_LOG_UNIT)),
+          )
         : 1
 
       listener(

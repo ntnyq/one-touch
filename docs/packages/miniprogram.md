@@ -1,5 +1,7 @@
 # @one-touch/miniprogram
 
+[`@one-touch/wechat`](./wechat.md) · Native WeChat components, Behavior and WXS transforms.
+
 Run `pnpm add @one-touch/miniprogram` and import `createTouchHandlers` from that package. If you already use `one-touch`, import the function from `one-touch/miniprogram`.
 
 Use one [gesture manager](../guide/composition.md) per component with `createTouchHandlers(manager)`. Forward `touchcancel` to discard pending decisions and stop hold timers.
@@ -17,8 +19,8 @@ Scrolling and propagation belong to the host. Use `bindtouchmove` in WeChat or `
 
 ## Exports
 
-- **Functions** `bindMiniGame`, `createTouchHandlers`
-- **Types** `MiniGameTarget`
+- **Functions** [`bindMiniGame`](../api/miniprogram.md#bind-mini-game), [`createTouchHandlers`](../api/miniprogram.md#create-touch-handlers)
+- **Types** [`MiniGameTarget`](../api/miniprogram.md#mini-game-target)
 
 ## Native WeChat
 
@@ -83,6 +85,14 @@ export function mount(host: MiniGameTarget) {
 [Release checks and compatibility](../develop/release.md)
 
 ## WeChat WXS {#wxs}
+
+For single-finger pan set `data-axis-threshold="{{8}}"` and `data-handoff="{{true}}"`. Implement `forwardHandoff({ id, handoff })` to consume the remaining displacement using `handoff.axis` and `handoff.delta`. When using `data-direction`, `data-max-angle`, `data-min-distance`, `data-min-velocity`, `data-activation-delay`, `data-min-pointers` or `data-max-pointers`, implement `reportDecision({ id, decision })` to receive activation, failure or cancellation.
+
+For raw WXS nodes use `data-inertia="{{true}}"`, `data-snap-x="{{[0, 80, 160]}}"`, `data-snap-y` and `data-rebound="{{36}}"` for translation physics. Implement `releaseTransform({ id, view })` for the start of an animation and `settleTransform({ id, view })` for the final position. Releases without animation and cancellations still use `commitTransform`. The native WeChat components supply all three handlers.
+
+Bind all four touch phases on a node to one of `motion.pan`, `motion.pinch`, `motion.rotate` or `motion.swipe` to isolate a gesture. Alternatively bind `motion.transform` with `data-gesture`. Increment `data-revision` and restore the committed style when switching gestures. Use `data-axis="auto"` to lock translation. Set `data-emit-move="{{true}}"` and `data-move-interval="{{50}}"` to call `previewTransform` at most once per 50 ms. Override the method with `data-move`. A qualifying swipe calls `commitSwipe({ id, swipe })` only. Override it with `data-swipe-commit`.
+
+When binding `transform.wxs` directly, set `data-drag-only="{{true}}"` to cancel on a second finger. Use `data-axis="x"` or `data-axis="y"` to restrict translation, or `data-rotatable="{{false}}"` to disable rotation while preserving pinch zoom.
 
 Copy `transform.wxs` from the installed `@one-touch/miniprogram` package root next to the page. Include `<wxs module="motion" src="./transform.wxs" />` and bind all four touch phases to `motion.transform`. Initialize each node with `data-x`, `data-y`, `data-scale` and `data-rotation`. One finger translates. Two fingers move the center and scale and rotate about the element center. The page receives `id, x, y, scale, rotation, cancelled` in `commitTransform` (override with `data-commit`) on release, in pixels, scale factor and degrees. Cancellation or a third finger restores the starting transform. Remove the node with `wx:if` on hide and restore committed values on remount. See `examples/wechat/render.wxml`.
 

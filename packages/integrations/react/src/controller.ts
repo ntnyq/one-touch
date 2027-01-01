@@ -25,19 +25,26 @@ const useCommit = 'document' in globalThis ? useLayoutEffect : useEffect
 export function usePluginGesture<
   const TPlugins extends readonly PluginRegistration[],
   TRaw = unknown,
->(options: PluginGestureOptions<TPlugins, TRaw>): GestureBinding<TRaw> {
+>(
+  options: PluginGestureOptions<TPlugins, TRaw>,
+): GestureBinding<TRaw, TPlugins, false> {
   return useController(createPluginBinding<TPlugins, TRaw>, options)
 }
 
 /**
  * Commit settings and dispose the component's controller on unmount.
- * @param options - Current component configuration.
  * @param create - Lazy initializer for the component controller.
+ * @param options - Current component configuration.
  * @returns Stable surface controls.
  */
-export function useController<TRaw, T>(
+export function useController<
+  TRaw,
+  T,
+  TPlugins extends readonly PluginRegistration[],
+  TPreset extends boolean,
+>(
   create: () => {
-    binding: GestureBinding<TRaw>
+    binding: GestureBinding<TRaw, TPlugins, TPreset>
     update: (options: T) => void
     dispose: () => void
   },
@@ -45,10 +52,11 @@ export function useController<TRaw, T>(
 ) {
   const [controller] = useState(create)
 
+  // A failed first update can leave installed plugins awaiting teardown.
+  useCommit(() => controller.dispose, [controller])
   useCommit(() => {
     controller.update(options)
   })
-  useCommit(() => controller.dispose, [controller])
 
   return controller.binding
 }

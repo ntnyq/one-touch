@@ -55,10 +55,35 @@ export function mount(surface: HTMLElement) {
 | --------------------------- | ------------------------------------------------------ |
 | `bindGesture`               | Forward pointer or touch input                         |
 | `bindWheel`, `bindTrackpad` | Handle wheel input or normalized scrolling and zooming |
+| `bindKeyboard`              | Keyboard controls                                      |
 | `bindHover`                 | Track pointer hover                                    |
 | `consumeScroll`             | Apply the scrollable part of a drag                    |
 
 Calling `bindGesture` twice for the same element and session throws before listeners or styles change. Unbind before rebinding. Different sessions may share an element.
+
+## Browser input policy
+
+`pointerTypes` filters devices on press, e.g. `['touch', 'pen']`. Omit for all devices or pass an empty array to disable contact input. Touch Events count as `touch`. `preventClick: true` requires a manager with `pan` and intercepts the next pointer click in capture after `panEnd`. A new press clears the guard. Keyboard clicks remain available. `preventContextMenu: true` prevents the default menu on the surface. Both flags default to false. Pass `signal` to detach with `AbortController.abort()`. An already aborted signal skips installation.
+
+## Input filtering and boundary cancellation
+
+`buttons` accepts a mouse button mask from 0 to 31. Primary is 1 (default), secondary 2, middle 4, back 8 and forward 16. Use 3 for either primary or secondary, or 0 to exclude mice. Use `preventContextMenu: true` for secondary-button drags to keep the browser menu from interrupting them. A move with no allowed button held cancels the session.
+
+`ignore` accepts a CSS selector such as `'button, input'` or a predicate receiving the native event. It skips presses on matching descendants and their children or when the predicate returns `true`. The check runs once per press. Later moves, releases and cancellations from ignored contacts are skipped. `cancelOnLeave` defaults to false. Enable it to cancel the entire session, including pending holds, when a tracked contact moves or lifts outside the target's `getBoundingClientRect()`. Edges are inclusive. The check uses client coordinates before mapping.
+
+## Edge scrolling
+
+Pass the scroll surface to `createAutoScroll({ container })`. Call `update({ x, y })` with client coordinates during a drag.
+
+`createAutoScroll` uses both axes by default. Limit it with `axis: 'x'` or `'y'`. The default `threshold` is 60 CSS pixels, capped at half the visible extent. The default `maxSpeed` is 800 CSS pixels per second. Zero disables scrolling. The curve exponent `acceleration` defaults to 2. Holding the pointer still near an edge continues scrolling.
+
+Use synchronous scrolling with nonnegative offsets. List `parents` nearest first to pass unconsumed motion outward per axis. The `onScroll({ x, y })` callback receives the total actual displacement across the chain. Call the sort preset or drop controller’s `refresh()` there. Call `stop()` on release or cancellation and `destroy()` on teardown.
+
+## Keyboard controls
+
+Import `bindKeyboard(target, handle)` from `one-touch/dom` to give a focusable control a keyboard alternative to dragging. The handler receives `key` and `repeat`. Return `true` to prevent the default action. Call the returned cleanup on unmount.
+
+Tab, modified shortcuts, composition, editing, descendant events and previously consumed keys pass through. Supply a name, instructions and a visible focus indicator. Use native buttons for activation and announce results with `role="status"`.
 
 ## License
 

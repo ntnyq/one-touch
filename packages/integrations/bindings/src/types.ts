@@ -1,8 +1,16 @@
 import type { GestureInstance } from '@one-touch/core'
 import type { BindGestureOptions, GestureTarget } from '@one-touch/dom'
-import type { ManagerOptions, PluginRegistration } from '@one-touch/manager'
+import type {
+  GestureManager,
+  ManagerOptions,
+  PluginInspection,
+  PluginRegistration,
+} from '@one-touch/manager'
 import type { createTouchHandlers } from '@one-touch/miniprogram'
-import type { GestureOptions } from '@one-touch/recognizers'
+import type {
+  createDefaultPlugins,
+  GestureOptions,
+} from '@one-touch/recognizers'
 
 /**
  * Preset recognizers, optional plugins and the browser scrolling policy.
@@ -15,19 +23,60 @@ export type UseGestureOptions<
 > = GestureOptions<TRaw, TPlugins> & BindGestureOptions
 
 /**
- * Stable references for one component instance across updates.
+ * Include built-ins only for adapters using the preset.
  */
-export interface GestureBinding<TRaw = unknown> {
+export type BindingPlugins<
+  TPlugins extends readonly PluginRegistration[],
+  TPreset extends boolean,
+> = TPreset extends true
+  ? readonly [...ReturnType<typeof createDefaultPlugins>, ...TPlugins]
+  : TPlugins
+
+/**
+ * Stable references for one component instance across updates.
+ * @template TRaw - Native event retained on gesture frames.
+ * @template TPlugins - Additional plugins or the complete explicit tuple.
+ * @template TPreset - Whether the adapter prepends the built-in plugins.
+ */
+export interface GestureBinding<
+  TRaw = unknown,
+  TPlugins extends readonly PluginRegistration[] = readonly [],
+  TPreset extends boolean = true,
+> {
   /**
-   * Session controls and manual input. The framework owns cleanup.
+   * Session controls and manual input. Enablement follows manager replacements.
+   * Plugin queries return undefined until installation and after disposal.
+   * Option patches target the current installation only. The framework owns cleanup.
    */
-  readonly gesture: GestureInstance<TRaw>
+  readonly gesture: Omit<GestureInstance<TRaw>, 'enable' | 'disable'>
+    & Pick<
+      GestureManager<BindingPlugins<TPlugins, TPreset>, TRaw>,
+      'subscribe' | 'once' | 'enable' | 'disable' | 'updateOptions'
+    >
+    & PluginInspection<BindingPlugins<TPlugins, TPreset>[number], undefined> & {
+      /**
+       * Extensions of the current installation. Entries are absent before mount and after disposal.
+       */
+      readonly extensions: Partial<
+        GestureManager<BindingPlugins<TPlugins, TPreset>, TRaw>['extensions']
+      >
+    }
   /**
    * Bind these callbacks to a mini program component.
    */
   readonly handlers: ReturnType<typeof createTouchHandlers<TRaw>>
   /**
    * Browser callback ref. Pass null to detach the current element.
+   * @param element - New interaction surface, or null to remove listeners.
+   * @example
+   * ```typescript
+   * import { createBinding } from '@one-touch/bindings'
+   * const controller = createBinding()
+   * controller.update({})
+   * controller.binding.ref(document.body)
+   * controller.binding.ref(null)
+   * controller.dispose()
+   * ```
    */
   readonly ref: (element: GestureTarget | null) => void
 }
@@ -44,7 +93,19 @@ export type PluginGestureOptions<
  * Lifecycle fields common to preset and explicit registrations.
  */
 export type BindingSettings<TRaw> = {
-  [K in 'plugins' | 'clock' | 'trace' | 'rules' | 'onInput' | 'mapPoint']?:
-    | ManagerOptions<readonly PluginRegistration[], TRaw>[K]
-    | undefined
+  /**
+   * Own settings keyed by plugin name. Public adapters validate the tuple.
+   */
+  options?: object | undefined
+} & {
+  [
+    K in
+      | 'plugins'
+      | 'clock'
+      | 'trace'
+      | 'lifecycleNow'
+      | 'rules'
+      | 'onInput'
+      | 'mapPoint'
+  ]?: ManagerOptions<readonly PluginRegistration[], TRaw>[K] | undefined
 } & BindGestureOptions

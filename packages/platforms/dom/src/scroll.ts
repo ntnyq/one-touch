@@ -1,4 +1,11 @@
 import type { Point } from '@one-touch/core'
+import { SCROLL_AXIS, SCROLL_PROPERTY } from './constants.ts'
+import type { ScrollProperty } from './types.ts'
+
+/**
+ * Shared registry key for press identity across the manager and DOM scroll adapter.
+ */
+const PRESS_SYMBOL = Symbol.for('one-touch.press')
 
 /**
  * Preserve fractional CSS pixels lost when a browser rounds a scroll write.
@@ -7,7 +14,7 @@ import type { Point } from '@one-touch/core'
 const offsets = new WeakMap<
   object,
   { press?: symbol | undefined } & Partial<
-    Record<'scrollTop' | 'scrollLeft', { actual: number; target: number }>
+    Record<ScrollProperty, { actual: number; target: number }>
   >
 >()
 
@@ -18,10 +25,9 @@ const offsets = new WeakMap<
  */
 function beginScroll(element: object, delta: Point) {
   // A parent may receive its first routed delta midway through a press.
-  const keyPress = Symbol.for('one-touch.press')
   const press =
-    keyPress in delta && typeof delta[keyPress] === 'symbol'
-      ? delta[keyPress]
+    PRESS_SYMBOL in delta && typeof delta[PRESS_SYMBOL] === 'symbol'
+      ? delta[PRESS_SYMBOL]
       : undefined
 
   if (
@@ -78,7 +84,7 @@ export function consumeScroll(
   delta: Point,
   axis?: keyof Point,
 ): Point {
-  if (!validDelta(delta)) {
+  if (!isValidScrollDelta(delta)) {
     return {
       x: 0,
       y: 0,
@@ -92,7 +98,7 @@ export function consumeScroll(
   }
 
   const horizontal = Math.abs(delta.x) >= Math.abs(delta.y)
-  const direction = horizontal ? 'x' : 'y'
+  const direction = horizontal ? SCROLL_AXIS.x : SCROLL_AXIS.y
 
   if (axis && axis !== direction) {
     return {
@@ -101,7 +107,7 @@ export function consumeScroll(
     }
   }
 
-  const key = horizontal ? 'scrollLeft' : 'scrollTop'
+  const key = SCROLL_PROPERTY[direction]
   const limit = Math.max(
     0,
     horizontal
@@ -130,7 +136,7 @@ export function consumeScroll(
  */
 function applyScroll(
   element: { scrollLeft: number; scrollTop: number },
-  { key, limit }: { key: 'scrollTop' | 'scrollLeft'; limit: number },
+  { key, limit }: { key: ScrollProperty; limit: number },
   delta: Point,
   direction: keyof Point,
 ) {
@@ -178,6 +184,6 @@ function applyScroll(
  * @param delta - Unchecked displacement from the host.
  * @returns Whether both components can be applied safely.
  */
-function validDelta(delta: Point | null | undefined) {
+function isValidScrollDelta(delta: Point | null | undefined) {
   return Number.isFinite(delta?.x) && Number.isFinite(delta?.y)
 }

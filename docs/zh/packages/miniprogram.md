@@ -1,5 +1,7 @@
 # @one-touch/miniprogram
 
+[`@one-touch/wechat`](./wechat.md) · 微信原生手势组件、Behavior 和 WXS 变换。
+
 使用 `pnpm add @one-touch/miniprogram` 安装独立包并导入 `createTouchHandlers`。已安装 `one-touch` 时，可直接从 `one-touch/miniprogram` 导入该函数。
 
 每个组件创建一个[手势管理器](../guide/composition.md)，传给 `createTouchHandlers(manager)`。转发 `touchcancel` 可丢弃待发事件并停止长按计时。
@@ -17,8 +19,8 @@
 
 ## 导出
 
-- **函数** `bindMiniGame`、`createTouchHandlers`
-- **类型** `MiniGameTarget`
+- **函数** [`bindMiniGame`](../api/miniprogram.md#bind-mini-game)、[`createTouchHandlers`](../api/miniprogram.md#create-touch-handlers)
+- **类型** [`MiniGameTarget`](../api/miniprogram.md#mini-game-target)
 
 ## 微信原生
 
@@ -83,6 +85,14 @@ export function mount(host: MiniGameTarget) {
 [发布检查与兼容性](../develop/release.md)
 
 ## 微信 WXS {#wxs}
+
+单指平移可设置 `data-axis-threshold="{{8}}"` 和 `data-handoff="{{true}}"`。启用后实现 `forwardHandoff({ id, handoff })`，按 `handoff.axis` 和 `handoff.delta` 消费剩余位移。使用 `data-direction`、`data-max-angle`、`data-min-distance`、`data-min-velocity`、`data-activation-delay`、`data-min-pointers` 或 `data-max-pointers` 时，实现 `reportDecision({ id, decision })` 接收激活、失败或取消通知。
+
+原生 WXS 节点可用 `data-inertia="{{true}}"`、`data-snap-x="{{[0, 80, 160]}}"`、`data-snap-y` 和 `data-rebound="{{36}}"` 开启平移惯性、吸附和回弹。启用后需提供 `releaseTransform({ id, view })` 和 `settleTransform({ id, view })`。前者接收动画起点，后者提交停点。无需动画或手势取消时沿用 `commitTransform`。微信原生组件已封装这三个回调。
+
+将同一节点的四个触摸阶段全部绑定到 `motion.pan`、`motion.pinch`、`motion.rotate` 或 `motion.swipe`，即可单独识别对应手势。也可以统一绑定 `motion.transform` 并通过 `data-gesture` 选择。切换手势时递增 `data-revision` 并同步已提交样式。平移支持 `data-axis="auto"`。设置 `data-emit-move="{{true}}"` 和 `data-move-interval="{{50}}"` 可每隔至少 50 ms 调用一次 `previewTransform`。通过 `data-move` 修改回调名。滑动仅在达到阈值时调用 `commitSwipe({ id, swipe })`，可用 `data-swipe-commit` 改名。
+
+直接绑定 `transform.wxs` 时，使用 `data-drag-only="{{true}}"` 在第二指按下时取消拖动。使用 `data-axis="x"` 或 `data-axis="y"` 限制平移轴，使用 `data-rotatable="{{false}}"` 关闭旋转并保留缩放。
 
 从已安装的 `@one-touch/miniprogram` 包根目录复制 `transform.wxs` 到页面目录。通过 `<wxs module="motion" src="./transform.wxs" />` 引入，将开始、移动、结束和取消事件都绑定到 `motion.transform`。使用 `data-x`、`data-y`、`data-scale` 和 `data-rotation` 初始化各节点。单指平移，双指按中心位移平移并绕元素中心缩放和旋转。结束时调用页面的 `commitTransform`（可用 `data-commit` 改名），提交 `id, x, y, scale, rotation, cancelled`，单位为像素、倍率和度。取消或第三指按下恢复初始位置。隐藏时通过 `wx:if` 移除节点，重建时传入已提交值。完整绑定见 `examples/wechat/render.wxml`。
 
