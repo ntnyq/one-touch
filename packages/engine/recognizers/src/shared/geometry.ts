@@ -63,12 +63,17 @@ export function hasSameContacts(
   previous: GestureFrame,
   frame: Pick<GestureFrame, 'points'>,
 ) {
-  return (
-    previous.points.length === frame.points.length
-    && previous.points.every(
-      (point, index) => point.id === frame.points[index]?.id,
-    )
-  )
+  if (previous.points.length !== frame.points.length) {
+    return false
+  }
+
+  for (let i = 0; i < previous.points.length; i++) {
+    if (previous.points[i]?.id !== frame.points[i]?.id) {
+      return false
+    }
+  }
+
+  return true
 }
 
 /**

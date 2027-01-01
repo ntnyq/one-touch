@@ -40,6 +40,11 @@ function trackPoints(
   previous: readonly TouchPoint[],
   current: readonly TouchPoint[],
 ): TouchPoint[] {
+  // A single contact has no ordering or duplicate IDs to resolve.
+  if (current.length === 1 && current[0]) {
+    return [snapshotPoint(current[0])]
+  }
+
   const remaining = new Map<number, TouchPoint>()
 
   for (const point of current) {
@@ -105,7 +110,10 @@ function createFrame<TRaw>(
   points: TouchPoint[],
   active?: GestureFrame<TRaw>,
 ) {
-  const changedPoints = input.changedPoints.map(snapshotPoint)
+  const changedPoints =
+    input.changedPoints.length === 1 && input.changedPoints[0]
+      ? [snapshotPoint(input.changedPoints[0])]
+      : input.changedPoints.map(snapshotPoint)
   // System interruptions can clear both lists. Reuse the last known center.
   const position =
     getCenter(points) ?? getCenter(changedPoints) ?? active?.center

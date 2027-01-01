@@ -1,7 +1,33 @@
+import { createSession } from '@one-touch/core'
 import { definePlugin } from '@one-touch/plugin'
 import { createPluginTester, createGestureDriver } from '@one-touch/test-utils'
 import { expect, expectTypeOf, it, vi } from 'vitest'
+import { PluginDispatch } from '../src/dispatch.ts'
 import { createExclusiveRule, createManager } from '../src/index.ts'
+
+it('checks eligibility once on moves without a phase hook', () => {
+  const isDisabled = vi.fn<() => boolean>(() => false)
+  const dispatch = new PluginDispatch(undefined, isDisabled, () => false)
+  const onFrame = vi.fn<() => void>()
+
+  dispatch.hooks = {
+    onFrame,
+  }
+  const driver = createGestureDriver(() =>
+    createSession({
+      onInput: frame => dispatch.onFrame(frame),
+    }),
+  )
+
+  driver.press()
+  isDisabled.mockClear()
+  driver.move({
+    x: 12,
+  })
+  expect(onFrame).toHaveBeenCalledTimes(2)
+  expect(isDisabled).toHaveBeenCalledOnce()
+  driver.destroy()
+})
 
 it('dispatches session phases before frame hooks and distinguishes partial changes', () => {
   const calls: string[] = []
@@ -286,4 +312,53 @@ it('rejects empty input handlers and rolls back setup', () => {
 
   expect(() => createPluginTester(plugin)).toThrow('Missing input hook')
   expect(dispose).toHaveBeenCalledOnce()
+})
+
+it('stops delivery when a move disables the next plugin and resumes after enable', () => {
+  const move = vi.fn<() => void>()
+  const disable = vi.fn<() => void>()
+  const driver = createGestureDriver(() =>
+    createManager({
+      plugins: [
+        definePlugin({
+          name: 'control',
+          events: [],
+          setup() {
+            return {
+              onMove: disable,
+            }
+          },
+        }),
+        definePlugin({
+          name: 'observer',
+          events: [],
+          setup() {
+            return {
+              onMove: move,
+            }
+          },
+        }),
+      ],
+    }),
+  )
+
+  disable.mockImplementationOnce(() => driver.gesture.disable('observer'))
+  driver.press()
+  driver.move({
+    x: 10,
+  })
+  driver.release(1)
+  driver.press()
+  driver.move({
+    x: 20,
+  })
+  driver.release(1)
+  expect(move).not.toHaveBeenCalled()
+  driver.gesture.enable('observer')
+  driver.press()
+  driver.move({
+    x: 30,
+  })
+  expect(move).toHaveBeenCalledOnce()
+  driver.destroy()
 })

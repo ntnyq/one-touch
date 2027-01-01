@@ -56,6 +56,13 @@ export function getCenter(points: readonly Point[]): Point | undefined {
     return undefined
   }
 
+  if (points.length === 1 && points[0]) {
+    return {
+      x: points[0].x,
+      y: points[0].y,
+    }
+  }
+
   let x = 0
   let y = 0
 
@@ -96,6 +103,12 @@ export function composeTransform(
 
   const { deltaScale: scale, deltaRotation: rotation } = change
   const [a, b, c, d, e, f] = matrix
+
+  // Pure translation keeps the existing linear mapping, even after a pinch.
+  if (rotation === 0 && scale === 1) {
+    return [a, b, c, d, e - from.x + to.x, f - from.y + to.y]
+  }
+
   const radians = (rotation * Math.PI) / TURN_DEGREES.half
   const x = Math.cos(radians) * scale
   const y = Math.sin(radians) * scale

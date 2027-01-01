@@ -231,6 +231,40 @@ it('scopes global touch lists to contacts started in one area on request', () =>
   expect(end.changedPoints).toStrictEqual(start.points)
 })
 
+it('keeps single moves scoped and admits a replacement only on start', () => {
+  const touch = {
+    identifier: a.id,
+    clientX: 3,
+    clientY: 4,
+    force: 0,
+  }
+  const event = {
+    timeStamp: 1,
+    touches: [touch],
+    changedTouches: [touch],
+  }
+  const session = createSession()
+  const start = session.feed(normalizeTouch('start', event, []))
+
+  touch.clientX = 6
+  const move = session.feed(normalizeTouch('move', event, start?.points))
+
+  expect(move?.points[0]).toStrictEqual({
+    id: a.id,
+    x: 6,
+    y: 4,
+    pressure: 0,
+  })
+  expect(Object.isFrozen(move?.points[0])).toBe(true)
+  touch.identifier = b.id
+  expect(
+    session.feed(normalizeTouch('move', event, move?.points)),
+  ).toBeUndefined()
+  expect(session.getState()).toBe(move)
+  expect(normalizeTouch('start', event, move?.points).points[0]?.id).toBe(b.id)
+  session.destroy()
+})
+
 it('exposes the four input phases accepted by gesture sessions', () => {
   expect(INPUT_TYPE).toStrictEqual({
     start: 'start',

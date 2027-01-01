@@ -12,60 +12,63 @@ import { computeMotion } from './motion.ts'
  */
 export function createContact<TRaw>() {
   let first: GestureFrame<TRaw> | undefined
-  let last: MotionEvent<TRaw> | undefined
   let current: GestureFrame<TRaw> | undefined
-  let event: MotionEvent<TRaw> | undefined
-  let offset = 0
-  let isInterrupted = false
+  let sample: ContactSample<TRaw> | undefined
   const flags: ContactFlags = {
     tapTolerance: GESTURE_DEFAULTS.tap.tolerance,
     isPanning: false,
     hasLongPressed: false,
   }
 
+  /**
+   * Release the cached frame and clear session flags.
+   */
   function reset() {
     first = undefined
-    last = undefined
     current = undefined
-    event = undefined
+    sample = undefined
     flags.isPanning = false
     flags.hasLongPressed = false
   }
 
+  /**
+   * Share one sample across recognizers, including on the final frame.
+   * @param frame - Accepted input snapshot.
+   * @returns The current measurement while tracking a single contact.
+   */
   function read(frame: GestureFrame<TRaw>) {
-    if (current !== frame) {
-      if (frame.isFirst) {
-        reset()
+    if (current === frame) {
+      return sample
+    }
 
-        if (frame.points.length === POINTER_COUNT.single) {
-          first = frame
-        }
-      }
+    if (frame.isFirst) {
+      reset()
 
-      current = frame
-      event = undefined
-
-      if (first) {
-        isInterrupted = hasInterruption(first, frame)
-        event = computeMotion(first.center, last, frame)
-        offset = getDistance(first.center, frame.center)
-        last = event
-
-        if (isInterrupted || frame.isLast) {
-          first = undefined
-          last = undefined
-        }
+      if (frame.points.length === POINTER_COUNT.single) {
+        first = frame
       }
     }
 
-    return (
-      event && {
-        event,
-        offset,
-        isInterrupted,
-        flags,
-      }
-    )
+    current = frame
+
+    if (!first) {
+      sample = undefined
+
+      return undefined
+    }
+
+    sample = {
+      event: computeMotion(first.center, sample?.event, frame),
+      offset: getDistance(first.center, frame.center),
+      isInterrupted: hasInterruption(first, frame),
+      flags,
+    }
+
+    if (sample.isInterrupted || frame.isLast) {
+      first = undefined
+    }
+
+    return sample
   }
 
   return {
@@ -111,4 +114,26 @@ export interface ContactFlags {
    * A delivered long press suppresses the current tap.
    */
   hasLongPressed: boolean
+}
+
+/**
+ * Per-frame motion and shared recognition state.
+ */
+interface ContactSample<TRaw> {
+  /**
+   * Motion relative to the initial contact.
+   */
+  event: MotionEvent<TRaw>
+  /**
+   * Distance from the initial center.
+   */
+  offset: number
+  /**
+   * Whether another contact or cancellation ended tracking.
+   */
+  isInterrupted: boolean
+  /**
+   * Session state shared by press and movement recognizers.
+   */
+  flags: ContactFlags
 }

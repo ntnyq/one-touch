@@ -1,4 +1,5 @@
 import type { InputType, TouchPoint } from '@one-touch/core'
+import type { GestureTrace } from '@one-touch/manager'
 import {
   createInput as createGestureInput,
   createGestureDriver,
@@ -471,4 +472,72 @@ it('restarts discontinuous transforms on identifier replacement even when the co
     'start',
     'scale 0.5',
   ])
+})
+
+it('preserves motion when a lone transform listener replaces itself', () => {
+  const events: TransformEvent[] = []
+  const next = vi.fn<(event: TransformEvent) => void>()
+  const gesture = createBasicGesture()
+  const stop = gesture.subscribe('transform', event => {
+    events.push(event)
+    stop()
+    gesture.subscribe('transform', next)
+  })
+
+  gesture.feed(createInput('start', 0, a))
+  gesture.feed(createInput('move', 10, createPoint(1, 5)))
+  expect(next).not.toHaveBeenCalled()
+  gesture.feed(createInput('move', 20, createPoint(1, 15)))
+  expect(events).toHaveLength(1)
+  expect(next).toHaveBeenCalledOnce()
+  expect(next.mock.calls[0]?.[0]).toMatchObject({
+    movement: {
+      x: 15,
+      y: 0,
+    },
+    delta: {
+      x: 10,
+      y: 0,
+    },
+    matrix: [1, 0, 0, 1, 15, 0],
+  })
+  gesture.destroy()
+})
+
+function observeSecondTransform(subscribe: () => void) {
+  return (entry: GestureTrace) => {
+    if (
+      entry.kind === 'event'
+      && entry.event === 'transform'
+      && entry.timeStamp === 20
+    ) {
+      subscribe()
+    }
+  }
+}
+
+it('allows trace to subscribe to the current transform after unobserved moves', () => {
+  const events: TransformEvent[] = []
+  const gesture = createBasicGesture({
+    trace: observeSecondTransform(() => {
+      gesture.subscribe('transform', event => events.push(event))
+    }),
+  })
+
+  gesture.feed(createInput('start', 0, a))
+  gesture.feed(createInput('move', 10, createPoint(1, 5)))
+  gesture.feed(createInput('move', 20, createPoint(1, 15)))
+  expect(events).toHaveLength(1)
+  expect(events[0]).toMatchObject({
+    delta: {
+      x: 10,
+      y: 0,
+    },
+    velocity: {
+      x: 0.75,
+      y: 0,
+    },
+    matrix: [1, 0, 0, 1, 15, 0],
+  })
+  gesture.destroy()
 })

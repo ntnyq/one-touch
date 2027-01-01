@@ -78,11 +78,8 @@ function trackPan<TRaw>(context: PanContext<TRaw>): PluginHooks<TRaw> {
     } else if (intentState === PAN_INTENT.accepted) {
       const payload = intent.createPayload(event)
 
-      if (!flags.isPanning) {
-        flags.isPanning = true
-        emit(events[PHASE_INDEX.start], payload)
-      }
-
+      flags.isPanning = true
+      emit(events[PHASE_INDEX.start], payload)
       emit(events[PHASE_INDEX.update], payload)
     }
   }
@@ -124,7 +121,11 @@ function trackPan<TRaw>(context: PanContext<TRaw>): PluginHooks<TRaw> {
           )
         }
       } else if (frame.type === INPUT_TYPE.move) {
-        handlePanMove(event, offset)
+        if (flags.isPanning) {
+          emit(events[PHASE_INDEX.update], intent.createPayload(event))
+        } else {
+          handlePanMove(event, offset)
+        }
       }
     },
   }
@@ -132,12 +133,12 @@ function trackPan<TRaw>(context: PanContext<TRaw>): PluginHooks<TRaw> {
 
 /**
  * Resolve the dominant axis before allowing the first emission.
- * @param flags - Shared tap tolerance and activation state.
+ * @param flags - Shared tap tolerance.
  * @param policy - Validated movement and axis checks.
  * @returns A session-scoped intent resolver and payload builder.
  */
 function createIntent<TRaw>(
-  flags: { isPanning: boolean; tapTolerance: number },
+  flags: { tapTolerance: number },
   policy: ReturnType<typeof createPanPolicy>,
 ) {
   const { isAxisLocked, axisThreshold } = policy
@@ -167,9 +168,8 @@ function createIntent<TRaw>(
       }
 
       return initialMovement
-        && (flags.isPanning
-          || (reached
-            && policy.ready(event.duration, offset, flags.tapTolerance)))
+        && reached
+        && policy.ready(event.duration, offset, flags.tapTolerance)
         ? PAN_INTENT.accepted
         : PAN_INTENT.pending
     },

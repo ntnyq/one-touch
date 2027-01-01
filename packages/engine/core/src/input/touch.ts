@@ -93,16 +93,7 @@ export function normalizeTouch<TRaw extends TouchEventLike>(
   }
 
   if (previous) {
-    // Only a start can admit new identifiers from a page-wide touch list.
-    const ids = new Set(previous.map(point => point.id))
-
-    if (type === INPUT_TYPE.start) {
-      for (const point of changedPoints) {
-        ids.add(point.id)
-      }
-    }
-
-    points = points.filter(point => ids.has(point.id))
+    points = scopeTouches(type, previous, points, changedPoints)
   }
 
   const input = {
@@ -131,14 +122,18 @@ export function normalizeTouch<TRaw extends TouchEventLike>(
  * @returns Whether coordinates and supplied pressures are finite and identifiers are unique.
  */
 function hasValidContacts(points: readonly TouchPoint[]) {
+  for (const point of points) {
+    if (
+      !isFinitePoint(point)
+      || (point.pressure !== undefined && !Number.isFinite(point.pressure))
+    ) {
+      return false
+    }
+  }
+
   return (
-    points.every(
-      point =>
-        isFinitePoint(point)
-        && (point.pressure === undefined || Number.isFinite(point.pressure)),
-    )
-    && (points.length < 2
-      || new Set(points.map(point => point.id)).size === points.length)
+    points.length < 2
+    || new Set(points.map(point => point.id)).size === points.length
   )
 }
 
@@ -201,4 +196,37 @@ function createInvalidInput<TRaw>(
  */
 function isHostEvent(event: unknown) {
   return typeof event === 'object' && event !== null
+}
+
+/**
+ * Only starts can admit new identifiers from a page-wide touch list.
+ * @param type - Incoming touch phase.
+ * @param previous - Contacts tracked by this interaction region.
+ * @param points - Current page contacts.
+ * @param changedPoints - Contacts that triggered the event.
+ * @returns Active local contacts in host order.
+ */
+function scopeTouches(
+  type: InputType,
+  previous: readonly TouchPoint[],
+  points: TouchPoint[],
+  changedPoints: readonly TouchPoint[],
+) {
+  if (
+    type !== INPUT_TYPE.start
+    && previous.length === 1
+    && points.length === 1
+  ) {
+    return points[0]?.id === previous[0]?.id ? points : []
+  }
+
+  const ids = new Set(previous.map(point => point.id))
+
+  if (type === INPUT_TYPE.start) {
+    for (const point of changedPoints) {
+      ids.add(point.id)
+    }
+  }
+
+  return points.filter(point => ids.has(point.id))
 }

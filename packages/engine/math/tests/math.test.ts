@@ -229,3 +229,25 @@ it('converts top-left CSS coordinates to a bottom-left WebGL buffer', () => {
     y: 560,
   })
 })
+
+it('translates a scaled and rotated mapping without changing its linear part', () => {
+  const previous = [0, 2, -2, 0, 5, 10] as const
+  const result = composeTransform(
+    previous,
+    {
+      x: 10,
+      y: 7,
+    },
+    {
+      x: 14,
+      y: 3,
+    },
+    {
+      deltaScale: 1,
+      deltaRotation: 0,
+    },
+  )
+
+  expect(result).toStrictEqual([0, 2, -2, 0, 9, 6])
+  expect(result).not.toBe(previous)
+})

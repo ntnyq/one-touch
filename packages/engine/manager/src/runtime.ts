@@ -5,21 +5,22 @@ import { createComposition } from './composition.ts'
 import type { Participant } from './composition.ts'
 import { TRACE } from './constants.ts'
 import { createDependencyContext } from './dependencies.ts'
-import { PluginDispatch } from './dispatch.ts'
+import {
+  areAllEnabled,
+  getDirectListener,
+  getFramePhase,
+  dispatchEvent,
+  PluginDispatch,
+} from './dispatch.ts'
 import { createInspection } from './inspection.ts'
 import { copyManagerConfig, isListener } from './options.ts'
 import { getCallbackName } from './registry.ts'
-import { createMeasurement } from './timing.ts'
+import { createMeasurement, scheduleTimer } from './timing.ts'
 import type {
   GestureManager,
   ManagerOptions,
   PluginRegistration,
 } from './types.ts'
-
-/**
- * Largest delay in milliseconds that fits in a signed 32-bit host timer.
- */
-const MAX_TIMER_DELAY_MS = 2147483647
 
 /**
  * Isolate all mutable dispatch state from reusable plugin definitions.
@@ -195,6 +196,10 @@ export class Runtime<TPlugins extends readonly PluginRegistration[], TRaw> {
    * @returns The plugin failure callback.
    */
   createFailureHandler(name: string, entry: Participant | undefined) {
+    if (!entry && !this.config.trace) {
+      return () => {}
+    }
+
     const report = (reason: string) =>
       this.config.trace?.({
         kind: TRACE.failure,
@@ -266,11 +271,7 @@ export class Runtime<TPlugins extends readonly PluginRegistration[], TRaw> {
       lifecycle.canRun() && !this.isInactive()
         ? lifecycle.task(scheduleTask, delay, run)
         : () => {}
-    const emit = (key: string, payload: unknown) => {
-      if (lifecycle.canRun()) {
-        this.emit(name, key, payload)
-      }
-    }
+    const emit = this.createEmitter(name, lifecycle, entry)
     const isEventNeeded = (key: string) =>
       entry !== undefined
       || (this.listeners.get(key)?.size ?? 0) > 0
@@ -489,8 +490,11 @@ export class Runtime<TPlugins extends readonly PluginRegistration[], TRaw> {
     this.beginFrame(frame)
     const isCancelFrame = frame.type === INPUT_TYPE.cancel
 
+    const phase = getFramePhase(frame)
+    const allEnabled = areAllEnabled(this)
+
     for (const hook of this.hooks) {
-      hook.onFrame(frame)
+      hook.onFrame(frame, phase, allEnabled)
 
       if (this.isInterrupted) {
         return
@@ -553,52 +557,40 @@ export class Runtime<TPlugins extends readonly PluginRegistration[], TRaw> {
   readonly session
 
   /**
-   * Validate ownership and notify a snapshot of subscribers.
+   * Resolve stable registration data once and read live subscriptions on emit.
    * @param name - Emitting plugin.
-   * @param key - Event name.
-   * @param payload - Event data.
+   * @param lifecycle - Current eligibility and cleanup state.
+   * @param entry - Optional arbitration participant.
+   * @returns An event dispatcher scoped to the installation.
    */
-  emit(name: string, key: string, payload: unknown) {
+  private createEmitter(
+    name: string,
+    lifecycle: PluginDispatch<TRaw>,
+    entry: Participant | undefined,
+  ) {
     const keys = this.registry.get(name)
-    const entry = this.participants.get(name)
+    const direct = !entry && !this.config.trace
 
-    if (this.isInactive()) {
-      return
-    }
-
-    if (!this.isReady || keys?.has(key) !== true) {
-      throw new Error(`${name} cannot emit ${key}`)
-    }
-
-    const notify = () => {
-      this.config.trace?.({
-        kind: TRACE.event,
-        timeStamp: this.timeStamp,
-        plugin: name,
-        event: key,
-      })
-      const snapshot = [...(this.listeners.get(key) ?? [])]
-      const internal = this.subscriptions.get(key)
-
-      if (internal) {
-        snapshot.push(...internal)
+    return (key: string, payload: unknown) => {
+      if (!lifecycle.canRun() || this.isInactive()) {
+        return
       }
 
-      for (const listener of snapshot) {
-        listener(payload)
+      if (!this.isReady || keys?.has(key) !== true) {
+        throw new Error(`${name} cannot emit ${key}`)
+      }
 
-        if (this.isInterrupted) {
-          break
+      if (direct && this.isRunning) {
+        const listener = getDirectListener(this, key)
+
+        if (listener !== undefined) {
+          listener?.(payload)
+
+          return
         }
       }
-    }
 
-    const dispatch = entry ? () => entry.emit(notify) : notify
-
-    if (this.isRunning) {
-      dispatch()
-    } else {
-      this.execute(dispatch)
+      dispatchEvent(this, name, key, payload)
     }
   }
 
@@ -625,20 +617,4 @@ export class Runtime<TPlugins extends readonly PluginRegistration[], TRaw> {
 
     this.execute(() => this.session.cancel(), true)
   }
-}
-
-/**
- * Schedule work on the platform clock.
- * @param delay - Milliseconds before dispatch.
- * @param run - Deferred plugin operation.
- * @returns Cancellation function.
- */
-function scheduleTimer(delay: number, run: () => void) {
-  if (delay > MAX_TIMER_DELAY_MS) {
-    throw new RangeError('Host timer delay too large')
-  }
-
-  const id = setTimeout(run, delay)
-
-  return () => clearTimeout(id)
 }

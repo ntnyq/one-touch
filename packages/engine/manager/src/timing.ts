@@ -2,6 +2,11 @@ import { OUTCOME, TRACE } from './constants.ts'
 import type { GestureTrace } from './types.ts'
 
 /**
+ * Largest delay in milliseconds that fits in a signed 32-bit host timer.
+ */
+const MAX_TIMER_DELAY_MS = 2147483647
+
+/**
  * Diagnostic fields shared by timed operations.
  */
 type Lifecycle = Extract<GestureTrace, { kind: typeof TRACE.lifecycle }>
@@ -76,4 +81,20 @@ export function createMeasurement(
       }
     }
   }
+}
+
+/**
+ * Schedule work on the platform clock.
+ * @param delay - Milliseconds before dispatch.
+ * @param run - Deferred plugin operation.
+ * @returns Cancellation function.
+ */
+export function scheduleTimer(delay: number, run: () => void) {
+  if (delay > MAX_TIMER_DELAY_MS) {
+    throw new RangeError('Host timer delay too large')
+  }
+
+  const id = setTimeout(run, delay)
+
+  return () => clearTimeout(id)
 }
