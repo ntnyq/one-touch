@@ -14,16 +14,16 @@ test.each([
   ['taro-react', 'Taro React'],
   ['taro-vue', 'Taro Vue'],
   ['uni-app', 'uni-app'],
-] as const)('checks tap, hold and relaunch in %s', verifySimulator)
+] as const)('checks tap, hold and relaunch in %s', verifySimulatorGestures)
 
-function verifySimulator(host: string, label: string) {
+function verifySimulatorGestures(host: string, label: string) {
   const project = resolve(
     'examples',
     host,
     host === 'uni-app' ? 'dist/build/mp-weixin' : 'dist',
   )
 
-  function run(tool: string, ...args: string[]) {
+  function runWechatIdeCommand(tool: string, ...args: string[]) {
     const raw = execFileSync(
       'wechatide',
       [
@@ -61,8 +61,8 @@ function verifySimulator(host: string, label: string) {
     return result
   }
 
-  function touch(action: string, wait = '0') {
-    run(
+  function sendTouchAction(action: string, wait = '0') {
+    runWechatIdeCommand(
       'automation_element_action',
       '--action',
       action,
@@ -75,8 +75,8 @@ function verifySimulator(host: string, label: string) {
     )
   }
 
-  function check(expected: string) {
-    const content = run(
+  function assertSurfaceText(expected: string) {
+    const content = runWechatIdeCommand(
       'automation_element_action',
       '--action',
       'text',
@@ -93,12 +93,16 @@ function verifySimulator(host: string, label: string) {
     )
   }
 
-  const opened = run('open_project_window', '--window-mode', 'fullMode')
+  const opened = runWechatIdeCommand(
+    'open_project_window',
+    '--window-mode',
+    'fullMode',
+  )
 
   assert.ok(typeof opened === 'object' && opened !== null && 'type' in opened)
 
   try {
-    run(
+    runWechatIdeCommand(
       'automation_navigate',
       '--action',
       'reLaunch',
@@ -107,25 +111,31 @@ function verifySimulator(host: string, label: string) {
       '--wait-for-selector',
       '#surface',
     )
-    check('Tap 0 · Hold 0 Ready')
-    touch('tap')
-    check('Tap 1 · Hold 0 tap')
-    touch('touchstart')
-    touch('touchend', '1')
-    check('Tap 1 · Hold 1 longPress')
-    run(
+    assertSurfaceText('Tap 0 · Hold 0 Ready')
+    sendTouchAction('tap')
+    assertSurfaceText('Tap 1 · Hold 0 tap')
+    sendTouchAction('touchstart')
+    sendTouchAction('touchend', '1')
+    assertSurfaceText('Tap 1 · Hold 1 longPress')
+    runWechatIdeCommand(
       'simulator_screenshot',
       '--path',
       resolve(screenshots, `${host}.png`),
       '--optimize',
       'false',
     )
-    run('automation_navigate', '--action', 'reLaunch', '--url', '/Surface')
-    touch('tap', '1')
-    check('Tap 1 · Hold 0 tap')
+    runWechatIdeCommand(
+      'automation_navigate',
+      '--action',
+      'reLaunch',
+      '--url',
+      '/Surface',
+    )
+    sendTouchAction('tap', '1')
+    assertSurfaceText('Tap 1 · Hold 0 tap')
   } finally {
     if (opened.type === 'newopen') {
-      run('close_project_window')
+      runWechatIdeCommand('close_project_window')
     }
   }
 }

@@ -3,26 +3,21 @@ import {
   copyFileSync,
   existsSync,
   mkdirSync,
-  mkdtempSync,
   readFileSync,
   rmSync,
   writeFileSync,
 } from 'node:fs'
-import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from 'vitest'
 import aggregate from '../packages/one-touch/package.json' with { type: 'json' }
 import {
-  archiveName,
-  archiveDigest,
-  publicationOrder,
-  stageArchives,
+  getArchiveFileName,
+  computeArchiveSha256,
+  resolvePublicationOrder,
+  stageReleaseArchives,
 } from '../scripts/archives.ts'
-import { packagePaths } from '../scripts/packages.ts'
-
-function registryName(folder: string) {
-  return folder === 'one-touch' ? folder : `@one-touch/${folder}`
-}
+import { getWorkspacePackageEntries } from '../scripts/packages.ts'
+import { createTemporaryDirectory } from './shared/temporaryDirectory.ts'
 
 test.each(['typo', 'test:unknown', 'constructor'])(
   'rejects %s before starting a workspace',
@@ -53,7 +48,7 @@ test('prevents filtered checks from producing release archives', () => {
 
 test('orders shared dependencies once before their consumers', () => {
   expect(
-    publicationOrder(
+    resolvePublicationOrder(
       new Map([
         ['one-touch', ['@one-touch/core', '@one-touch/dom']],
         ['@one-touch/dom', ['@one-touch/core']],
@@ -61,18 +56,18 @@ test('orders shared dependencies once before their consumers', () => {
       ]),
     ),
   ).toStrictEqual(['@one-touch/core', '@one-touch/dom', 'one-touch'])
-  expect(archiveName('@one-touch/core', '1.2.3-beta.1')).toBe(
+  expect(getArchiveFileName('@one-touch/core', '1.2.3-beta.1')).toBe(
     'one-touch-core-1.2.3-beta.1.tgz',
   )
-  expect(archiveName('one-touch', '1.2.3')).toBe('one-touch-1.2.3.tgz')
+  expect(getArchiveFileName('one-touch', '1.2.3')).toBe('one-touch-1.2.3.tgz')
 })
 
 test('rejects a missing or cyclic workspace dependency', () => {
-  expect(() => publicationOrder(new Map([['a', ['b']]]))).toThrow(
+  expect(() => resolvePublicationOrder(new Map([['a', ['b']]]))).toThrow(
     'Missing or circular',
   )
   expect(() =>
-    publicationOrder(
+    resolvePublicationOrder(
       new Map([
         ['a', ['b']],
         ['b', ['a']],
@@ -84,31 +79,27 @@ test('rejects a missing or cyclic workspace dependency', () => {
 test('stages only the complete set of unchanged archives in dependency order', ({
   onTestFinished,
 }) => {
-  const workspace = mkdtempSync(join(tmpdir(), 'one-touch-archives-'))
+  const { path: workspace, cleanup } = createTemporaryDirectory(
+    'one-touch-archives-',
+  )
   const source = join(workspace, '.artifacts/release')
   const target = join(workspace, '.artifacts/tarballs')
   const hashes = new Map<string, string>()
 
-  onTestFinished(() =>
-    rmSync(workspace, {
-      recursive: true,
-      force: true,
-    }),
-  )
+  onTestFinished(cleanup)
 
-  for (const [folder, directory] of packagePaths) {
-    const name = registryName(folder)
+  for (const { name, directory } of getWorkspacePackageEntries()) {
     const dest = join(source, 'node_modules', name)
 
     mkdirSync(dest, {
       recursive: true,
     })
     copyFileSync(join(directory, 'package.json'), join(dest, 'package.json'))
-    const file = archiveName(name, aggregate.version)
+    const file = getArchiveFileName(name, aggregate.version)
     const path = join(source, file)
 
     writeFileSync(path, name)
-    const digest = archiveDigest(path)
+    const digest = computeArchiveSha256(path)
 
     hashes.set(file, digest)
     writeFileSync(`${path}.sha256`, digest)
@@ -117,18 +108,18 @@ test('stages only the complete set of unchanged archives in dependency order', (
   const extra = join(source, 'stale.tgz')
 
   writeFileSync(extra, 'extra')
-  expect(() => stageArchives(workspace)).toThrow(
+  expect(() => stageReleaseArchives(workspace)).toThrow(
     'Unexpected release archive set',
   )
   rmSync(extra)
-  const aggregateFile = archiveName('one-touch', aggregate.version)
+  const aggregateFile = getArchiveFileName('one-touch', aggregate.version)
   const file = join(source, aggregateFile)
 
   writeFileSync(file, 'changed')
-  expect(() => stageArchives(workspace)).toThrow(aggregateFile)
+  expect(() => stageReleaseArchives(workspace)).toThrow(aggregateFile)
   expect(existsSync(target)).toBe(false)
   writeFileSync(file, 'one-touch')
-  stageArchives(workspace)
+  stageReleaseArchives(workspace)
   const lines = readFileSync(join(target, 'SHA256SUMS'), 'utf8')
     .trim()
     .split('\n')
@@ -137,8 +128,10 @@ test('stages only the complete set of unchanged archives in dependency order', (
 
   for (const [archive, digest] of hashes) {
     expect(lines).toContain(`${digest}  ${archive}`)
-    expect(archiveDigest(join(target, archive))).toBe(digest)
+    expect(computeArchiveSha256(join(target, archive))).toBe(digest)
   }
 
-  expect(lines.at(-1)).toContain(archiveName('one-touch', aggregate.version))
+  expect(lines.at(-1)).toContain(
+    getArchiveFileName('one-touch', aggregate.version),
+  )
 })

@@ -35,6 +35,8 @@
     "**/dist/**",
     "**/node_modules/**",
     "**/fixtures/**",
+    // The independent template resolves its peers only in the packed release test.
+    "templates/press-counter/**",
     "**/__snapshots__/**",
   ],
   "rules": {

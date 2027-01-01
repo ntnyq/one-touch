@@ -15,8 +15,15 @@ import { packagePaths } from './packages.ts'
 /**
  * Link installed dependencies while keeping tool caches local to this run.
  * Workspace imports should resolve to the same source files as relative imports.
+ * @param source - Installed dependency directory in the checkout.
+ * @param target - Corresponding directory in the isolated workspace.
+ * @param root - Workspace root used to resolve local packages.
  */
-function linkModules(source: string, target: string, root: string) {
+function linkWorkspaceDependencies(
+  source: string,
+  target: string,
+  root: string,
+) {
   mkdirSync(target, {
     recursive: true,
   })
@@ -30,7 +37,7 @@ function linkModules(source: string, target: string, root: string) {
     const to = join(target, name)
 
     if (name === '@one-touch') {
-      linkModules(from, to, root)
+      linkWorkspaceDependencies(from, to, root)
       continue
     }
 
@@ -46,15 +53,17 @@ function linkModules(source: string, target: string, root: string) {
 
 /**
  * Copy current sources, including uncommitted edits, into a fresh workspace.
+ * @returns Absolute path to the temporary workspace.
  */
-export function createWorkspace() {
+export function createIsolatedWorkspace() {
   mkdirSync('.artifacts/runs', {
     recursive: true,
   })
   const root = mkdtempSync(resolve('.artifacts/runs/run-'))
 
   for (const name of readdirSync('.')) {
-    if (name.startsWith('.')) {
+    // The packed plugin template is linted after its public dependencies are installed.
+    if (name.startsWith('.') && name !== '.oxlintrc.jsonc') {
       continue
     }
 
@@ -64,7 +73,7 @@ export function createWorkspace() {
         const file = basename(source)
 
         if (file === 'node_modules') {
-          linkModules(resolve(source), target, root)
+          linkWorkspaceDependencies(resolve(source), target, root)
 
           return false
         }
@@ -99,19 +108,31 @@ export function createWorkspace() {
 }
 
 /**
- * Only standalone builds publish completed directories to the usual paths.
- * A concurrent publisher can replace the destination between the two renames.
+ * Check whether a filesystem error matches one of the expected codes.
+ * @param error - Value caught during a directory rename.
+ * @param codes - Codes handled by the caller.
+ * @returns Whether the caller can handle this error.
  */
-export function publish(root: string, path: string) {
+function hasErrorCode(error: unknown, ...codes: string[]) {
+  return (
+    error instanceof Error
+    && 'code' in error
+    && codes.some(code => code === error.code)
+  )
+}
+
+/**
+ * Move a completed output directory from the isolated workspace into the checkout.
+ * Retry if a concurrent build replaces the destination between the two renames.
+ * @param root - Absolute path to the isolated workspace.
+ * @param path - Directory relative to both the workspace and the checkout.
+ */
+export function replaceOutputDirectory(root: string, path: string) {
   for (;;) {
     try {
       renameSync(path, join(mkdtempSync(join(root, 'old-')), 'dist'))
     } catch (error) {
-      if (!(
-        error instanceof Error
-        && 'code' in error
-        && error.code === 'ENOENT'
-      )) {
+      if (!hasErrorCode(error, 'ENOENT')) {
         throw error
       }
     }
@@ -121,11 +142,7 @@ export function publish(root: string, path: string) {
 
       return
     } catch (error) {
-      if (!(
-        error instanceof Error
-        && 'code' in error
-        && ['EEXIST', 'ENOTEMPTY'].includes(String(error.code))
-      )) {
+      if (!hasErrorCode(error, 'EEXIST', 'ENOTEMPTY')) {
         throw error
       }
     }

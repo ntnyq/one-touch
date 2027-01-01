@@ -1,5 +1,7 @@
 export {
   createDebugger,
+  createGestureProfiler,
+  createLiveDebugger,
   createRecorder,
   inspectRecording,
   replay,

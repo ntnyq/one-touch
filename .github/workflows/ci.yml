@@ -105,7 +105,7 @@ jobs:
           done
       - run: pnpm run typecheck
       - run: pnpm run build
-      - run: pnpm exec vitest run packages/integrations/react/tests packages/one-touch/tests/frameworks.test.ts tests/skills.test.ts
+      - run: pnpm exec vitest run packages/integrations/react/tests packages/one-touch/tests/adapters/frameworks.test.ts tests/skills.test.ts
 
   e2e:
     needs: check

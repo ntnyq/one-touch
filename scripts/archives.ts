@@ -8,7 +8,7 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { join } from 'node:path'
-import { packagePaths } from './packages.ts'
+import { getWorkspacePackageEntries, readPackageManifest } from './packages.ts'
 
 /**
  * Match pnpm's tarball names for scoped and aggregate packages.
@@ -16,7 +16,7 @@ import { packagePaths } from './packages.ts'
  * @param version - Shared release version.
  * @returns File name relative to the packing directory.
  */
-export function archiveName(name: string, version: string) {
+export function getArchiveFileName(name: string, version: string) {
   return `${name.replace('@', '').replace('/', '-')}-${version}.tgz`
 }
 
@@ -25,7 +25,7 @@ export function archiveName(name: string, version: string) {
  * @param file - Path to a packed npm archive.
  * @returns SHA-256 digest in the format accepted by sha256sum.
  */
-export function archiveDigest(file: string) {
+export function computeArchiveSha256(file: string) {
   return createHash('sha256').update(readFileSync(file)).digest('hex')
 }
 
@@ -34,7 +34,7 @@ export function archiveDigest(file: string) {
  * @param dependencies - Published package names and their workspace dependencies.
  * @returns A deterministic publication order.
  */
-export function publicationOrder(
+export function resolvePublicationOrder(
   dependencies: ReadonlyMap<string, readonly string[]>,
 ) {
   const pending = new Map(dependencies)
@@ -62,37 +62,40 @@ export function publicationOrder(
 }
 
 /**
+ * Read the installed manifest used to name and order a release archive.
+ * @param source - Consumer fixture containing the installed release packages.
+ * @param name - Published package name.
+ * @returns The packed version and its internal runtime dependencies.
+ */
+function readReleasePackage(source: string, name: string) {
+  const { version, dependencies } = readPackageManifest(
+    join(source, 'node_modules', name),
+  )
+
+  return {
+    version,
+    dependencies: Object.keys(dependencies).filter(
+      key => key.startsWith('@one-touch/') || key === 'one-touch',
+    ),
+  }
+}
+
+/**
  * Move only the checked archives out of the consumer fixture. The checksum
  * file lists dependencies before their consumers for local inspection.
  * @param workspace - Isolated root whose packed tests and type checks passed.
  */
-export function stageArchives(workspace: string) {
+export function stageReleaseArchives(workspace: string) {
   const source = join(workspace, '.artifacts/release')
   const target = join(workspace, '.artifacts/tarballs')
   const graph = new Map<string, string[]>()
   const files = new Map<string, string>()
 
-  for (const folder of packagePaths.keys()) {
-    const name = folder === 'one-touch' ? folder : `@one-touch/${folder}`
-    const path = join(source, 'node_modules', name, 'package.json')
-    const pkg: unknown = JSON.parse(readFileSync(path, 'utf8'))
+  for (const { name } of getWorkspacePackageEntries()) {
+    const { version, dependencies } = readReleasePackage(source, name)
 
-    assert.ok(
-      pkg !== null
-        && typeof pkg === 'object'
-        && 'version' in pkg
-        && typeof pkg.version === 'string',
-    )
-    const dependencies = 'dependencies' in pkg ? pkg.dependencies : {}
-
-    assert.ok(dependencies !== null && typeof dependencies === 'object')
-    graph.set(
-      name,
-      Object.keys(dependencies).filter(
-        key => key.startsWith('@one-touch/') || key === 'one-touch',
-      ),
-    )
-    files.set(name, archiveName(name, pkg.version))
+    graph.set(name, dependencies)
+    files.set(name, getArchiveFileName(name, version))
   }
 
   const actual = readdirSync(source).filter(file => file.endsWith('.tgz'))
@@ -102,13 +105,13 @@ export function stageArchives(workspace: string) {
     [...files.values()].toSorted(),
     'Unexpected release archive set',
   )
-  const order = publicationOrder(graph)
+  const order = resolvePublicationOrder(graph)
 
   const lines = order.map(name => {
     const file = files.get(name)
 
     assert.ok(file !== undefined)
-    const digest = archiveDigest(join(source, file))
+    const digest = computeArchiveSha256(join(source, file))
 
     assert.equal(
       digest,

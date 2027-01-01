@@ -1,12 +1,26 @@
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+
+/**
+ * Keep transient suites out of concurrent workspace copies.
+ * @returns Unique directory relative to the checkout, removed by the caller.
+ */
+export function createGeneratedSuiteDirectory() {
+  const base = 'examples/vanilla/.artifacts'
+
+  mkdirSync(base, {
+    recursive: true,
+  })
+
+  return mkdtempSync(`${base}/generated-`)
+}
 
 /**
  * Execute generated Vitest files against workspace imports and remove the temporary suite.
  * @param sources - Test modules emitted by the inspector.
  */
-export function runGenerated(sources: string[]) {
-  const dir = mkdtempSync('examples/vanilla/generated-')
+export function runGeneratedGestureTests(sources: string[]) {
+  const dir = createGeneratedSuiteDirectory()
 
   try {
     const files = sources.map((source, index) => {

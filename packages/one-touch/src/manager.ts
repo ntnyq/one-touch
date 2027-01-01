@@ -1,5 +1,6 @@
 export {
   createManager,
+  validatePlugins,
   createNestedGesture,
   createExclusiveRule,
   createRaceRule,
@@ -12,4 +13,5 @@ export type {
   GestureTrace,
   GestureManager,
   ManagerOptions,
+  PluginDiagnostic,
 } from '@one-touch/manager'

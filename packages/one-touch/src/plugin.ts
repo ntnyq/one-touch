@@ -1,8 +1,4 @@
-export {
-  definePlugin,
-  defineRecognizer,
-  PLUGIN_PROTOCOL,
-} from '@one-touch/plugin'
+export { event, definePlugin, PLUGIN_PROTOCOL } from '@one-touch/plugin'
 export type {
   AdvancedOptions,
   Edge,
@@ -17,7 +13,10 @@ export type {
   PinchEvent,
   PluginContext,
   PluginDefinition,
+  PluginDebugValue,
+  PluginDependency,
   PluginHooks,
+  PluginMeta,
   RotateEvent,
   TransformEvent,
   TwoFingerPanEvent,

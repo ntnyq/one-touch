@@ -14,9 +14,11 @@ export default defineConfig({
     },
     include: [
       'tests/*.test.ts',
+      'docs/tests/*.test.ts',
       'skills/one-touch/examples/*.test.ts',
       'packages/{*/*,one-touch}/tests/**/*.test.ts',
       'examples/platforms/*.test.ts',
+      'examples/react-native/*.test.ts',
       'examples/vanilla/*.test.ts',
     ],
     watch: false,

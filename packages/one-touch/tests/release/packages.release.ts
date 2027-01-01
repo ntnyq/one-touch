@@ -4,62 +4,52 @@ import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { API } from 'typescript/sync'
 import { beforeAll, describe, expect, test } from 'vitest'
-import api from './api.json'
-import { archives, root } from './fixtures.ts'
+import { assertRecord, readJsonRecord } from '../../../../scripts/json.ts'
+import { readPackageManifest } from '../../../../scripts/packages.ts'
+import { api, readExportNames } from './shared/api.ts'
+import { archives, root } from './shared/fixtures.ts'
 
-const releaseVersion = manifest('packages/one-touch').version
+const releaseVersion = readReleaseManifest('packages/one-touch').version
 
-function record(value: unknown): asserts value is Record<string, unknown> {
-  assert.ok(
-    typeof value === 'object' && value !== null && !Array.isArray(value),
-  )
-}
+function readReleaseManifest(folder: string) {
+  const manifest = readPackageManifest(folder)
+  const { publishConfig } = manifest
 
-function manifest(folder: string) {
-  const data: unknown = JSON.parse(
-    readFileSync(join(folder, 'package.json'), 'utf8'),
-  )
-
-  record(data)
-  const {
-    name,
-    version,
-    main,
-    types,
-    exports,
-    dependencies = {},
-    publishConfig,
-  } = data
-
-  assert.ok(typeof version === 'string')
-  record(dependencies)
-  record(publishConfig)
+  assertRecord(publishConfig)
 
   return {
-    name,
-    version,
-    main,
-    types,
-    exports,
-    dependencies,
+    ...manifest,
     publishConfig,
   }
 }
 
-function checkPackage({ directory, name, target }: (typeof archives)[number]) {
+function getExportPaths(exports: unknown) {
+  assertRecord(exports)
+
+  return {
+    exports,
+    paths: Object.keys(exports).filter(key => key !== './package.json'),
+  }
+}
+
+function verifyPackageArchive({
+  directory,
+  name,
+  target,
+}: (typeof archives)[number]) {
   const version = releaseVersion
-  const source = manifest(directory)
+  const source = readReleaseManifest(directory)
 
   assert.equal(source.name, name)
   assert.equal(source.version, version, name)
   assert.ok(Object.hasOwn(api, name), name)
-  const pkg = manifest(target)
+  const pkg = readReleaseManifest(target)
+  const { exports, paths } = getExportPaths(pkg.exports)
 
   assert.equal(pkg.name, name)
   assert.equal(pkg.version, version)
-  record(pkg.exports)
   assert.equal(pkg.publishConfig['access'], 'public')
-  assert.equal(pkg.exports['./package.json'], './package.json')
+  assert.equal(exports['./package.json'], './package.json')
   assert.equal(pkg.main, './dist/index.js')
   assert.equal(pkg.types, './dist/index.d.ts')
 
@@ -68,14 +58,13 @@ function checkPackage({ directory, name, target }: (typeof archives)[number]) {
   }
 
   if (name === '@one-touch/miniprogram') {
-    assert.equal(
-      readFileSync(join(target, 'native.uts'), 'utf8'),
-      readFileSync(join(directory, 'native.uts'), 'utf8'),
-    )
-    assert.equal(
-      readFileSync(join(target, 'transform.wxs'), 'utf8'),
-      readFileSync(join(directory, 'transform.wxs'), 'utf8'),
-    )
+    for (const file of ['native.uts', 'transform.wxs']) {
+      assert.equal(
+        readFileSync(join(target, file), 'utf8'),
+        readFileSync(join(directory, file), 'utf8'),
+        file,
+      )
+    }
   }
 
   for (const [dep, range] of Object.entries(source.dependencies)) {
@@ -101,23 +90,32 @@ function checkPackage({ directory, name, target }: (typeof archives)[number]) {
     }
   }
 
-  const paths = Object.keys(pkg.exports).filter(key => key !== './package.json')
-
   for (const path of paths) {
-    const base = path === '.' ? './dist/index' : path.replace('./', './dist/')
+    const file = path.replace(/-[a-z]/g, part => part.slice(1).toUpperCase())
+    const base = file === '.' ? './dist/index' : file.replace('./', './dist/')
 
     assert.deepEqual(
-      pkg.exports[path],
+      exports[path],
       {
         types: `${base}.d.ts`,
         default: `${base}.js`,
       },
       name + path,
     )
+
+    const entry = name + path.slice(1)
+    const expected = api[entry]
+
+    assert.ok(expected, entry)
+    assert.deepEqual(
+      readExportNames(join(target, `${base}.d.ts`)),
+      [...expected.values, ...expected.types].toSorted(),
+      `${entry} declaration exports`,
+    )
   }
 }
 
-test.each(archives)('checks the $name archive', checkPackage)
+test.each(archives)('checks the $name archive', verifyPackageArchive)
 
 test('publishes JSDoc for every member of public factory results', () => {
   const file = join(root, 'factoryResults.mts')
@@ -126,10 +124,11 @@ test('publishes JSDoc for every member of public factory results', () => {
     file,
     `
     import { createBinding, createPluginBinding } from '@one-touch/bindings'
-    import { createGesture } from '@one-touch/core'
+    import { createSession } from '@one-touch/core'
     import { createDebugger, createRecorder } from '@one-touch/devtools'
     import { createLogicalClock } from '@one-touch/manager'
     import { createTouchHandlers } from '@one-touch/miniprogram'
+    import { createNativeTouchHandlers, useNativeGesture } from '@one-touch/react-native'
     import { createGestureDriver, createInput, createTestClock } from '@one-touch/test-utils'
     import { createDOMDriver } from '@one-touch/test-utils/dom'
     import { createMiniProgramDriver, createMiniGameDriver } from '@one-touch/test-utils/miniprogram'
@@ -139,7 +138,7 @@ test('publishes JSDoc for every member of public factory results', () => {
     export type BindingController = typeof controller
     export type PluginController = ReturnType<typeof createPluginBinding>
     export type Binding = BindingController['binding']
-    export type Gesture = ReturnType<typeof createGesture>
+    export type Gesture = ReturnType<typeof createSession>
     export type GestureFrame = NonNullable<ReturnType<Gesture['getState']>>
     export type Debugger = ReturnType<typeof createDebugger>
     export type DebuggerState = ReturnType<Debugger['getState']>
@@ -148,6 +147,8 @@ test('publishes JSDoc for every member of public factory results', () => {
     export type LogicalClock = ReturnType<typeof createLogicalClock>
     export type Clock = LogicalClock['clock']
     export type TouchHandlers = ReturnType<typeof createTouchHandlers>
+    export type NativeHandlers = ReturnType<typeof createNativeTouchHandlers>
+    export type NativeBinding = ReturnType<typeof useNativeGesture>
 
     export type Input = ReturnType<typeof createInput>
     export type TestClock = ReturnType<typeof createTestClock>
@@ -197,13 +198,9 @@ test('publishes JSDoc for every member of public factory results', () => {
 
 test('publishes exactly the documented entry points', () => {
   const entries = archives.flatMap(({ name, target }) => {
-    const pkg = manifest(target)
+    const pkg = readReleaseManifest(target)
 
-    record(pkg.exports)
-
-    return Object.keys(pkg.exports)
-      .filter(key => key !== './package.json')
-      .map(key => name + key.slice(1))
+    return getExportPaths(pkg.exports).paths.map(key => name + key.slice(1))
   })
 
   expect(entries.toSorted()).toStrictEqual(Object.keys(api).toSorted())
@@ -215,18 +212,13 @@ describe('Node.js imports', () => {
   beforeAll(() => {
     execFileSync(
       process.execPath,
-      ['packages/one-touch/tests/release/imports.ts'],
+      ['packages/one-touch/tests/release/shared/imports.ts'],
       {
         stdio: 'inherit',
       },
     )
 
-    const data: unknown = JSON.parse(
-      readFileSync(join(root, 'exports.json'), 'utf8'),
-    )
-
-    record(data)
-    exportsByEntry = data
+    exportsByEntry = readJsonRecord(join(root, 'exports.json'))
   })
 
   test.each(Object.entries(api))(
@@ -235,4 +227,13 @@ describe('Node.js imports', () => {
       expect(exportsByEntry[name]).toStrictEqual(values)
     },
   )
+})
+
+test('executes published native worklets while the host event loop is blocked', () => {
+  expect(() =>
+    execFileSync(process.execPath, [
+      'examples/react-native/blockedRuntime.mts',
+      join(root, 'node_modules/@one-touch'),
+    ]),
+  ).not.toThrow()
 })

@@ -1,11 +1,14 @@
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { archiveDigest, archiveName } from '../../../../scripts/archives.ts'
+import {
+  computeArchiveSha256,
+  getArchiveFileName,
+} from '../../../../scripts/archives.ts'
 import manifest from '../../package.json' with { type: 'json' }
-import { archives, root, copyExamples } from './fixtures.ts'
+import { archives, root, copyExampleSources } from './shared/fixtures.ts'
 
-export default function setup() {
+export default function preparePackedPackages() {
   rmSync(root, {
     recursive: true,
     force: true,
@@ -30,11 +33,11 @@ export default function setup() {
   )
 
   for (const { name, target } of archives) {
-    const archive = archiveName(name, manifest.version)
+    const archive = getArchiveFileName(name, manifest.version)
 
     writeFileSync(
       join(root, `${archive}.sha256`),
-      archiveDigest(join(root, archive)),
+      computeArchiveSha256(join(root, archive)),
     )
     mkdirSync(target, {
       recursive: true,
@@ -49,5 +52,5 @@ export default function setup() {
   }
 
   writeFileSync(join(root, 'package.json'), '{"type":"module","private":true}')
-  copyExamples()
+  copyExampleSources()
 }

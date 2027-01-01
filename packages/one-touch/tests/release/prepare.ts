@@ -1,6 +1,6 @@
-import setup from './pack.ts'
-import { extractReadmes } from './readmes.ts'
+import preparePackedPackages from './pack.ts'
+import { prepareExampleTypeChecks } from './shared/readmes.ts'
 
-setup()
-await import('./imports.ts')
-extractReadmes()
+preparePackedPackages()
+await import('./shared/imports.ts')
+prepareExampleTypeChecks()

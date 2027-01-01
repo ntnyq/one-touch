@@ -1,38 +1,51 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { build } from 'rolldown'
 import { test } from 'vitest'
-import { entries, root } from './fixtures.ts'
-import { compileVue, extractReadmes } from './readmes.ts'
+import { entries, root } from './shared/fixtures.ts'
+import {
+  compileVueExample,
+  prepareExampleTypeChecks,
+} from './shared/readmes.ts'
 
 test(
   'bundles examples against packed libraries and runs the vanilla assertions',
-  buildExamples,
+  verifyPackedExamples,
 )
 
-async function buildExamples() {
+async function verifyPackedExamples() {
   const html = readFileSync('examples/h5/index.html', 'utf8')
 
   assert.ok(html.includes('<script type="module" src="./index.ts">'))
   assert.ok(!html.includes('type="importmap"'))
 
+  const input = [...entries]
+
   for (const platform of ['uni-app', 'taro-vue']) {
-    const filename = `examples/${platform}/src/Surface.vue`
+    const directory = `${platform}/src`
+    const filename = `examples/${directory}/Surface.vue`
+    const compiled = `${directory}/Surface.ts`
+
+    mkdirSync(join(root, directory), {
+      recursive: true,
+    })
+    input.push(compiled)
 
     writeFileSync(
-      join(root, `${platform}.ts`),
-      compileVue(readFileSync(filename, 'utf8'), platform),
+      join(root, compiled),
+      compileVueExample(readFileSync(filename, 'utf8'), platform),
     )
   }
-
-  const input = ['uni-app.ts', 'taro-vue.ts', ...entries]
 
   await build({
     cwd: root,
     input: Object.fromEntries(
-      input.map(file => [file.replace(/\.\w+$/, '').replace('/', '-'), file]),
+      input.map(file => [
+        file.replace(/\.\w+$/, '').replaceAll('/', '-'),
+        file,
+      ]),
     ),
     tsconfig: false,
     external: [
@@ -58,5 +71,5 @@ async function buildExamples() {
 }
 
 test('extracts and compiles bilingual README examples', () => {
-  assert.doesNotThrow(extractReadmes)
+  assert.doesNotThrow(prepareExampleTypeChecks)
 })

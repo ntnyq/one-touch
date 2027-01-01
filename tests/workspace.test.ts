@@ -8,7 +8,8 @@ import {
 import { join } from 'node:path'
 import { exec } from 'tinyexec'
 import { expect, test } from 'vitest'
-import { createWorkspace } from '../scripts/workspace.ts'
+import { createGeneratedSuiteDirectory } from '../scripts/runGenerated.ts'
+import { createIsolatedWorkspace } from '../scripts/workspace.ts'
 
 test('keeps parallel build outputs and package resolution local to each run', ({
   onTestFinished,
@@ -24,17 +25,27 @@ test('keeps parallel build outputs and package resolution local to each run', ({
     }
   })
 
-  const first = createWorkspace()
+  const suite = createGeneratedSuiteDirectory()
+
+  onTestFinished(() =>
+    rmSync(suite, {
+      recursive: true,
+      force: true,
+    }),
+  )
+  writeFileSync(join(suite, 'gesture0.test.ts'), '')
+  const first = createIsolatedWorkspace()
 
   roots.push(first)
   writeFileSync(join(first, 'tsconfig.tsbuildinfo'), 'first')
-  const second = createWorkspace()
+  const second = createIsolatedWorkspace()
 
   roots.push(second)
   expect(first).not.toBe(second)
   expect(existsSync(join(second, 'tsconfig.tsbuildinfo'))).toBe(false)
 
   for (const root of roots) {
+    expect(existsSync(join(root, suite))).toBe(false)
     expect(
       realpathSync(
         join(root, 'packages/one-touch/node_modules/@one-touch/core'),
@@ -56,7 +67,7 @@ test('keeps parallel build outputs and package resolution local to each run', ({
 test('runs the vanilla example without building workspace packages', async ({
   onTestFinished,
 }) => {
-  const cwd = createWorkspace()
+  const cwd = createIsolatedWorkspace()
 
   onTestFinished(() =>
     rmSync(cwd, {
