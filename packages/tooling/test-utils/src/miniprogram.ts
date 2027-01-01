@@ -4,6 +4,28 @@ import { createTestClock } from './clock.ts'
 import { createTouchEvent } from './touch.ts'
 
 /**
+ * Mini program callbacks for normalized input phases.
+ */
+const TOUCH_HANDLERS = {
+  /**
+   * Begin contact.
+   */
+  start: 'onTouchStart',
+  /**
+   * Update active contacts.
+   */
+  move: 'onTouchMove',
+  /**
+   * Release contacts.
+   */
+  end: 'onTouchEnd',
+  /**
+   * Interrupt the current sequence.
+   */
+  cancel: 'onTouchCancel',
+} as const
+
+/**
  * Component callbacks accepting synthetic touch events.
  */
 type TouchHandlers = {
@@ -33,21 +55,15 @@ export function createMiniProgramDriver(
   handlers: TouchHandlers,
   clock = createTestClock(),
 ) {
-  const names = {
-    start: 'onTouchStart',
-    move: 'onTouchMove',
-    end: 'onTouchEnd',
-    cancel: 'onTouchCancel',
-  } as const
-
   return createActions(
-    input => handlers[names[input.type]](createTouchEvent(input)),
+    input => handlers[TOUCH_HANDLERS[input.type]](createTouchEvent(input)),
     clock,
   )
 }
 
 /**
  * Group subscriptions for one mini game event phase.
+ * @returns Listener registration, dispatch and cleanup for one event channel.
  */
 function createChannel() {
   const listeners = new Set<TouchHandlers['onTouchStart']>()
@@ -117,6 +133,7 @@ export function createMiniGameDriver(clock = createTestClock()) {
     target: {
       /**
        * Register a listener for synthetic touchstart events.
+       * @param listener - Callback receiving simulated touchstart events.
        * @example
        * ```typescript
        * import { createMiniGameDriver } from '@one-touch/test-utils/miniprogram'
@@ -129,6 +146,7 @@ export function createMiniGameDriver(clock = createTestClock()) {
       onTouchStart: start.on,
       /**
        * Remove a previously registered listener for synthetic touchstart events.
+       * @param listener - Original callback passed to onTouchStart.
        * @example
        * ```typescript
        * import { createMiniGameDriver } from '@one-touch/test-utils/miniprogram'
@@ -142,6 +160,7 @@ export function createMiniGameDriver(clock = createTestClock()) {
       offTouchStart: start.off,
       /**
        * Register a listener for synthetic touchmove events.
+       * @param listener - Callback receiving simulated touchmove events.
        * @example
        * ```typescript
        * import { createMiniGameDriver } from '@one-touch/test-utils/miniprogram'
@@ -155,6 +174,7 @@ export function createMiniGameDriver(clock = createTestClock()) {
       onTouchMove: move.on,
       /**
        * Remove a previously registered listener for synthetic touchmove events.
+       * @param listener - Original callback passed to onTouchMove.
        * @example
        * ```typescript
        * import { createMiniGameDriver } from '@one-touch/test-utils/miniprogram'
@@ -169,6 +189,7 @@ export function createMiniGameDriver(clock = createTestClock()) {
       offTouchMove: move.off,
       /**
        * Register a listener for synthetic touchend events.
+       * @param listener - Callback receiving simulated touchend events.
        * @example
        * ```typescript
        * import { createMiniGameDriver } from '@one-touch/test-utils/miniprogram'
@@ -182,6 +203,7 @@ export function createMiniGameDriver(clock = createTestClock()) {
       onTouchEnd: end.on,
       /**
        * Remove a previously registered listener for synthetic touchend events.
+       * @param listener - Original callback passed to onTouchEnd.
        * @example
        * ```typescript
        * import { createMiniGameDriver } from '@one-touch/test-utils/miniprogram'
@@ -196,6 +218,7 @@ export function createMiniGameDriver(clock = createTestClock()) {
       offTouchEnd: end.off,
       /**
        * Register a listener for synthetic touchcancel events.
+       * @param listener - Callback receiving simulated touchcancel events.
        * @example
        * ```typescript
        * import { createMiniGameDriver } from '@one-touch/test-utils/miniprogram'
@@ -209,6 +232,7 @@ export function createMiniGameDriver(clock = createTestClock()) {
       onTouchCancel: cancel.on,
       /**
        * Remove a previously registered listener for synthetic touchcancel events.
+       * @param listener - Original callback passed to onTouchCancel.
        * @example
        * ```typescript
        * import { createMiniGameDriver } from '@one-touch/test-utils/miniprogram'

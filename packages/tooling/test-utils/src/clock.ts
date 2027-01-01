@@ -3,6 +3,10 @@ import type { TestClock } from './types.ts'
 
 /**
  * Validate the full interval before starting a synthetic gesture.
+ * @param clock - Source of the current logical time in milliseconds.
+ * @param ms - Nonnegative duration in milliseconds.
+ * @returns The absolute deadline in milliseconds.
+ * @throws RangeError if the duration is negative or the deadline is nonfinite.
  */
 export function computeDeadline(clock: Pick<TestClock, 'getTime'>, ms: number) {
   const target = clock.getTime() + ms

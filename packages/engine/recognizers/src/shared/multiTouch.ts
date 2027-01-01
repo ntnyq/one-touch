@@ -65,12 +65,14 @@ export function createPair<TRaw>() {
 /**
  * Maintain independent activation and termination for each pair plugin.
  * @param pair - Shared geometry.
+ * @param onReset - Register pair cleanup with the current installation.
  * @param notify - Send a lifecycle transition using the plugin's ordered event list.
  * @param clear - Clear any plugin-specific measurements.
  * @returns Hooks for one pair recognizer.
  */
 export function createPairHooks<TRaw>(
   pair: ReturnType<typeof createPair<TRaw>>,
+  onReset: (run: () => void) => void,
   notify: (
     frame: GestureFrame<TRaw>,
     event: TransformEvent<TRaw>,
@@ -80,12 +82,13 @@ export function createPairHooks<TRaw>(
 ) {
   let isActive = false
 
+  onReset(() => {
+    isActive = false
+    clear?.()
+    pair.reset()
+  })
+
   return {
-    reset() {
-      isActive = false
-      clear?.()
-      pair.reset()
-    },
     onFrame(frame: GestureFrame<TRaw>) {
       const sample = pair.read(frame)
 

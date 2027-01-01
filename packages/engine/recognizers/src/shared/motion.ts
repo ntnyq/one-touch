@@ -1,11 +1,7 @@
 import type { GestureFrame, Point } from '@one-touch/core'
 import { AXIS, DIRECTION } from '@one-touch/plugin'
+import { GESTURE_DEFAULTS } from '../constants.ts'
 import type { MotionEvent } from '../types.ts'
-
-/**
- * Milliseconds after which a stationary sample discards all prior motion.
- */
-const SMOOTHING_INTERVAL_MS = 60
 
 /**
  * Choose horizontal on ties for deterministic diagonal drags.
@@ -39,14 +35,20 @@ export function getDirection(vector: Point, axis = getDominantAxis(vector)) {
  * @param current - Latest velocity component.
  * @param previous - Previous filtered component.
  * @param elapsed - Time since the last sample in milliseconds.
+ * @param window - Smoothing duration in milliseconds.
  * @returns Filtered velocity on one axis.
  */
-function smooth(current: number, previous: number, elapsed: number) {
-  if (!previous || current * previous < 0 || elapsed >= SMOOTHING_INTERVAL_MS) {
+function smoothVelocity(
+  current: number,
+  previous: number,
+  elapsed: number,
+  window: number,
+) {
+  if (!previous || current * previous < 0 || elapsed >= window) {
     return current
   }
 
-  return previous + (current - previous) * (elapsed / SMOOTHING_INTERVAL_MS)
+  return previous + (current - previous) * (elapsed / window)
 }
 
 /**
@@ -54,12 +56,14 @@ function smooth(current: number, previous: number, elapsed: number) {
  * @param delta - Displacement since the last sample.
  * @param timeStamp - Current input time in milliseconds.
  * @param previous - Previous sample in the same tracking session.
+ * @param window - Smoothing duration in milliseconds.
  * @returns Frame velocity and a smoothed estimate for release.
  */
 export function computeDynamics(
   delta: Point,
   timeStamp: number,
   previous?: MotionEvent,
+  window: number = GESTURE_DEFAULTS.pan.velocityWindow,
 ) {
   const elapsed = previous ? timeStamp - previous.timeStamp : 0
   const instantaneousVelocity =
@@ -77,8 +81,8 @@ export function computeDynamics(
   const releaseVelocity =
     previousVelocity && elapsed > 0
       ? {
-          x: smooth(x, previousVelocity.x, elapsed),
-          y: smooth(y, previousVelocity.y, elapsed),
+          x: smoothVelocity(x, previousVelocity.x, elapsed, window),
+          y: smoothVelocity(y, previousVelocity.y, elapsed, window),
         }
       : (previousVelocity ?? instantaneousVelocity)
 
@@ -95,12 +99,14 @@ export function computeDynamics(
  * @param first - Initial center.
  * @param previous - Previous sample.
  * @param frame - Current frame.
+ * @param window - Optional custom smoothing duration in milliseconds.
  * @returns Motion event with displacement and velocity estimates.
  */
 export function computeMotion<TRaw>(
   first: Point,
   previous: MotionEvent<TRaw> | undefined,
   frame: GestureFrame<TRaw>,
+  window?: number,
 ): MotionEvent<TRaw> {
   const { center, duration } = frame
   const last = previous?.center ?? first
@@ -113,7 +119,7 @@ export function computeMotion<TRaw>(
 
   return {
     ...frame,
-    ...computeDynamics(delta, frame.timeStamp, previous),
+    ...computeDynamics(delta, frame.timeStamp, previous, window),
     delta,
     movement: {
       x,

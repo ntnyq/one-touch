@@ -1,12 +1,13 @@
 export {
   AXIS,
+  VELOCITY_MODE,
   DIRECTION,
   EDGE,
   CALLBACK_PREFIX,
   PLUGIN_PROTOCOL,
   POINTER_COUNT,
 } from './constants.ts'
-export { definePlugin, definePlugin as defineRecognizer } from './core.ts'
+export { event, definePlugin } from './core.ts'
 export type { CallbackName, GestureCallbacks } from './types/callbacks.ts'
 export type {
   MotionEvent,
@@ -25,5 +26,8 @@ export type {
   GesturePlugin,
   PluginContext,
   PluginDefinition,
+  PluginDebugValue,
+  PluginDependency,
   PluginHooks,
+  PluginMeta,
 } from './types/plugin.ts'

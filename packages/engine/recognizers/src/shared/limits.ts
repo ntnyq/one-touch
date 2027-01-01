@@ -32,3 +32,29 @@ export function assertHold(delay: number, tolerance: number) {
     tolerance,
   })
 }
+
+/**
+ * Validate the inclusive contact duration range once per installation.
+ * @param minDuration - Earliest accepted release in milliseconds.
+ * @param maxDuration - Latest accepted release in milliseconds.
+ */
+export function assertDuration(minDuration: number, maxDuration: number) {
+  assertLimits({
+    minDuration,
+    maxDuration,
+  })
+
+  if (minDuration > maxDuration) {
+    throw new RangeError('Invalid gesture duration range')
+  }
+}
+
+/**
+ * Check the count for single- and multi-contact tap sequences.
+ * @param count - Number of releases that complete one run.
+ */
+export function assertTapCount(count: number) {
+  if (!Number.isSafeInteger(count) || count < 1) {
+    throw new RangeError('Expected a positive tap count')
+  }
+}

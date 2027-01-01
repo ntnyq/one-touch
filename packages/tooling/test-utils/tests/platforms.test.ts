@@ -1,4 +1,4 @@
-import { createGesture } from '@one-touch/core'
+import { createSession } from '@one-touch/core'
 import { bindMiniGame, createTouchHandlers } from '@one-touch/miniprogram'
 import { createBasicGesture } from '@one-touch/recognizers'
 import { expect, it, vi } from 'vitest'
@@ -9,7 +9,7 @@ import {
 } from '../src/miniprogram.ts'
 
 it('delivers touch lists, timestamps, force and cancellation through component handlers', () => {
-  const gesture = createGesture()
+  const gesture = createSession()
   const driver = createMiniProgramDriver(createTouchHandlers(gesture))
 
   driver.press([

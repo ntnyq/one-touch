@@ -52,6 +52,7 @@
   },
   "dependencies": {
     "@one-touch/core": "workspace:*",
-    "@one-touch/manager": "workspace:*"
+    "@one-touch/manager": "workspace:*",
+    "@one-touch/plugin": "workspace:*"
   }
 }

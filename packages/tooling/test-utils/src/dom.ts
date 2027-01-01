@@ -1,17 +1,8 @@
 import { INPUT_TYPE } from '@one-touch/core'
 import { createActions } from './actions.ts'
 import { createTestClock } from './clock.ts'
+import { DEFAULT_PRESSURE, POINTER_EVENTS } from './constants.ts'
 import { createTouchEvent } from './touch.ts'
-
-/**
- * Pointer events carry one changed contact per dispatch.
- */
-const POINTER_EVENTS = {
-  start: 'pointerdown',
-  move: 'pointermove',
-  end: 'pointerup',
-  cancel: 'pointercancel',
-} as const
 
 /**
  * Structural target keeps the declarations usable without global DOM types.
@@ -19,6 +10,8 @@ const POINTER_EVENTS = {
 interface DOMTarget<E> {
   /**
    * Dispatch through the element's own event system.
+   * @param event - Synthetic input event created for this target.
+   * @returns False when a listener prevented the default action.
    */
   dispatchEvent(event: E): boolean
   /**
@@ -68,7 +61,10 @@ export function createDOMDriver<E extends object>(
     composed: true,
   }
 
-  function dispatch(event: E, fields: object) {
+  /**
+   * Set simulated event fields before dispatching the event.
+   */
+  function dispatchTimedEvent(event: E, fields: object) {
     // Native event fields can be read-only or absent in DOM emulators.
     for (const [key, value] of Object.entries(fields)) {
       Object.defineProperty(event, key, {
@@ -85,7 +81,7 @@ export function createDOMDriver<E extends object>(
     if (!pointer) {
       const { type, ...fields } = createTouchEvent(input)
 
-      dispatch(new view.Event(type, init), fields)
+      dispatchTimedEvent(new view.Event(type, init), fields)
 
       return
     }
@@ -100,13 +96,13 @@ export function createDOMDriver<E extends object>(
         pointerType: 'touch',
         clientX: point.x,
         clientY: point.y,
-        pressure: isRelease ? 0 : (point.pressure ?? 0.5),
+        pressure: isRelease ? 0 : (point.pressure ?? DEFAULT_PRESSURE),
         button: type === INPUT_TYPE.move ? -1 : 0,
         buttons: isRelease ? 0 : 1,
         timeStamp,
       }
 
-      dispatch(
+      dispatchTimedEvent(
         new EventClass(POINTER_EVENTS[type], {
           ...init,
           ...fields,

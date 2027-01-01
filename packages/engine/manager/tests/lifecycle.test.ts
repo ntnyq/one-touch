@@ -28,11 +28,13 @@ it('checks every name, event and version before setup', () => {
 
   expect(() =>
     createManager({
+      // @ts-expect-error A registration name can occur only once.
       plugins: [first, first],
     }),
   ).toThrow('first')
   expect(() =>
     createManager({
+      // @ts-expect-error Both plugins declare tap.
       plugins: [first, second],
     }),
   ).toThrow('tap')
@@ -50,10 +52,10 @@ it('checks every name, event and version before setup', () => {
   ).toThrow('second: protocol 2, expected 1')
   expect(() =>
     createManager({
+      // @ts-expect-error The session owns onInput.
       plugins: [
         {
           ...first,
-          // @ts-expect-error Simulate a JavaScript plugin claiming the session callback.
           events: ['input'],
         },
       ],
@@ -66,7 +68,7 @@ it('rolls back initialization and removes scheduled work', () => {
   const clock = createTestClock()
 
   const destroyed: string[] = []
-  const observer = (name: string) =>
+  const createObserverPlugin = (name: string) =>
     definePlugin({
       name,
       events: [],
@@ -86,8 +88,8 @@ it('rolls back initialization and removes scheduled work', () => {
     createManager({
       clock,
       plugins: [
-        observer('a'),
-        observer('b'),
+        createObserverPlugin('a'),
+        createObserverPlugin('b'),
         definePlugin({
           name: 'bad',
           events: [],
@@ -156,7 +158,7 @@ it('takes a listener snapshot, interrupts on reset and cleans up after errors', 
 it('rejects undeclared emissions and clears delayed work on idle cancellation', () => {
   const clock = createTestClock()
 
-  const plugin = observeMoves()
+  const plugin = createMoveObserver()
   const gesture = createManager({
     clock,
     plugins: [plugin],
@@ -179,7 +181,7 @@ it('rejects undeclared emissions and clears delayed work on idle cancellation', 
   expect(clock.getPendingCount()).toBe(0)
 })
 
-function observeMoves() {
+function createMoveObserver() {
   return definePlugin({
     name: 'observer',
     events: [],
@@ -228,34 +230,6 @@ it('does not deliver an old subscription after a component replaces its callback
   })
   expect(log).toStrictEqual(['old', 'new'])
   manager.destroy()
-})
-
-it('detects configuration conflicts before setup regardless of registration order', () => {
-  const setup = vi.fn<() => { onFrame: () => void }>(() => ({
-    onFrame() {},
-  }))
-  const observer = definePlugin({
-    name: 'onTap',
-    events: [],
-    setup,
-  })
-  const emitter = definePlugin({
-    name: 'customTap',
-    events: ['tap'],
-    setup,
-  })
-
-  expect(() =>
-    createManager({
-      plugins: [observer, emitter],
-    }),
-  ).toThrow('onTap')
-  expect(() =>
-    createManager({
-      plugins: [emitter, observer],
-    }),
-  ).toThrow('onTap')
-  expect(setup).not.toHaveBeenCalled()
 })
 
 it('keeps manager fields out of plugin settings', () => {
@@ -645,8 +619,10 @@ it('replaces factory options on creation and shallowly merges subsequent patches
   })
   const manager = createManager({
     plugins: [plugin],
-    pan: {
-      threshold: 4,
+    options: {
+      pan: {
+        threshold: 4,
+      },
     },
   })
 

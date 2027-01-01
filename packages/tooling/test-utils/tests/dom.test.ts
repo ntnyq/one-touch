@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 /// <reference lib="dom" />
-import { createGesture } from '@one-touch/core'
+import { createSession } from '@one-touch/core'
 import { bindGesture } from '@one-touch/dom'
 import { expect, it } from 'vitest'
 import { createDOMDriver } from '../src/dom.ts'
@@ -10,7 +10,7 @@ it('dispatches bubbling pointer events through bindGesture', () => {
   const element = document.createElement('div')
 
   parent.append(element)
-  const gesture = createGesture()
+  const gesture = createSession()
   const unbind = bindGesture(element, gesture)
   const events: number[] = []
 
@@ -67,7 +67,7 @@ it('uses touch snapshots on targets without pointer support', () => {
     addEventListener: element.addEventListener.bind(element),
     removeEventListener: element.removeEventListener.bind(element),
   }
-  const gesture = createGesture()
+  const gesture = createSession()
   const unbind = bindGesture(target, gesture)
   const driver = createDOMDriver(target)
 

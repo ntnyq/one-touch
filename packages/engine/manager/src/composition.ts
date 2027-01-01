@@ -1,4 +1,6 @@
-import { COMPOSITION } from './constants.ts'
+import { COMPOSITION, REGISTRATION_ERROR } from './constants.ts'
+import { rejectRegistration } from './registry.ts'
+import type { ReportIssue } from './registry.ts'
 import type { CompositionRule } from './types.ts'
 
 /**
@@ -12,7 +14,8 @@ const MIN_GROUP_SIZE = 2
  * @returns Services and state local to a single participant.
  */
 function createParticipant() {
-  const tasks = new Set<() => void>()
+  // Only opt-in matching tasks carry a session number across a winning release.
+  const tasks = new Map<() => void, number | undefined>()
   const cache = new Map<() => unknown, unknown>()
   const pendingEvents: (() => void)[] = []
 
@@ -34,7 +37,7 @@ function createParticipant() {
     isConfirming: false,
     isActive: false,
     hasFailed: false,
-    reset: undefined as ((isSilentRelease: boolean) => void) | undefined,
+    reset: undefined as ((shouldPreserveHistory: boolean) => void) | undefined,
     activate() {
       this.isActive = true
     },
@@ -49,12 +52,14 @@ function createParticipant() {
       this.onReject?.(reason)
       pendingEvents.length = 0
 
-      for (const stop of tasks) {
-        stop()
+      for (const [stop, session] of tasks) {
+        if (session === undefined || session === this.session) {
+          stop()
+        }
       }
 
-      tasks.clear()
-      this.reset?.(isSilentRelease)
+      // Losing this round cannot invalidate an earlier winner awaiting confirmation.
+      this.reset?.(isSilentRelease || tasks.size > 0)
     },
     renew() {
       this.session++
@@ -69,7 +74,7 @@ function createParticipant() {
  * Release the highest priority candidate once all earlier candidates failed.
  * @param members - Participants in priority order.
  */
-function resolve(members: ReturnType<typeof createParticipant>[]) {
+function flushPriorityEvents(members: ReturnType<typeof createParticipant>[]) {
   const first = members.find(member => !member.hasFailed)
 
   if (first === undefined || first.pendingEvents.length === 0) {
@@ -97,7 +102,7 @@ function resolve(members: ReturnType<typeof createParticipant>[]) {
  * @param members - Ordered stages.
  * @param index - First stage that can no longer activate.
  */
-function rejectFrom(
+function rejectRemainingStages(
   members: ReturnType<typeof createParticipant>[],
   index: number,
 ) {
@@ -113,7 +118,7 @@ function rejectFrom(
  * @param mode - Group policy.
  * @returns Whether the first emission can be delivered.
  */
-function activate(
+function tryActivateParticipant(
   members: ReturnType<typeof createParticipant>[],
   index: number,
   mode: CompositionRule['mode'],
@@ -132,7 +137,7 @@ function activate(
     }
   } else if (index > 0 && members[index - 1]?.isActive !== true) {
     // Later stages cannot start before the preceding stage.
-    rejectFrom(members, index)
+    rejectRemainingStages(members, index)
 
     return false
   }
@@ -164,30 +169,30 @@ function createGroup({ mode, names }: CompositionRule) {
       member.reject(reason)
 
       if (mode === COMPOSITION.sequence) {
-        rejectFrom(members, index + 1)
+        rejectRemainingStages(members, index + 1)
       } else if (mode === COMPOSITION.exclusive) {
-        resolve(members)
+        flushPriorityEvents(members)
       }
     },
     emit(notify: () => void) {
-      if (member.hasFailed || (isCancelling && !member.isActive)) {
-        return
-      }
-
-      if (member.isActive || member.isConfirming) {
+      if (member.isConfirming || (member.isActive && !member.hasFailed)) {
         notify()
 
         return
       }
 
+      if (member.hasFailed || isCancelling) {
+        return
+      }
+
       if (mode === COMPOSITION.exclusive) {
         member.pendingEvents.push(notify)
-        resolve(members)
+        flushPriorityEvents(members)
 
         return
       }
 
-      if (activate(members, index, mode)) {
+      if (tryActivateParticipant(members, index, mode)) {
         notify()
       }
     },
@@ -207,7 +212,7 @@ function createGroup({ mode, names }: CompositionRule) {
       }
 
       if (mode === COMPOSITION.exclusive) {
-        resolve(members)
+        flushPriorityEvents(members)
       }
     },
     renew() {
@@ -225,11 +230,13 @@ function createGroup({ mode, names }: CompositionRule) {
  * @param rule - Application rule.
  * @param registry - Events owned by each plugin.
  * @param assigned - Names already claimed by other groups.
+ * @param report - Collect failures or reject the first invalid rule.
  */
-function validateRule(
+export function validateRule(
   rule: CompositionRule,
   registry: ReadonlyMap<string, Set<string>>,
   assigned: Set<string>,
+  report: ReportIssue = rejectRegistration,
 ) {
   const names: unknown = rule.names
 
@@ -238,16 +245,49 @@ function validateRule(
     || !Array.isArray(names)
     || rule.names.length < MIN_GROUP_SIZE
   ) {
-    throw new Error('Invalid composition rule')
+    report({
+      code: REGISTRATION_ERROR.invalidRule,
+      message: 'Invalid composition rule',
+    })
+
+    return
   }
 
   for (const name of rule.names) {
-    if ((registry.get(name)?.size ?? 0) === 0 || assigned.has(name)) {
-      throw new Error(`Unknown, observing or repeated recognizer: ${name}`)
+    const code = getMemberError(registry.get(name), assigned.has(name))
+
+    if (code) {
+      report({
+        code,
+        message: `Unknown, observing or repeated recognizer: ${name}`,
+        plugin: name,
+      })
+      continue
     }
 
     assigned.add(name)
   }
+}
+
+/**
+ * Distinguish a missing group member from an observer or repeated competitor.
+ * @param events - Events owned by this member, if registered.
+ * @param assigned - Whether the recognizer has already joined a group.
+ * @returns Failure category, or undefined for an eligible recognizer.
+ */
+function getMemberError(
+  events: ReadonlySet<string> | undefined,
+  assigned: boolean,
+) {
+  if (!events) {
+    return REGISTRATION_ERROR.unknownRecognizer
+  }
+
+  if (!events.size) {
+    return REGISTRATION_ERROR.observerInRule
+  }
+
+  return assigned ? REGISTRATION_ERROR.repeatedRecognizer : undefined
 }
 
 /**

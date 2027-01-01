@@ -1,4 +1,4 @@
-import { createGesture } from '@one-touch/core'
+import { createSession } from '@one-touch/core'
 import type { GestureFrame } from '@one-touch/core'
 import { createBasicGesture } from '@one-touch/recognizers'
 import { expect, it, vi } from 'vitest'
@@ -29,11 +29,11 @@ it('orders nested deadlines before input and limits runaway schedules', () => {
     expect(() => clock.schedule(delay, () => {})).toThrow(RangeError)
   }
 
-  function repeat() {
-    clock.schedule(0, repeat)
+  function rescheduleImmediately() {
+    clock.schedule(0, rescheduleImmediately)
   }
 
-  repeat()
+  rescheduleImmediately()
   expect(() => clock.advance(0)).toThrow(/limit/)
   clock.clear()
   expect(clock.getPendingCount()).toBe(0)
@@ -60,7 +60,7 @@ it('copies arbitrary low-level snapshots and retains raw events', () => {
 it('validates batches atomically and preserves earlier snapshots', () => {
   const frames: GestureFrame[] = []
   const driver = createGestureDriver(() =>
-    createGesture({
+    createSession({
       onInput: frame => frames.push(frame),
     }),
   )
@@ -174,7 +174,7 @@ it('executes hold thresholds, double taps, resets and teardown synchronously', (
 it('interpolates drag coordinates and runs same-time tasks before the next frame', () => {
   const log: unknown[] = []
   const driver = createGestureDriver(() =>
-    createGesture({
+    createSession({
       onInput: frame => log.push([frame.type, frame.timeStamp, frame.center.x]),
     }),
   )

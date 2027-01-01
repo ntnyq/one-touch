@@ -1,4 +1,4 @@
-import { AXIS, EDGE, POINTER_COUNT } from '@one-touch/plugin'
+import { AXIS, VELOCITY_MODE, EDGE, POINTER_COUNT } from '@one-touch/plugin'
 import type { AdvancedOptions, BuiltinOptions } from '@one-touch/plugin'
 
 /**
@@ -23,6 +23,54 @@ export const PAN_INTENT = {
  * Events owned by each built-in recognizer.
  */
 export const GESTURE_EVENTS = {
+  /**
+   * Closed turn on release.
+   */
+  circle: ['circle'],
+  /**
+   * Template match on release.
+   */
+  pathGesture: ['pathGesture'],
+
+  /**
+   * Events emitted by longPressZoom.
+   */
+  longPressZoom: [
+    'longPressZoomStart',
+    'longPressZoom',
+    'longPressZoomEnd',
+    'longPressZoomCancel',
+  ],
+  /**
+   * Events emitted by multiFingerTransform.
+   */
+  multiFingerTransform: [
+    'multiFingerTransformStart',
+    'multiFingerTransform',
+    'multiFingerTransformEnd',
+    'multiFingerTransformCancel',
+  ],
+  /**
+   * Events emitted by edgePan.
+   */
+  edgePan: ['edgePanStart', 'edgePan', 'edgePanEnd', 'edgePanCancel'],
+  /**
+   * Events emitted by flick.
+   */
+  flick: ['flick'],
+  /**
+   * Events emitted by forcePress.
+   */
+  forcePress: ['forcePress'],
+  /**
+   * Events emitted by multiFingerMultiTap.
+   */
+  multiFingerMultiTap: ['multiFingerMultiTap'],
+  /**
+   * Events emitted by panHold.
+   */
+  panHold: ['panHold'],
+
   /**
    * Contact count transitions independent of movement thresholds.
    */
@@ -53,6 +101,23 @@ export const GESTURE_EVENTS = {
    * Events emitted by edgeSwipe.
    */
   edgeSwipe: ['edgeSwipe'],
+  /**
+   * Final release of a multi-finger tap.
+   */
+  multiFingerTap: ['multiFingerTap'],
+  /**
+   * Stationary hold of an exact contact group.
+   */
+  multiFingerLongPress: ['multiFingerLongPress'],
+  /**
+   * Lifecycle of a fixed group drag.
+   */
+  multiFingerPan: [
+    'multiFingerPanStart',
+    'multiFingerPan',
+    'multiFingerPanEnd',
+    'multiFingerPanCancel',
+  ],
   /**
    * Events emitted by multiFingerSwipe.
    */
@@ -113,6 +178,10 @@ export const GESTURE_DEFAULTS = {
    */
   tap: {
     /**
+     * Earliest release in milliseconds.
+     */
+    minDuration: 0,
+    /**
      * Maximum contact duration in milliseconds.
      */
     maxDuration: 250,
@@ -152,6 +221,26 @@ export const GESTURE_DEFAULTS = {
    */
   pan: {
     /**
+     * Allow diagonal starts up to the nearest axis.
+     */
+    axisAngle: 45,
+    /**
+     * Minimum elapsed time in milliseconds.
+     */
+    activationDelay: 0,
+    /**
+     * Cancel on the second contact by default.
+     */
+    maxPointers: POINTER_COUNT.single,
+    /**
+     * Apply only the pan threshold by default.
+     */
+    filterTaps: false,
+    /**
+     * Release velocity smoothing interval in milliseconds.
+     */
+    velocityWindow: 60,
+    /**
      * Accept either axis.
      */
     axis: AXIS.auto,
@@ -172,6 +261,22 @@ export const GESTURE_DEFAULTS = {
    * Swipe recognition limits at release.
    */
   swipe: {
+    /**
+     * Compare speed over the entire gesture.
+     */
+    velocityMode: VELOCITY_MODE.average,
+    /**
+     * Earliest release in milliseconds.
+     */
+    minDuration: 0,
+    /**
+     * Accept either dominant axis.
+     */
+    axis: AXIS.auto,
+    /**
+     * Maximum deviation from the nearest axis in degrees.
+     */
+    maxAngle: 45,
     /**
      * Minimum displacement in input units.
      */
@@ -238,7 +343,7 @@ export const GESTURE_DEFAULTS = {
     shouldPreserveMotion: true,
   },
 } as const satisfies {
-  [K in keyof BuiltinOptions]: Required<BuiltinOptions[K]>
+  [K in keyof BuiltinOptions]: Required<Omit<BuiltinOptions[K], 'direction'>>
 }
 
 /**
@@ -268,6 +373,76 @@ export const PHASE_INDEX = {
  */
 export const ADVANCED_DEFAULTS = {
   /**
+   * Minimum input radius and relative closure and radial tolerances.
+   */
+  circle: {
+    minRadius: 12,
+    maxGap: 0.5,
+    maxDeviation: 0.18,
+  },
+  /**
+   * Minimum input length and normalized RMS tolerance.
+   */
+  pathGesture: {
+    minLength: 24,
+    maxError: 0.06,
+  },
+
+  /**
+   * Hold limits and vertical travel per factor of two.
+   */
+  longPressZoom: {
+    ...GESTURE_DEFAULTS.longPress,
+    distancePerDoubling: 100,
+  },
+  /**
+   * Require three fingers with no arrival deadline.
+   */
+  multiFingerTransform: {
+    pointers: 3,
+    maxPressInterval: Infinity,
+  },
+  /**
+   * Filtered release speed in input units per millisecond.
+   */
+  flick: {
+    velocity: 0.5,
+  },
+  /**
+   * Normalized pressure above the usual binary mouse value.
+   */
+  forcePress: {
+    pressure: 0.75,
+  },
+  /**
+   * Boundary, strip width and activation displacement in input units.
+   */
+  edgePan: {
+    edge: EDGE.left,
+    boundary: 0,
+    inset: 24,
+    threshold: 8,
+  },
+  /**
+   * Activation displacement, stationary radius and delay in milliseconds.
+   */
+  panHold: {
+    threshold: 8,
+    tolerance: 4,
+    delay: 500,
+  },
+  /**
+   * Two group taps with unrestricted arrival and release windows.
+   */
+  multiFingerMultiTap: {
+    ...GESTURE_DEFAULTS.tap,
+    ...GESTURE_DEFAULTS.doubleTap,
+    count: 2,
+    pointers: 2,
+    maxPressInterval: Infinity,
+    maxReleaseInterval: Infinity,
+  },
+  /**
    * Consecutive taps and matching limits.
    */
   multiTap: {
@@ -279,20 +454,80 @@ export const ADVANCED_DEFAULTS = {
    * Maximum duration and individual movement.
    */
   twoFingerTap: {
+    /**
+     * Unlimited arrival gap in milliseconds.
+     */
+    maxPressInterval: Infinity,
+    /**
+     * Unlimited release gap in milliseconds.
+     */
+    maxReleaseInterval: Infinity,
     ...GESTURE_DEFAULTS.tap,
+  },
+  /**
+   * Hold delay in milliseconds and per-contact tolerance in input units.
+   */
+  multiFingerLongPress: {
+    /**
+     * Unlimited arrival gap in milliseconds.
+     */
+    maxPressInterval: Infinity,
+    ...GESTURE_DEFAULTS.longPress,
+    /**
+     * Exact number of contacts required to start the timer.
+     */
+    pointers: POINTER_COUNT.pair,
+  },
+  /**
+   * Simultaneous contacts and individual tap limits.
+   */
+  multiFingerTap: {
+    /**
+     * Unlimited arrival gap in milliseconds.
+     */
+    maxPressInterval: Infinity,
+    /**
+     * Unlimited release gap in milliseconds.
+     */
+    maxReleaseInterval: Infinity,
+    ...GESTURE_DEFAULTS.tap,
+    pointers: 2,
+  },
+  /**
+   * Simultaneous contacts and centroid threshold in input units.
+   */
+  multiFingerPan: {
+    /**
+     * Unlimited arrival gap in milliseconds.
+     */
+    maxPressInterval: Infinity,
+    ...GESTURE_DEFAULTS.twoFingerPan,
+    pointers: 2,
   },
   /**
    * Finger count and minimum motion per finger.
    */
   multiFingerSwipe: {
-    ...GESTURE_DEFAULTS.swipe,
+    /**
+     * Unlimited arrival gap in milliseconds.
+     */
+    maxPressInterval: Infinity,
+    /**
+     * Unlimited release gap in milliseconds.
+     */
+    maxReleaseInterval: Infinity,
+    distance: GESTURE_DEFAULTS.swipe.distance,
+    velocity: GESTURE_DEFAULTS.swipe.velocity,
+    maxDuration: GESTURE_DEFAULTS.swipe.maxDuration,
     pointers: 2,
   },
   /**
    * Starting edge, boundary coordinate and inward swipe limits.
    */
   edgeSwipe: {
-    ...GESTURE_DEFAULTS.swipe,
+    distance: GESTURE_DEFAULTS.swipe.distance,
+    velocity: GESTURE_DEFAULTS.swipe.velocity,
+    maxDuration: GESTURE_DEFAULTS.swipe.maxDuration,
     edge: EDGE.left,
     boundary: 0,
     inset: 24,
@@ -319,5 +554,7 @@ export const ADVANCED_DEFAULTS = {
     threshold: GESTURE_DEFAULTS.pan.threshold,
   },
 } as const satisfies {
-  [K in keyof AdvancedOptions]: Required<AdvancedOptions[K]>
+  [K in keyof AdvancedOptions]-?: Required<
+    Omit<NonNullable<AdvancedOptions[K]>, 'template'>
+  >
 }

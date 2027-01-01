@@ -1,12 +1,70 @@
 import { INPUT_TYPE } from '@one-touch/core'
 import type { GestureInput, Point, TouchPoint } from '@one-touch/core'
+import { DEFAULT_PRESSURE, POINTER_EVENTS } from '../constants.ts'
 import { PLAYWRIGHT_MODE, PLAYWRIGHT_COORDINATES } from './constants.ts'
 import type { PlaywrightDriverOptions } from './types.ts'
 
 /**
+ * DevTools Protocol method used to send and cancel touch sequences.
+ */
+const CDP_DISPATCH_TOUCH_EVENT = 'Input.dispatchTouchEvent'
+
+/**
+ * Playwright browser engine that supports the CDP touch transport.
+ */
+const CDP_BROWSER_NAME = 'chromium'
+
+/**
+ * Protocol event names for normalized input phases.
+ */
+const CDP_TOUCH_EVENTS = {
+  /**
+   * Add contacts.
+   */
+  start: 'touchStart',
+  /**
+   * Update active contacts.
+   */
+  move: 'touchMove',
+  /**
+   * Release contacts.
+   */
+  end: 'touchEnd',
+  /**
+   * Interrupt the entire sequence.
+   */
+  cancel: 'touchCancel',
+} as const
+
+/**
  * Data copied into the page by Playwright.
  */
-type DispatchPayload = { frame: GestureInput; offset: Point }
+type DispatchPayload = {
+  /**
+   * Input snapshot to dispatch.
+   */
+  frame: GestureInput
+  /**
+   * Viewport offset in CSS pixels.
+   */
+  offset: Point
+  /**
+   * Pass the fallback explicitly because browser callbacks cannot access module bindings.
+   */
+  defaultPressure: number
+  /**
+   * Native pointer event resolved before the callback crosses into the page.
+   */
+  name: (typeof POINTER_EVENTS)[keyof typeof POINTER_EVENTS]
+  /**
+   * Released contacts have no pressed buttons or pressure.
+   */
+  isRelease: boolean
+  /**
+   * Movement leaves the current button unchanged.
+   */
+  isMove: boolean
+}
 
 /**
  * Structural handles keep browser and runner declarations out of consumer types.
@@ -27,7 +85,7 @@ type ElementHandle = {
 type CDPSession = {
   detach(): Promise<void>
   send(
-    method: 'Input.dispatchTouchEvent',
+    method: typeof CDP_DISPATCH_TOUCH_EVENT,
     params: {
       type: (typeof CDP_TOUCH_EVENTS)[keyof typeof CDP_TOUCH_EVENTS]
       touchPoints: Array<Point & { id: number; force: number }>
@@ -62,29 +120,11 @@ export type Locator<TPage> = {
 const sessionByPage = new WeakMap<object, CDPSession>()
 
 /**
- * Protocol event names for normalized input phases.
- */
-const CDP_TOUCH_EVENTS = {
-  /**
-   * Add contacts.
-   */
-  start: 'touchStart',
-  /**
-   * Update active contacts.
-   */
-  move: 'touchMove',
-  /**
-   * Release contacts.
-   */
-  end: 'touchEnd',
-  /**
-   * Interrupt the entire sequence.
-   */
-  cancel: 'touchCancel',
-} as const
-
-/**
  * Translate a contact snapshot into a Chromium touch command.
+ * @param session - Chromium protocol session reserved for this page.
+ * @param input - Normalized frame to dispatch.
+ * @param origin - Coordinate origin in viewport pixels.
+ * @returns The protocol request for this touch transition.
  */
 function dispatchCDP(session: CDPSession, input: GestureInput, origin: Point) {
   // An empty touchEnd releases every finger. A partial lift names the lifted IDs.
@@ -93,21 +133,26 @@ function dispatchCDP(session: CDPSession, input: GestureInput, origin: Point) {
       ? input.changedPoints
       : input.points
 
-  return session.send('Input.dispatchTouchEvent', {
+  return session.send(CDP_DISPATCH_TOUCH_EVENT, {
     type: CDP_TOUCH_EVENTS[input.type],
     touchPoints: contacts.map(({ id, x, y, pressure }) => ({
       id,
       x: x + origin.x,
       y: y + origin.y,
-      force: pressure ?? 0.5,
+      force: pressure ?? DEFAULT_PRESSURE,
     })),
   })
 }
 
 /**
  * Keep all event construction inside the serialized browser callback.
+ * @param node - Resolved browser element receiving the synthetic event.
+ * @param sample - Normalized frame, viewport offset in pixels and fallback pointer pressure.
  */
-function dispatchSynthetic(node: unknown, { frame, offset }: DispatchPayload) {
+function dispatchSynthetic(
+  node: unknown,
+  { frame, offset, defaultPressure, name, isRelease, isMove }: DispatchPayload,
+) {
   if (!(node instanceof Element)) {
     throw new Error('Expected an element')
   }
@@ -120,7 +165,10 @@ function dispatchSynthetic(node: unknown, { frame, offset }: DispatchPayload) {
     composed: true,
   }
 
-  function dispatch(event: Event) {
+  /**
+   * Apply the simulated timestamp before dispatching a touch event.
+   */
+  function dispatchTouchEvent(event: Event) {
     Object.defineProperty(event, 'timeStamp', {
       value: timeStamp,
     })
@@ -128,16 +176,8 @@ function dispatchSynthetic(node: unknown, { frame, offset }: DispatchPayload) {
   }
 
   if ('onpointerdown' in target) {
-    const name = {
-      start: 'pointerdown',
-      move: 'pointermove',
-      end: 'pointerup',
-      cancel: 'pointercancel',
-    }[type]
-    const isRelease = type === 'end' || type === 'cancel'
-
     for (const { id, x, y, pressure } of changedPoints) {
-      dispatch(
+      dispatchTouchEvent(
         new PointerEvent(name, {
           ...init,
           pointerType: 'touch',
@@ -145,8 +185,8 @@ function dispatchSynthetic(node: unknown, { frame, offset }: DispatchPayload) {
           clientX: x + offset.x,
           clientY: y + offset.y,
           buttons: isRelease ? 0 : 1,
-          button: type === 'move' ? -1 : 0,
-          pressure: isRelease ? 0 : (pressure ?? 0.5),
+          button: isMove ? -1 : 0,
+          pressure: isRelease ? 0 : (pressure ?? defaultPressure),
         }),
       )
     }
@@ -169,16 +209,18 @@ function dispatchSynthetic(node: unknown, { frame, offset }: DispatchPayload) {
     touches: points.map(createTouch),
     changedTouches: changedPoints.map(createTouch),
   })
-  dispatch(event)
+  dispatchTouchEvent(event)
 }
 
 /**
  * Reject unsupported contexts before opening a debugging session.
+ * @param page - Playwright page hosting the target.
+ * @returns A Chromium DevTools Protocol session for the target page.
  */
-async function openSession<TPage extends Page<TPage>>(page: TPage) {
+async function openCdpSession<TPage extends Page<TPage>>(page: TPage) {
   const context = page.context()
 
-  if (context.browser()?.browserType().name() !== 'chromium') {
+  if (context.browser()?.browserType().name() !== CDP_BROWSER_NAME) {
     throw new Error('CDP requires Chromium')
   }
 
@@ -203,6 +245,9 @@ export async function cleanupAfterFailure(cleanup: () => Promise<void>) {
 
 /**
  * Keep the initial coordinate origin stable across scrolling and layout shifts.
+ * @param locator - Playwright locator for the interaction surface.
+ * @param isElementRelative - Whether coordinates start at the target’s top-left corner.
+ * @returns The retained element handle and viewport offset for this gesture.
  */
 async function resolveTarget<TPage>(
   locator: Locator<TPage>,
@@ -237,8 +282,10 @@ async function resolveTarget<TPage>(
 
 /**
  * Reserve before the first await so simultaneous presses cannot race.
+ * @param page - Playwright page hosting the target.
+ * @param session - Protocol session claiming exclusive touch input on this page.
  */
-function reserve(page: object, session: CDPSession) {
+function reservePageInput(page: object, session: CDPSession) {
   if (sessionByPage.has(page)) {
     throw new Error('Concurrent CDP input on the same page')
   }
@@ -253,6 +300,9 @@ type ResolvedTarget = Awaited<ReturnType<typeof resolveTarget>>
 
 /**
  * Check the pinned node before dispatching to the element or the browser.
+ * @param target - Element and coordinate origin retained at gesture start.
+ * @param input - Normalized frame to dispatch.
+ * @param session - Optional protocol session for native Chromium input.
  */
 async function dispatchFrame(
   target: ResolvedTarget,
@@ -273,12 +323,21 @@ async function dispatchFrame(
     await target.element.evaluate(dispatchSynthetic, {
       frame: input,
       offset: target.origin,
+      defaultPressure: DEFAULT_PRESSURE,
+      name: POINTER_EVENTS[input.type],
+      isRelease:
+        input.type === INPUT_TYPE.end || input.type === INPUT_TYPE.cancel,
+      isMove: input.type === INPUT_TYPE.move,
     })
   }
 }
 
 /**
  * Resolve one target per gesture and release page ownership on every exit.
+ * @param locator - Playwright locator for the interaction surface.
+ * @param mode - Synthetic events or Chromium protocol input.
+ * @param coordinates - Element-relative or viewport-relative positions.
+ * @returns A transport for frame delivery, interruption and resource cleanup.
  */
 export async function createTransport<TPage extends Page<TPage>>(
   locator: Locator<TPage>,
@@ -287,7 +346,7 @@ export async function createTransport<TPage extends Page<TPage>>(
 ) {
   const page = locator.page()
   const session =
-    mode === PLAYWRIGHT_MODE.cdp ? await openSession(page) : undefined
+    mode === PLAYWRIGHT_MODE.cdp ? await openCdpSession(page) : undefined
   let target: ResolvedTarget | undefined
 
   async function release() {
@@ -305,7 +364,7 @@ export async function createTransport<TPage extends Page<TPage>>(
   async function send(input: GestureInput) {
     if (!target) {
       if (session) {
-        reserve(page, session)
+        reservePageInput(page, session)
       }
 
       target = await resolveTarget(
@@ -324,7 +383,7 @@ export async function createTransport<TPage extends Page<TPage>>(
   async function abort() {
     try {
       if (session && target && !page.isClosed()) {
-        await session.send('Input.dispatchTouchEvent', {
+        await session.send(CDP_DISPATCH_TOUCH_EVENT, {
           type: CDP_TOUCH_EVENTS.cancel,
           touchPoints: [],
         })

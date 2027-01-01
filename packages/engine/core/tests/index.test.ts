@@ -1,5 +1,5 @@
 import { assert, expect, expectTypeOf, it, vi } from 'vitest'
-import { createGesture, INPUT_TYPE, normalizeTouch } from '../src/index.ts'
+import { createSession, INPUT_TYPE, normalizeTouch } from '../src/index.ts'
 import type {
   Point,
   GestureFrame,
@@ -61,7 +61,7 @@ it('preserves zero pressure, native event types and lifted array-like contacts',
       pressure: 0,
     },
   ])
-  const gesture = createGesture<typeof raw>()
+  const gesture = createSession<typeof raw>()
 
   expectTypeOf(gesture.feed(result)).toEqualTypeOf<
     GestureFrame<typeof raw> | undefined
@@ -72,7 +72,7 @@ it('preserves zero pressure, native event types and lifted array-like contacts',
 })
 
 it('snapshots pen data when the input source reuses a sample', () => {
-  const gesture = createGesture()
+  const gesture = createSession()
   const pen = {
     tiltX: 0,
     tiltY: 0,
@@ -96,7 +96,7 @@ it('snapshots pen data when the input source reuses a sample', () => {
 })
 
 it('tracks arrival order, partial lifts and identifier reuse', () => {
-  const gesture = createGesture()
+  const gesture = createSession()
   const first = gesture.feed(createInput('start', 10, [b]))
 
   expect(first).toMatchObject({
@@ -138,7 +138,7 @@ it('tracks arrival order, partial lifts and identifier reuse', () => {
 })
 
 it('rejects duplicate IDs and invalid times and ignores orphan or empty moves', () => {
-  const gesture = createGesture()
+  const gesture = createSession()
 
   expect(gesture.feed(createInput('move', 0, [b]))).toBeUndefined()
   expect(gesture.feed(createInput('start', 0, []))).toBeUndefined()
@@ -163,10 +163,10 @@ it('rejects duplicate IDs and invalid times and ignores orphan or empty moves', 
 
 it('isolates sessions, cancels once on disable and silently resets or destroys', () => {
   const onInput = vi.fn<(frame: GestureFrame) => void>()
-  const gesture = createGesture({
+  const gesture = createSession({
     onInput,
   })
-  const other = createGesture()
+  const other = createSession()
   const start = createInput('start', 1, [b])
 
   gesture.feed(start)
@@ -245,7 +245,7 @@ it('keeps a buffered frame stable when the host reuses a contact object', () => 
   const point = {
     ...a,
   }
-  const gesture = createGesture()
+  const gesture = createSession()
   const first = gesture.feed(createInput('start', 0, [point]))
 
   point.x = 45
@@ -257,7 +257,7 @@ it('keeps a buffered frame stable when the host reuses a contact object', () => 
 })
 
 it('does not resume a detached contact after a component switches surfaces', () => {
-  const session = createGesture()
+  const session = createSession()
 
   session.feed(createInput('start', 30, [a]))
   session.reset()
@@ -268,8 +268,8 @@ it('does not resume a detached contact after a component switches surfaces', () 
   expect(fresh?.timeStamp).toBe(1)
 })
 
-function collect(origin: number) {
-  const gesture = createGesture()
+function collectFrameSummaries(origin: number) {
+  const gesture = createSession()
   const inputs = [
     createInput('start', origin, [a, b]),
     createInput('end', origin + 0.5, [b], [a]),
@@ -284,12 +284,12 @@ function collect(origin: number) {
 }
 
 it('rebuilds frame centers and durations after shifting the input clock', () => {
-  expect(collect(100000)).toStrictEqual(collect(0))
+  expect(collectFrameSummaries(100000)).toStrictEqual(collectFrameSummaries(0))
 })
 
 it('projects every snapshot once and preserves pressure across synthetic cancellation', () => {
   const frames: GestureFrame[] = []
-  const gesture = createGesture({
+  const gesture = createSession({
     mapPoint({ x, y }) {
       return {
         x: x + 10,
@@ -331,7 +331,7 @@ it('projects every snapshot once and preserves pressure across synthetic cancell
 it('leaves the last accepted state intact when projection fails', () => {
   const error = new Error('unavailable surface')
   const mapPoint = vi.fn<(point: Point) => Point>(value => value)
-  const gesture = createGesture({
+  const gesture = createSession({
     mapPoint,
   })
   const previous = gesture.feed(createInput('start', 0, [a]))
@@ -368,8 +368,8 @@ it.each([NaN, Infinity, -Infinity])(
     const mapPoint = vi.fn<() => Point>(() => a)
 
     for (const gesture of [
-      createGesture(),
-      createGesture({
+      createSession(),
+      createSession({
         mapPoint,
       }),
     ]) {
@@ -419,7 +419,7 @@ it.each([NaN, Infinity, -Infinity])(
 
 it('rejects nonfinite mapper results for a final contact', () => {
   const mapPoint = vi.fn<(point: Point) => Point>(point => point)
-  const gesture = createGesture({
+  const gesture = createSession({
     mapPoint,
   })
   const start = gesture.feed(createInput('start', 0, [a]))
@@ -520,7 +520,7 @@ it('protects shared frame data without freezing host objects', () => {
     handled: false,
   }
   const frames: GestureFrame[] = []
-  const session = createGesture({
+  const session = createSession({
     onInput: frame => frames.push(frame),
   })
   const frame = session.feed({
@@ -561,7 +561,7 @@ it('maps each list entry independently even with a shared id or reused object', 
     x: x + 2,
     y,
   }))
-  const session = createGesture({
+  const session = createSession({
     mapPoint,
   })
 

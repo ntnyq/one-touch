@@ -6,17 +6,21 @@ import { readFrames } from './recorder.ts'
 import type { Recording, ReplayOptions } from './types.ts'
 
 /**
+ * Largest delay in milliseconds that fits in a signed 32-bit host timer.
+ */
+const MAX_TIMER_DELAY_MS = 2147483647
+
+/**
  * Pace execution without scaling timestamps.
  * @param delay - Real milliseconds to wait.
  * @returns Completion of the host timer.
  */
-function wait(delay: number) {
+function waitForPlayback(delay: number) {
   if (delay === 0) {
     return Promise.resolve()
   }
 
-  // Host timers overflow beyond the signed 32-bit millisecond range.
-  if (delay > 2147483647) {
+  if (delay > MAX_TIMER_DELAY_MS) {
     throw new RangeError('Replay delay too large')
   }
 
@@ -50,11 +54,14 @@ export async function replay(
   const frames = readFrames(recording)
   const { clock, advanceTo } = createLogicalClock()
 
-  async function advance(target?: number) {
+  /**
+   * Advance the replay clock with optional playback delays.
+   */
+  async function advanceReplayClock(target?: number) {
     for (const delay of advanceTo(target)) {
       if (speed !== undefined) {
         // oxlint-disable-next-line no-await-in-loop -- Wait before resuming each deadline.
-        await wait(delay / speed)
+        await waitForPlayback(delay / speed)
       }
     }
   }
@@ -64,13 +71,13 @@ export async function replay(
   try {
     for (const frame of frames) {
       // oxlint-disable-next-line no-await-in-loop -- Frame callbacks schedule work before the next input.
-      await advance(frame.timeStamp)
+      await advanceReplayClock(frame.timeStamp)
       gesture.feed(frame)
     }
 
     // A truncated hold must not fire past the last recorded sample.
     if (frames.length && !gesture.getState()) {
-      await advance()
+      await advanceReplayClock()
     }
   } catch (error) {
     destroyAfterFailure(gesture)

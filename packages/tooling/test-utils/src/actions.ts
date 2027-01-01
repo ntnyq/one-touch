@@ -13,8 +13,12 @@ import type {
 
 /**
  * Validate all transitions before committing a batch to the active contacts.
+ * @param active - Contacts indexed by identifier and updated in place.
+ * @param type - Input phase for the entire batch.
+ * @param points - Contact changes to validate before updating the active set.
+ * @returns Changed contacts for the outgoing frame, including lifted contacts.
  */
-function update(
+function updateActiveContacts(
   active: Map<number, TouchPoint>,
   type: InputType,
   points: readonly DriverPoint[],
@@ -73,6 +77,10 @@ function update(
 
 /**
  * Convert incremental operations into full snapshots for each platform.
+ * @param send - Deliver a normalized input frame to the target.
+ * @param clock - Logical clock used for frame timestamps.
+ * @param advance - Advance logical time in milliseconds and run due tasks.
+ * @returns Contact operations and a snapshot reader for the active points.
  */
 function createContacts(
   send: (input: GestureInput) => void,
@@ -87,9 +95,12 @@ function createContacts(
     }))
   }
 
-  function dispatch(type: InputType, points: readonly DriverPoint[]) {
+  /**
+   * Update active contacts and dispatch the resulting input frame.
+   */
+  function dispatchFrame(type: InputType, points: readonly DriverPoint[]) {
     advance(0)
-    const changedPoints = update(active, type, points)
+    const changedPoints = updateActiveContacts(active, type, points)
 
     send(
       createInput(type, {
@@ -101,17 +112,17 @@ function createContacts(
   }
 
   function press(point: DriverPoint | readonly DriverPoint[] = {}) {
-    dispatch(INPUT_TYPE.start, Array.isArray(point) ? point : [point])
+    dispatchFrame(INPUT_TYPE.start, Array.isArray(point) ? point : [point])
   }
 
   function move(point: DriverPoint | readonly DriverPoint[]) {
-    dispatch(INPUT_TYPE.move, Array.isArray(point) ? point : [point])
+    dispatchFrame(INPUT_TYPE.move, Array.isArray(point) ? point : [point])
   }
 
   function release(id: number | readonly number[] = TAP_DEFAULTS.id) {
     const ids = typeof id === 'number' ? [id] : id
 
-    dispatch(
+    dispatchFrame(
       INPUT_TYPE.end,
       ids.map(value => ({
         id: value,
@@ -123,7 +134,7 @@ function createContacts(
     advance(0)
 
     if (active.size) {
-      dispatch(INPUT_TYPE.cancel, [...active.values()])
+      dispatchFrame(INPUT_TYPE.cancel, [...active.values()])
     }
   }
 
@@ -139,6 +150,10 @@ function createContacts(
 
 /**
  * Compose single-contact gestures using the same public transitions.
+ * @param contacts - Low-level press, movement and release operations.
+ * @param clock - Logical clock used for frame timestamps.
+ * @param advance - Advance logical time in milliseconds and run due tasks.
+ * @returns Tap and drag helpers that advance the supplied clock.
  */
 function createGestures(
   { press, move, release }: ReturnType<typeof createContacts>,
@@ -209,6 +224,7 @@ function createGestures(
  * @param send - Deliver one complete frame to the selected input source.
  * @param clock - Time source shared with the receiving manager.
  * @param owner - Optional session owned exclusively by the direct driver.
+ * @returns Synchronous driver controls and snapshots of active contacts.
  */
 export function createActions(
   send: (input: GestureInput) => void,
@@ -217,23 +233,26 @@ export function createActions(
 ): SyncDriver {
   let isDestroyed = false
 
-  function check() {
+  /**
+   * Reject input after the driver has been destroyed.
+   */
+  function assertDriverActive() {
     if (isDestroyed) {
       throw new Error('Driver destroyed')
     }
   }
 
   function advance(ms: number) {
-    check()
+    assertDriverActive()
     clock.advance(ms)
-    check()
+    assertDriverActive()
   }
 
   const contacts = createContacts(send, clock, advance)
   const { cancel, active, press, move, release } = contacts
 
   function reset() {
-    check()
+    assertDriverActive()
 
     if (owner) {
       active.clear()

@@ -2,6 +2,8 @@ import type { GestureInput, TouchPoint } from '@one-touch/core'
 
 /**
  * Convert normalized viewport coordinates to touch event fields.
+ * @param point - Normalized contact in client pixels.
+ * @returns A touch with optional force when pressure was provided.
  */
 function createTouch({ id, x, y, pressure }: TouchPoint) {
   const point = {
@@ -24,6 +26,8 @@ function createTouch({ id, x, y, pressure }: TouchPoint) {
 
 /**
  * Preserve lifted contacts only in the changed list.
+ * @param input - Normalized frame and millisecond timestamp.
+ * @returns A native-style event with active and changed contact lists.
  */
 export function createTouchEvent({
   type,

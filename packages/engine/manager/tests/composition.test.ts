@@ -1,4 +1,4 @@
-import { defineRecognizer } from '@one-touch/plugin'
+import { definePlugin } from '@one-touch/plugin'
 import { createInput, createTestClock } from '@one-touch/test-utils'
 import { it, expect, vi } from 'vitest'
 import {
@@ -15,7 +15,7 @@ const point = {
 const start = createInput('start', {
   points: [point],
 })
-const high = defineRecognizer({
+const high = definePlugin({
   name: 'high',
   events: ['longPress'],
   setup({ fail }) {
@@ -28,7 +28,7 @@ const high = defineRecognizer({
     }
   },
 })
-const low = defineRecognizer({
+const low = definePlugin({
   name: 'low',
   events: ['tap'],
   setup({ emit }) {
@@ -96,7 +96,7 @@ it('rejects overlapping or unknown groups before setup', () => {
 it('retains opt-in history only on silent release and still cancels its tasks', () => {
   const clock = createTestClock()
   const reset = vi.fn<() => void>()
-  const plugin = defineRecognizer({
+  const plugin = definePlugin({
     name: 'history',
     events: ['tap'],
     setup({ schedule }) {
@@ -127,3 +127,57 @@ it('retains opt-in history only on silent release and still cancels its tasks', 
   expect(reset).toHaveBeenCalledOnce()
   manager.destroy()
 })
+
+it.each([
+  [false, []],
+  [true, [1]],
+] as const)(
+  'limits task preservation to earlier wins with shouldPreserveOnRelease=%s',
+  (preserve, expected) => {
+    const clock = createTestClock()
+    const fired: number[] = []
+    const candidate = definePlugin({
+      name: 'confirm',
+      events: ['tap'],
+      setup({ schedule, emit, fail }) {
+        let round = 0
+
+        return {
+          shouldPreserveOnRelease: preserve,
+          onStart() {
+            const id = ++round
+
+            schedule(100, () => fired.push(id))
+          },
+          onEnd(frame) {
+            emit('tap', frame)
+          },
+          onMove() {
+            fail()
+          },
+        }
+      },
+    })
+    const manager = createManager({
+      plugins: [candidate, high],
+      clock,
+      rules: [createRaceRule('confirm', 'high')],
+    })
+
+    manager.feed(start)
+    manager.feed({
+      ...start,
+      type: 'end',
+      points: [],
+    })
+    manager.feed(start)
+    manager.feed({
+      ...start,
+      type: 'move',
+    })
+    clock.advance(100)
+    expect(fired).toStrictEqual(expected)
+    expect(clock.getPendingCount()).toBe(0)
+    manager.destroy()
+  },
+)

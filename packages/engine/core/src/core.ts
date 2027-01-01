@@ -22,7 +22,7 @@ import type {
  * gesture.destroy()
  * ```
  */
-export function createGesture<TRaw = unknown>(
+export function createSession<TRaw = unknown>(
   options: CoreGestureOptions<TRaw> = {},
 ) {
   let active: GestureFrame<TRaw> | undefined
@@ -31,7 +31,11 @@ export function createGesture<TRaw = unknown>(
   let onInput = options.onInput
   const mapPoint = options.mapPoint
 
-  function accept(input: GestureInput<TRaw>) {
+  /**
+   * Update the active session before notifying the input observer.
+   * @returns The resolved frame, or `undefined` for ignored input.
+   */
+  function applyInputFrame(input: GestureInput<TRaw>) {
     const frame = resolveFrame(input, active)
 
     if (frame) {
@@ -49,13 +53,13 @@ export function createGesture<TRaw = unknown>(
       return undefined
     }
 
-    return accept(prepareInput(input, mapPoint))
+    return applyInputFrame(prepareInput(input, mapPoint))
   }
 
   function cancel() {
     if (active) {
       // The active snapshot already uses mapped coordinates.
-      accept({
+      applyInputFrame({
         type: INPUT_TYPE.cancel,
         timeStamp: active.timeStamp,
         points: [],
@@ -71,9 +75,9 @@ export function createGesture<TRaw = unknown>(
      * @returns The accepted frame, or undefined for ignored input.
      * @example
      * ```typescript
-     * import { createGesture, INPUT_TYPE } from 'one-touch/core'
+     * import { createSession, INPUT_TYPE } from 'one-touch/core'
      * const point = { id: 0, x: 10, y: 20 }
-     * createGesture().feed({ type: INPUT_TYPE.start, timeStamp: 0, points: [point], changedPoints: [point] })?.isFirst // true
+     * createSession().feed({ type: INPUT_TYPE.start, timeStamp: 0, points: [point], changedPoints: [point] })?.isFirst // true
      * ```
      */
     feed,
@@ -81,18 +85,19 @@ export function createGesture<TRaw = unknown>(
      * Cancel an active session at its latest timestamp. Idle sessions emit nothing.
      * @example
      * ```typescript
-     * import { createGesture } from 'one-touch/core'
-     * const gesture = createGesture()
+     * import { createSession } from 'one-touch/core'
+     * const gesture = createSession()
      * gesture.cancel()
      * ```
      */
     cancel,
     /**
-     * Get the active frame, or undefined while idle.
+     * Read the current session without advancing recognition.
+     * @returns The most recent active frame, or undefined after release, cancellation or reset.
      * @example
      * ```typescript
-     * import { createGesture } from 'one-touch/core'
-     * createGesture().getState() // undefined
+     * import { createSession } from 'one-touch/core'
+     * createSession().getState() // undefined
      * ```
      */
     getState: () => active,
@@ -100,8 +105,8 @@ export function createGesture<TRaw = unknown>(
      * Clear the session silently.
      * @example
      * ```typescript
-     * import { createGesture } from 'one-touch/core'
-     * createGesture().reset()
+     * import { createSession } from 'one-touch/core'
+     * createSession().reset()
      * ```
      */
     reset() {
@@ -111,8 +116,8 @@ export function createGesture<TRaw = unknown>(
      * Cancel active input and pause processing.
      * @example
      * ```typescript
-     * import { createGesture } from 'one-touch/core'
-     * const gesture = createGesture()
+     * import { createSession } from 'one-touch/core'
+     * const gesture = createSession()
      * gesture.disable()
      * ```
      */
@@ -128,8 +133,8 @@ export function createGesture<TRaw = unknown>(
      * Resume processing unless destroyed.
      * @example
      * ```typescript
-     * import { createGesture } from 'one-touch/core'
-     * const gesture = createGesture()
+     * import { createSession } from 'one-touch/core'
+     * const gesture = createSession()
      * gesture.disable()
      * gesture.enable()
      * ```
@@ -143,8 +148,8 @@ export function createGesture<TRaw = unknown>(
      * Silently release the session and permanently stop input.
      * @example
      * ```typescript
-     * import { createGesture } from 'one-touch/core'
-     * const gesture = createGesture()
+     * import { createSession } from 'one-touch/core'
+     * const gesture = createSession()
      * gesture.destroy()
      * ```
      */
@@ -160,7 +165,7 @@ export function createGesture<TRaw = unknown>(
  * An independent gesture session.
  */
 export type GestureInstance<TRaw = unknown> = ReturnType<
-  typeof createGesture<TRaw>
+  typeof createSession<TRaw>
 >
 
 /**
@@ -170,11 +175,14 @@ export type GestureInstance<TRaw = unknown> = ReturnType<
  * @param mapPoint - Conversion to a common interaction space.
  * @returns Snapshot used for geometry and recognition.
  */
-function projectInput<TRaw>(
+function mapInputCoordinates<TRaw>(
   input: GestureInput<TRaw>,
   mapPoint: (point: Point) => Point,
 ) {
-  function project(point: TouchPoint) {
+  /**
+   * Map coordinates while preserving the contact identity.
+   */
+  function mapTouchPoint(point: TouchPoint) {
     const { x, y } = mapPoint({
       x: point.x,
       y: point.y,
@@ -193,8 +201,8 @@ function projectInput<TRaw>(
 
   return {
     ...input,
-    points: input.points.map(project),
-    changedPoints: input.changedPoints.map(project),
+    points: input.points.map(mapTouchPoint),
+    changedPoints: input.changedPoints.map(mapTouchPoint),
   }
 }
 
@@ -219,5 +227,5 @@ function prepareInput<TRaw>(
     throw new RangeError('Invalid coordinates')
   }
 
-  return mapPoint ? projectInput(input, mapPoint) : input
+  return mapPoint ? mapInputCoordinates(input, mapPoint) : input
 }

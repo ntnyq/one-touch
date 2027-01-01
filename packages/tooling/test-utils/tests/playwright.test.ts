@@ -1,7 +1,7 @@
 import { expect, it, vi } from 'vitest'
 import { createPlaywrightDriver } from '../src/playwright.ts'
 
-function setup() {
+function createPlaywrightFixture() {
   const session = {
     send: vi.fn<() => Promise<void>>(async () => {}),
     detach: vi.fn<() => Promise<void>>(async () => {}),
@@ -54,7 +54,7 @@ function setup() {
 }
 
 it('checks touch support before opening CDP and propagates connection failure', async () => {
-  const { page, context, locator, connect } = setup()
+  const { page, context, locator, connect } = createPlaywrightFixture()
   const error = new Error('connection')
 
   page.evaluate.mockResolvedValueOnce(false)
@@ -66,7 +66,7 @@ it('checks touch support before opening CDP and propagates connection failure', 
 })
 
 it('releases page ownership after target resolution fails', async () => {
-  const { element, connect } = setup()
+  const { element, connect } = createPlaywrightFixture()
   const first = await connect()
   const second = await connect()
   const error = new Error('measurement')
@@ -82,7 +82,7 @@ it('releases page ownership after target resolution fails', async () => {
 })
 
 it('retains the dispatch error through a failed abort and accepts a new press', async () => {
-  const { session, element, connect } = setup()
+  const { session, element, connect } = createPlaywrightFixture()
   const driver = await connect()
   const error = new Error('dispatch')
 
@@ -106,7 +106,7 @@ it('retains the dispatch error through a failed abort and accepts a new press', 
 })
 
 it('disposes a pinned target without contacting a closed page', async () => {
-  const { session, element, page, connect } = setup()
+  const { session, element, page, connect } = createPlaywrightFixture()
   const driver = await connect()
 
   await driver.press()
@@ -119,7 +119,7 @@ it('disposes a pinned target without contacting a closed page', async () => {
 })
 
 it('discards synthetic contacts after detachment and resolves a fresh target', async () => {
-  const { locator, element } = setup()
+  const { locator, element } = createPlaywrightFixture()
   const driver = await createPlaywrightDriver(locator)
 
   await driver.press()
@@ -133,7 +133,7 @@ it('discards synthetic contacts after detachment and resolves a fresh target', a
 })
 
 it('preserves a failed cancellation when detaching also fails', async () => {
-  const { connect, session, element } = setup()
+  const { connect, session, element } = createPlaywrightFixture()
   const driver = await connect()
   const error = new Error('cancel')
 
@@ -147,7 +147,7 @@ it('preserves a failed cancellation when detaching also fails', async () => {
 })
 
 it('rejects overlong operations before dispatch or changes to held contacts', async () => {
-  const { connect, session } = setup()
+  const { connect, session } = createPlaywrightFixture()
   const driver = await connect()
   const duration = 2147483648
 

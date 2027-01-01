@@ -1,5 +1,10 @@
-import { createGesture, INPUT_TYPE } from '@one-touch/core'
+import { createSession, INPUT_TYPE } from '@one-touch/core'
 import type { GestureFrame, GestureInstance, Point } from '@one-touch/core'
+
+/**
+ * Shared registry key for press identity across the manager and DOM scroll adapter.
+ */
+const PRESS_SYMBOL = Symbol.for('one-touch.press')
 
 /**
  * One candidate in descending priority order.
@@ -19,6 +24,21 @@ interface Candidate<TRaw> {
 }
 
 /**
+ * Routing policies fixed when the nested session is created.
+ */
+interface NestedGestureOptions<TRaw> {
+  /**
+   * Return true to reserve the rest of the session for native scrolling.
+   */
+  native?: (frame: GestureFrame<TRaw>, delta: Point) => boolean
+  /**
+   * Recheck priorities on a direction change until native scrolling takes over.
+   * @default false
+   */
+  reselectOnDirectionChange?: boolean
+}
+
+/**
  * Insert a translated snapshot at the boundary, keeping identifiers stable.
  * @param last - Snapshot at the start of this segment.
  * @param delta - Remaining contact movement in pixels.
@@ -26,7 +46,7 @@ interface Candidate<TRaw> {
  * @param end - Time of the actual move in milliseconds.
  * @returns Boundary input with an interpolated timestamp.
  */
-function boundary<TRaw>(
+function createBoundaryFrame<TRaw>(
   last: GestureFrame<TRaw>,
   delta: Point,
   used: Point,
@@ -65,8 +85,7 @@ function boundary<TRaw>(
  * Route a single binding through ordered managers. A rejected move cancels
  * the current owner and starts the next at the previous contact positions.
  * @param candidates - Highest priority first, typically child before parent.
- * @param native - Reserve an axis for platform scrolling until release.
- * @param options - Reconsider higher priorities on reversal or a dominant axis change.
+ * @param options - Native scrolling and direction change policies.
  * @returns A bindable session. Destruction resets the supplied managers.
  * @example
  * ```typescript
@@ -76,25 +95,18 @@ function boundary<TRaw>(
  * const session=createNestedGesture([
  *   {gesture:child,accepts:(_,delta)=>delta.x<=0},
  *   {gesture:parent},
- * ],(_,delta)=>Math.abs(delta.y)>Math.abs(delta.x))
+ * ], { native: (_, delta) => Math.abs(delta.y) > Math.abs(delta.x) })
  * session.destroy()
  * ```
  */
 export function createNestedGesture<TRaw = unknown>(
   candidates: readonly Candidate<TRaw>[],
-  native?: (frame: GestureFrame<TRaw>, delta: Point) => boolean,
-  options: {
-    /**
-     * Recheck priorities on a direction change until native scrolling takes over.
-     * @default false
-     */
-    reselectOnDirectionChange?: boolean
-  } = {},
+  options: NestedGestureOptions<TRaw> = {},
 ): GestureInstance<TRaw> {
   const chain = [...candidates]
 
-  const router = createRouter(chain, native, options.reselectOnDirectionChange)
-  const session = createGesture<TRaw>({
+  const router = createRouter(chain, options)
+  const session = createSession<TRaw>({
     onInput(frame) {
       const last = router.previous
 
@@ -162,7 +174,7 @@ export function createNestedGesture<TRaw = unknown>(
  * @param press - Identity shared by scroll candidates across this physical press.
  * @returns True for full consumption, false for rejection or the boundary.
  */
-function decide<TRaw>(
+function evaluateCandidate<TRaw>(
   candidate: Candidate<TRaw>,
   frame: GestureFrame<TRaw>,
   last: GestureFrame<TRaw>,
@@ -174,7 +186,7 @@ function decide<TRaw>(
   }
 
   // Keep @one-touch/dom independent of the manager and preserve enumerable Point fields.
-  Object.defineProperty(delta, Symbol.for('one-touch.press'), {
+  Object.defineProperty(delta, PRESS_SYMBOL, {
     value: press,
   })
   const used = candidate.accepts?.(frame, delta) ?? true
@@ -191,20 +203,21 @@ function decide<TRaw>(
     return false
   }
 
-  return boundary(last, delta, used, frame.timeStamp)
+  return createBoundaryFrame(last, delta, used, frame.timeStamp)
 }
 
 /**
  * Keep the current owner and stop routing if a callback replaces the session.
  * @param chain - Ordered candidates.
- * @param native - Optional platform reservation.
- * @param reselect - Allow another pass on reversal.
+ * @param options - Native scrolling and direction change policies.
  * @returns Routing state shared with lifecycle callbacks.
  */
 function createRouter<TRaw>(
   chain: readonly Candidate<TRaw>[],
-  native?: (frame: GestureFrame<TRaw>, delta: Point) => boolean,
-  reselect = false,
+  {
+    native,
+    reselectOnDirectionChange: reselect = false,
+  }: NestedGestureOptions<TRaw>,
 ) {
   return {
     owner: 0,
@@ -247,11 +260,11 @@ function createRouter<TRaw>(
         return
       }
 
-      const next = direction(delta, this.direction)
+      const next = getMovementDirection(delta, this.direction)
       const retry = reselect && next !== this.direction && this.direction !== 0
 
       this.direction = next
-      transfer(
+      routeDisplacement(
         chain,
         this,
         {
@@ -271,7 +284,7 @@ function createRouter<TRaw>(
  * @param router - Session identity checked after user callbacks.
  * @param result - Portion accepted by this candidate.
  */
-function deliver<TRaw>(
+function deliverSegment<TRaw>(
   candidate: Candidate<TRaw>,
   { frame, last }: { frame: GestureFrame<TRaw>; last: GestureFrame<TRaw> },
   router: { previous: GestureFrame<TRaw> | undefined },
@@ -355,7 +368,7 @@ function resetAll<TRaw>(
  * @param segment - Input and starting positions.
  * @param retry - Test earlier candidates again before keeping the current owner.
  */
-function transfer<TRaw>(
+function routeDisplacement<TRaw>(
   chain: readonly Candidate<TRaw>[],
   router: {
     owner: number
@@ -374,7 +387,7 @@ function transfer<TRaw>(
       return
     }
 
-    const result = decide(candidate, frame, last, router.press)
+    const result = evaluateCandidate(candidate, frame, last, router.press)
 
     if (
       !selectOwner(
@@ -390,7 +403,7 @@ function transfer<TRaw>(
       continue
     }
 
-    deliver(
+    deliverSegment(
       candidate,
       {
         frame,
@@ -422,7 +435,7 @@ function transfer<TRaw>(
  * @param previous - Last nonzero direction.
  * @returns Signed dominant axis.
  */
-function direction(delta: Point, previous: number) {
+function getMovementDirection(delta: Point, previous: number) {
   return (
     (Math.abs(delta.x) >= Math.abs(delta.y)
       ? Math.sign(delta.x)

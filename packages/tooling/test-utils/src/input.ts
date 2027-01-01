@@ -2,6 +2,8 @@ import type { GestureInput, InputType, TouchPoint } from '@one-touch/core'
 
 /**
  * Copy each sample so later mutations cannot change earlier frames.
+ * @param point - Contact supplied by the caller.
+ * @returns A shallow copy independent of later coordinate changes.
  */
 function copyPoint(point: TouchPoint) {
   return {

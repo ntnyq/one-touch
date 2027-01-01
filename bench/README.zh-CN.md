@@ -11,6 +11,10 @@ pnpm run bench -t 'core > drag8ms'
 
 [测量方法与指标](https://one-touch.ntnyq.dev/zh/develop/benchmarks)
 
+对比同一次运行中的 `index` 和 `lifecycle`，测量[插件追踪开销](https://one-touch.ntnyq.dev/zh/develop/benchmarks#plugin-tracing)。两组均使用默认预设。开启计时后读取 `performance.now()` 并调用空的追踪回调，排除历史存储和统计计算的耗时。
+
+[React Native 真机性能测试](../examples/react-native/README.zh-CN.md) 支持多设备基线、历史趋势、阈值校准和 CI 回归检测。
+
 ## 测试结果
 
 默认命令只读并排除 `.artifacts`。用 `pnpm run size` 单独查看体积。运行 `pnpm run bench:update` 后，全部用例通过时会同步更新中英文 README 中的结果表。只运行部分用例或用例失败时，保留上一次完整结果。

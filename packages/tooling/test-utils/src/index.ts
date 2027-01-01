@@ -7,3 +7,4 @@ export type {
   DragOptions,
   TapOptions,
 } from './types.ts'
+export { createPluginTester } from './plugin.ts'

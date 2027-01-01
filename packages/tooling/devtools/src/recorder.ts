@@ -160,7 +160,7 @@ export function createRecorder() {
 
     const base = startTime ?? frame.timeStamp
     const offset = Math.max(
-      frames.at(-1)?.timeStamp ?? 0,
+      frames[frames.length - 1]?.timeStamp ?? 0,
       frame.timeStamp - base,
     )
 

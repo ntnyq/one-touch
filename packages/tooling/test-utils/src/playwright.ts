@@ -7,6 +7,11 @@ import type { Locator, Page } from './playwright/transport.ts'
 import type { PlaywrightDriverOptions } from './playwright/types.ts'
 import type { DragOptions, DriverPoint, TapOptions } from './types.ts'
 
+/**
+ * Largest delay in milliseconds that fits in a signed 32-bit host timer.
+ */
+const MAX_TIMER_DELAY_MS = 2147483647
+
 export type { PlaywrightDriverOptions } from './playwright/types.ts'
 
 /**
@@ -18,8 +23,10 @@ export type PlaywrightDriver = Awaited<
 
 /**
  * Wait in the test process without changing page timers.
+ * @param ms - Delay in milliseconds on the test runner clock.
+ * @returns A promise resolved by the host timer.
  */
-function wait(ms: number) {
+function waitForDelay(ms: number) {
   return new Promise<void>(resolve => {
     setTimeout(resolve, ms)
   })
@@ -27,8 +34,12 @@ function wait(ms: number) {
 
 /**
  * Schedule against absolute deadlines to avoid accumulating round-trip delays.
+ * @param frames - Input snapshots in delivery order.
+ * @param start - Logical time at the start of the action in milliseconds.
+ * @param duration - Delay in milliseconds for an action with no input frames.
+ * @param send - Dispatch one frame and wait for completion.
  */
-async function deliver(
+async function deliverFrames(
   frames: GestureInput[],
   start: number,
   duration: number,
@@ -41,7 +52,7 @@ async function deliver(
 
     if (delay > 0) {
       // oxlint-disable-next-line no-await-in-loop -- Each sample has its own deadline.
-      await wait(delay)
+      await waitForDelay(delay)
     }
 
     // oxlint-disable-next-line no-await-in-loop -- Contact transitions must arrive in order.
@@ -54,12 +65,14 @@ async function deliver(
   }
 
   if (!frames.length && duration > 0) {
-    await wait(duration)
+    await waitForDelay(duration)
   }
 }
 
 /**
  * Serialize operations and discard buffered snapshots after a failed dispatch.
+ * @param transport - Browser connection used to dispatch and cancel frames.
+ * @returns A contact model, serialized action runner and cleanup operation.
  */
 function createSession(transport: Awaited<ReturnType<typeof createTransport>>) {
   // Generate snapshots synchronously and deliver them on the browser timeline.
@@ -68,6 +81,10 @@ function createSession(transport: Awaited<ReturnType<typeof createTransport>>) {
   let isBusy = false
   let isDestroyed = false
 
+  /**
+   * Reject overlapping actions and deliver the generated frames.
+   * @param durationMs - Requested action duration in milliseconds.
+   */
   async function run(action: () => void, durationMs = 0) {
     if (isDestroyed) {
       throw new Error('Driver destroyed')
@@ -78,7 +95,7 @@ function createSession(transport: Awaited<ReturnType<typeof createTransport>>) {
     }
 
     // Reject delays outside the host timer range before changing contacts.
-    if (durationMs > 2147483647) {
+    if (durationMs > MAX_TIMER_DELAY_MS) {
       throw new RangeError('Playwright duration too large')
     }
 
@@ -91,7 +108,7 @@ function createSession(transport: Awaited<ReturnType<typeof createTransport>>) {
       try {
         const duration = model.clock.getTime() - start
 
-        await deliver(frames, start, duration, transport.send)
+        await deliverFrames(frames, start, duration, transport.send)
       } catch (error) {
         model.reset()
 
@@ -149,6 +166,8 @@ function createSession(transport: Awaited<ReturnType<typeof createTransport>>) {
  * @example
  * ```typescript
  * import { createPlaywrightDriver } from '@one-touch/test-utils/playwright'
+ * import type { Page } from '@playwright/test'
+ * declare const page: Page
  * const driver = await createPlaywrightDriver(page.locator('#surface'))
  * try {
  *   await driver.press({ x: 40, y: 50 })
@@ -179,9 +198,12 @@ export async function createPlaywrightDriver<TPage extends Page<TPage>>(
     /**
      * Start one or more contacts in a single frame.
      * @param point - New contacts in CSS pixels. The default is contact 1 at (0, 0).
+     * @returns A promise that resolves when the initial contact frame has been delivered.
      * @example
      * ```typescript
      * import { createPlaywrightDriver } from '@one-touch/test-utils/playwright'
+     * import type { Page } from '@playwright/test'
+     * declare const page: Page
      * const driver = await createPlaywrightDriver(page.locator('#surface'))
      * await driver.press({ x: 20, y: 30 })
      * await driver.release()
@@ -194,9 +216,12 @@ export async function createPlaywrightDriver<TPage extends Page<TPage>>(
     /**
      * Update one or more active contacts in a single frame.
      * @param point - New positions by contact ID. Omitted coordinates default to zero.
+     * @returns A promise that resolves when all changed contacts have been dispatched.
      * @example
      * ```typescript
      * import { createPlaywrightDriver } from '@one-touch/test-utils/playwright'
+     * import type { Page } from '@playwright/test'
+     * declare const page: Page
      * const driver = await createPlaywrightDriver(page.locator('#surface'))
      * await driver.press({ x: 10, y: 20 })
      * await driver.move({ x: 40, y: 20 })
@@ -210,9 +235,12 @@ export async function createPlaywrightDriver<TPage extends Page<TPage>>(
     /**
      * Lift the selected contacts at their last positions.
      * @param id - Active identifiers to lift. Defaults to contact 1.
+     * @returns A promise that resolves when the selected contacts have been lifted.
      * @example
      * ```typescript
      * import { createPlaywrightDriver } from '@one-touch/test-utils/playwright'
+     * import type { Page } from '@playwright/test'
+     * declare const page: Page
      * const driver = await createPlaywrightDriver(page.locator('#surface'))
      * await driver.press([{ id: 1, x: 10 }, { id: 2, x: 40 }])
      * await driver.release(1) // Contact 2 remains active.
@@ -224,9 +252,12 @@ export async function createPlaywrightDriver<TPage extends Page<TPage>>(
     /**
      * Wait in real time without dispatching input or replacing page timers.
      * @param ms - Finite, nonnegative duration in milliseconds.
+     * @returns A promise that resolves when the requested delay has elapsed.
      * @example
      * ```typescript
      * import { createPlaywrightDriver } from '@one-touch/test-utils/playwright'
+     * import type { Page } from '@playwright/test'
+     * declare const page: Page
      * const driver = await createPlaywrightDriver(page.locator('#surface'))
      * await driver.press()
      * await driver.advance(600)
@@ -238,9 +269,12 @@ export async function createPlaywrightDriver<TPage extends Page<TPage>>(
     /**
      * Press and release one contact.
      * @param options - Contact and hold duration in milliseconds (default 10).
+     * @returns A promise that resolves when both press and release have been delivered.
      * @example
      * ```typescript
      * import { createPlaywrightDriver } from '@one-touch/test-utils/playwright'
+     * import type { Page } from '@playwright/test'
+     * declare const page: Page
      * const driver = await createPlaywrightDriver(page.locator('#surface'))
      * await driver.tap({ x: 20, y: 30, duration: 50 })
      * await driver.destroy()
@@ -252,9 +286,12 @@ export async function createPlaywrightDriver<TPage extends Page<TPage>>(
     /**
      * Press, move in a straight line and release one contact.
      * @param options - Endpoints and timing. Defaults to 10 moves over 200 milliseconds.
+     * @returns A promise that resolves when the full motion and release have been delivered.
      * @example
      * ```typescript
      * import { createPlaywrightDriver } from '@one-touch/test-utils/playwright'
+     * import type { Page } from '@playwright/test'
+     * declare const page: Page
      * const driver = await createPlaywrightDriver(page.locator('#surface'))
      * await driver.drag({ from: { x: 10, y: 20 }, to: { x: 80, y: 20 } })
      * await driver.destroy()
@@ -265,9 +302,12 @@ export async function createPlaywrightDriver<TPage extends Page<TPage>>(
     },
     /**
      * Cancel all active contacts in one frame. Idle drivers send no input.
+     * @returns A promise that resolves when any active contacts have been cancelled.
      * @example
      * ```typescript
      * import { createPlaywrightDriver } from '@one-touch/test-utils/playwright'
+     * import type { Page } from '@playwright/test'
+     * declare const page: Page
      * const driver = await createPlaywrightDriver(page.locator('#surface'))
      * await driver.press()
      * await driver.cancel()
@@ -277,9 +317,12 @@ export async function createPlaywrightDriver<TPage extends Page<TPage>>(
     cancel: () => run(model.cancel),
     /**
      * Cancel all active contacts, just like cancel(). The driver remains reusable.
+     * @returns A promise that resolves when the driver is ready for another gesture.
      * @example
      * ```typescript
      * import { createPlaywrightDriver } from '@one-touch/test-utils/playwright'
+     * import type { Page } from '@playwright/test'
+     * declare const page: Page
      * const driver = await createPlaywrightDriver(page.locator('#surface'))
      * await driver.press()
      * await driver.reset()
@@ -291,9 +334,12 @@ export async function createPlaywrightDriver<TPage extends Page<TPage>>(
     /**
      * Cancel active input on an open page and close any owned CDP session.
      * Await the last operation before destroying the driver. Repeated calls are safe.
+     * @returns A promise that resolves when the transport has closed.
      * @example
      * ```typescript
      * import { createPlaywrightDriver } from '@one-touch/test-utils/playwright'
+     * import type { Page } from '@playwright/test'
+     * declare const page: Page
      * const driver = await createPlaywrightDriver(page.locator('#surface'))
      * await driver.tap()
      * await driver.destroy()

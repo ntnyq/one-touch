@@ -12,6 +12,9 @@ type TimerTask = { due: number; run: () => void }
 
 /**
  * Select the first registered task among equal deadlines.
+ * @param tasks - Pending callbacks in registration order.
+ * @param limit - Inclusive logical deadline in milliseconds.
+ * @returns The earliest eligible task, or undefined when none is due.
  */
 function findNextTask(tasks: Set<TimerTask>, limit: number) {
   let next: TimerTask | undefined
@@ -27,6 +30,10 @@ function findNextTask(tasks: Set<TimerTask>, limit: number) {
 
 /**
  * Reject backwards or overlapping advances while allowing a final drain.
+ * @param now - Current logical time in milliseconds.
+ * @param target - Requested absolute time in milliseconds.
+ * @param isAdvancing - Whether another iterator is still advancing the clock.
+ * @returns Whether a new advance can begin.
  */
 function canAdvance(now: number, target: number, isAdvancing: boolean) {
   return !isAdvancing && target >= now
@@ -156,6 +163,7 @@ export function createLogicalClock() {
     advanceTo,
     /**
      * Count scheduled tasks that have yet to run or be cancelled.
+     * @returns Number of callbacks still waiting for a deadline.
      * @example
      * ```typescript
      * import { createLogicalClock } from '@one-touch/manager'

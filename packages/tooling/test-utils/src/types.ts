@@ -7,10 +7,20 @@ import type { GestureClock } from '@one-touch/manager'
 export interface TestClock extends GestureClock {
   /**
    * Run due tasks in registration order for equal deadlines.
+   * @param ms - Nonnegative number of milliseconds to advance.
+   * @example
+   * ```typescript
+   * import { createTestClock } from '@one-touch/test-utils'
+   * const clock = createTestClock()
+   * clock.schedule(10, () => console.log(clock.getTime()))
+   * clock.advance(15) // logs 10
+   * clock.getTime() // 15
+   * ```
    */
   advance(ms: number): void
   /**
    * Count outstanding tasks.
+   * @returns Number of scheduled callbacks that have not run or been cancelled.
    * @example
    * ```typescript
    * import { createTestClock } from '@one-touch/test-utils'
@@ -22,6 +32,16 @@ export interface TestClock extends GestureClock {
   getPendingCount(): number
   /**
    * Cancel pending tasks without changing the time.
+   * @example
+   * ```typescript
+   * import { createTestClock } from '@one-touch/test-utils'
+   * const clock = createTestClock()
+   * clock.schedule(10, () => console.log(clock.getTime()))
+   * clock.advance(5)
+   * clock.clear()
+   * clock.getPendingCount() // 0
+   * clock.getTime() // 5
+   * ```
    */
   clear(): void
 }

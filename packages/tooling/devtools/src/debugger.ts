@@ -1,5 +1,6 @@
 import { TRACE } from '@one-touch/manager'
 import type { GestureTrace } from '@one-touch/manager'
+import { summarizePlugins } from './lifecycle.ts'
 
 /**
  * Inspect manager dispatch without retaining native events or gesture payloads.
@@ -73,6 +74,23 @@ export function createDebugger() {
          */
         failures: timeline.filter(entry => entry.kind === TRACE.failure),
       }
+    },
+    /**
+     * Summarize lifecycle records since the last clear, including failed calls.
+     * @param inventory - Optional selection in getPlugins() registration order.
+     * @returns Call count and inclusive millisecond statistics by plugin and phase.
+     * @example
+     * ```typescript
+     * import { createDebugger } from 'one-touch/devtools'
+     * import { createGesture } from 'one-touch'
+     * const inspector = createDebugger()
+     * const manager = createGesture({ trace: inspector.trace, lifecycleNow: () => performance.now() })
+     * const setup = inspector.getPluginStats(manager.getPlugins())
+     * manager.destroy()
+     * ```
+     */
+    getPluginStats(inventory?: readonly { readonly name: string }[]) {
+      return summarizePlugins(timeline, inventory)
     },
     /**
      * Discard history while preserving the current manager state.

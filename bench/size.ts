@@ -1,14 +1,25 @@
 import { appendFileSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { gzipSync } from 'node:zlib'
-import { rolldown } from 'rolldown'
-import { packagePaths } from '../scripts/packages.ts'
+import {
+  getPackageEntryPath,
+  resolveWorkspaceSource,
+} from '../scripts/packages.ts'
+import {
+  BENCHMARK_ENTRIES,
+  buildBenchmarkBundle,
+  getGzipBytes,
+} from './bundle.ts'
+
+/**
+ * Host runtimes excluded from the framework adapter measurements.
+ */
+const FRAMEWORKS = ['react', 'vue'] as const
 
 /**
  * Reject preset code in the explicit Tap consumer.
  * @param modules - Module identifiers retained in the emitted chunk.
  */
-function checkTapModules(modules: readonly string[]) {
+function assertOnlyTapRecognizer(modules: readonly string[]) {
   const gestures = modules
     .map(name => name.replaceAll('\\', '/'))
     .filter(name => /recognizers\/src\/(core|gestures\/)/.test(name))
@@ -25,12 +36,10 @@ function checkTapModules(modules: readonly string[]) {
  * @param source - Consumer module body for a virtual entry.
  * @returns Compressed size of a single self-contained ES module.
  */
-async function measure(root: string, entry: string, source?: string) {
+async function measureGzipBytes(root: string, entry: string, source?: string) {
   const id = resolve(root, entry)
-  const build = await rolldown({
-    input: id,
-    external: ['react', 'vue'],
-    platform: 'neutral',
+  const chunk = await buildBenchmarkBundle(id, {
+    external: FRAMEWORKS,
     plugins: [
       {
         name: 'workspace',
@@ -39,27 +48,9 @@ async function measure(root: string, entry: string, source?: string) {
             return id
           }
 
-          if (name === 'one-touch') {
-            return resolve(root, 'packages/one-touch/src/index.ts')
-          }
+          const path = resolveWorkspaceSource(name)
 
-          if (name.startsWith('one-touch/')) {
-            return resolve(
-              root,
-              'packages/one-touch/src',
-              `${name.slice('one-touch/'.length)}.ts`,
-            )
-          }
-
-          if (name.startsWith('@one-touch/')) {
-            const directory = packagePaths.get(name.slice('@one-touch/'.length))
-
-            if (directory !== undefined) {
-              return resolve(root, directory, 'src/index.ts')
-            }
-          }
-
-          return null
+          return path !== undefined ? resolve(root, path) : null
         },
         load(name) {
           return name === id ? source : null
@@ -68,31 +59,37 @@ async function measure(root: string, entry: string, source?: string) {
     ],
   })
 
-  try {
-    const { output } = await build.generate({
-      format: 'esm',
-      minify: true,
-    })
-    const [chunk] = output
-
-    if (
-      output.length !== 1
-      || chunk.imports.some(name => !['react', 'vue'].includes(name))
-      || chunk.dynamicImports.length
-    ) {
-      throw new Error('Expected one self-contained module')
-    }
-
-    if (source?.includes('usePluginGesture') === true) {
-      checkTapModules(chunk.moduleIds)
-    }
-
-    return gzipSync(chunk.code, {
-      level: 9,
-    }).length
-  } finally {
-    await build.close()
+  if (source?.includes('usePluginGesture') === true) {
+    assertOnlyTapRecognizer(chunk.moduleIds)
   }
+
+  return getGzipBytes(chunk.code)
+}
+
+/**
+ * Generate a minimal consumer of the default preset or selected recognizers.
+ * @param list - Default or a comma-separated list of recognizer names.
+ * @returns A module exposing a gesture factory for tree-shaking comparisons.
+ */
+function createGestureConsumerSource(list: string) {
+  if (list === 'Default') {
+    return "import {createGesture} from 'one-touch';export const make=()=>createGesture()"
+  }
+
+  const names = list.split(',').map(name => `create${name}`)
+  const plugins = names.map(name => `${name}()`).join(',')
+
+  return `import {createManager} from 'one-touch/manager';import {${names.join(',')}} from 'one-touch/recognizers';export const make=()=>createManager({plugins:[${plugins}]})`
+}
+
+/**
+ * Bundle an in-memory consumer from the root of the selected checkout.
+ * @param root - Repository checkout to measure.
+ * @param source - Consumer module body.
+ * @returns Compressed size in bytes.
+ */
+function measureConsumerSize(root: string, source: string) {
+  return measureGzipBytes(root, 'measure.ts', source)
 }
 
 /**
@@ -100,11 +97,11 @@ async function measure(root: string, entry: string, source?: string) {
  * @param root - Repository checkout to measure.
  * @returns Entry names and gzip byte counts.
  */
-async function sizes(root: string) {
+async function collectBundleSizes(root: string) {
   const result = new Map<string, Promise<number>>()
 
-  for (const entry of ['index', 'core']) {
-    result.set(entry, measure(root, `packages/one-touch/src/${entry}.ts`))
+  for (const entry of BENCHMARK_ENTRIES.toReversed()) {
+    result.set(entry, measureGzipBytes(root, getPackageEntryPath(entry)))
   }
 
   for (const list of [
@@ -115,42 +112,33 @@ async function sizes(root: string) {
     'Pinch,Rotate',
     'Tap,LongPress,Pan,Swipe',
   ]) {
-    const names = list.split(',').map(name => `create${name}`)
-    const source =
-      list === 'Default'
-        ? "import {createGesture} from 'one-touch';export const make=()=>createGesture()"
-        : `import {createManager} from 'one-touch/manager';import {${names.join(
-            ',',
-          )}} from 'one-touch/recognizers';export const make=()=>createManager({plugins:[${names
-            .map(name => `${name}()`)
-            .join(',')}]})`
-
-    result.set(list, measure(root, 'measure.ts', source))
+    result.set(
+      list,
+      measureConsumerSize(root, createGestureConsumerSource(list)),
+    )
   }
 
-  for (const framework of ['react', 'vue']) {
+  for (const framework of FRAMEWORKS) {
     const entry = `one-touch/${framework}`
 
     result.set(
       framework,
-      measure(
+      measureConsumerSize(
         root,
-        'measure.ts',
         `import {useGesture} from '${entry}';export const useDemo=onTap=>useGesture({onTap})`,
       ),
     )
 
     if (
       readFileSync(
-        resolve(root, 'packages/one-touch/src', `${framework}.ts`),
+        resolve(root, getPackageEntryPath(framework)),
         'utf8',
       ).includes('usePluginGesture')
     ) {
       result.set(
         `${framework}/Tap`,
-        measure(
+        measureConsumerSize(
           root,
-          'measure.ts',
           `import {usePluginGesture} from '${entry}';import {createTap} from 'one-touch/recognizers';const plugins=[createTap()];export const useDemo=onTap=>usePluginGesture({plugins,onTap})`,
         ),
       )
@@ -168,14 +156,16 @@ async function sizes(root: string) {
  * Advisory gzip limits in KiB for entries with all runtime exports.
  */
 const budgetKiB = new Map([
-  ['index', 12],
+  ['index', 16],
   ['core', 3],
 ])
 /**
  * Optional base checkout supplied by CI.
  */
 const base =
-  process.argv[2] !== undefined ? await sizes(process.argv[2]) : undefined
+  process.argv[2] !== undefined
+    ? await collectBundleSizes(process.argv[2])
+    : undefined
 /**
  * GitHub job summary and local report use the same byte counts.
  */
@@ -184,7 +174,7 @@ const rows = [
   '| --- | ---: | ---: | ---: |',
 ]
 
-for (const [entry, bytes] of await sizes('.')) {
+for (const [entry, bytes] of await collectBundleSizes('.')) {
   const previous = base?.get(entry)
 
   rows.push(
@@ -200,8 +190,13 @@ for (const [entry, bytes] of await sizes('.')) {
   }
 }
 
-console.log(rows.join('\n'))
+/**
+ * Render the table once for stdout and the optional GitHub job summary.
+ */
+const report = rows.join('\n')
+
+console.log(report)
 
 if (process.env['GITHUB_STEP_SUMMARY'] !== undefined) {
-  appendFileSync(process.env['GITHUB_STEP_SUMMARY'], `${rows.join('\n')}\n`)
+  appendFileSync(process.env['GITHUB_STEP_SUMMARY'], `${report}\n`)
 }

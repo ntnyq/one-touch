@@ -1,4 +1,8 @@
-import type { ManagerOptions, PluginRegistration } from '@one-touch/manager'
+import type {
+  CheckedPlugins,
+  ManagerOptions,
+  PluginRegistration,
+} from '@one-touch/manager'
 import type { BuiltinOptions } from '@one-touch/plugin'
 import type { PAN_INTENT, PHASE_INDEX } from './constants.ts'
 import type { createDefaultPlugins } from './core.ts'
@@ -29,6 +33,17 @@ export type PresetPlugins<
 > = readonly [...ReturnType<typeof createDefaultPlugins>, ...TPlugins]
 
 /**
+ * Only the top-level preset shortcut may supply the pair window. Reject
+ * nested limits even when the caller passes a variable with other tap fields.
+ */
+export type PresetOptions = Partial<BuiltinOptions> & {
+  /**
+   * Single-contact tap limits, independent of pair matching.
+   */
+  tap?: BuiltinOptions['tap'] & { doubleTap?: never }
+}
+
+/**
  * Preserve top-level thresholds and derive callbacks, overrides and rules from
  * the complete preset. A nonempty extension tuple requires actual registration.
  * @template TRaw - Native event type forwarded by the input adapter.
@@ -37,8 +52,17 @@ export type PresetPlugins<
 export type GestureOptions<
   TRaw = unknown,
   TPlugins extends readonly PluginRegistration[] = readonly [],
-> = Partial<BuiltinOptions>
-  & Omit<ManagerOptions<PresetPlugins<TPlugins>, TRaw>, 'plugins'>
-  & (TPlugins extends readonly []
+> = PresetOptions
+  & Omit<
+    ManagerOptions<PresetPlugins<TPlugins>, TRaw>,
+    'plugins' | 'options'
+  > & {
+    /**
+     * Additional plugin overrides only. Built-in thresholds use preset shortcuts.
+     */
+    options?: ManagerOptions<NoInfer<TPlugins>, TRaw>['options'] & {
+      [Name in Exclude<keyof BuiltinOptions, 'doubleTap'>]?: never
+    }
+  } & (TPlugins extends readonly []
     ? { plugins?: TPlugins }
-    : { plugins: TPlugins })
+    : { plugins: CheckedPlugins<TPlugins, PresetPlugins> })

@@ -4,6 +4,16 @@ import type { AXIS, DIRECTION } from '../constants.ts'
 import type { Axis } from './options.ts'
 
 /**
+ * Single-contact scale relative to the hold position.
+ */
+interface ZoomEvent<TRaw> extends PinchEvent<TRaw> {
+  /**
+   * Fixed focal point captured when the timer fires.
+   */
+  readonly origin: Point
+}
+
+/**
  * Dominant component of a displacement, or none at rest.
  */
 type Direction = (typeof DIRECTION)[keyof typeof DIRECTION]
@@ -113,6 +123,102 @@ export interface TransformEvent<TRaw = unknown>
  */
 export interface BuiltinEvents<TRaw = unknown> {
   /**
+   * One closed turn measured at release.
+   */
+  circle: MotionEvent<TRaw> & {
+    /**
+     * Midpoint of the stroke bounds in input coordinates.
+     */
+    readonly circleCenter: Point
+    /**
+     * Mean of the half-width and half-height in input units.
+     */
+    readonly radius: number
+    /**
+     * Clockwise in coordinates with positive y pointing down.
+     */
+    readonly clockwise: boolean
+  }
+  /**
+   * Directed template match at release.
+   */
+  pathGesture: MotionEvent<TRaw> & {
+    /**
+     * Travel in input units.
+     */
+    readonly pathLength: number
+    /**
+     * RMS distance between normalized samples.
+     */
+    readonly error: number
+  }
+
+  /**
+   * Activation of hold zoom.
+   */
+  longPressZoomStart: ZoomEvent<TRaw>
+  /**
+   * Update to hold zoom.
+   */
+  longPressZoom: ZoomEvent<TRaw>
+  /**
+   * Final release sample for hold zoom.
+   */
+  longPressZoomEnd: ZoomEvent<TRaw>
+  /**
+   * Interrupted hold zoom.
+   */
+  longPressZoomCancel: ZoomEvent<TRaw>
+  /**
+   * Activation of fixed group transform.
+   */
+  multiFingerTransformStart: TransformEvent<TRaw>
+  /**
+   * Update to fixed group transform.
+   */
+  multiFingerTransform: TransformEvent<TRaw>
+  /**
+   * Final release sample for fixed group transform.
+   */
+  multiFingerTransformEnd: TransformEvent<TRaw>
+  /**
+   * Interrupted fixed group transform.
+   */
+  multiFingerTransformCancel: TransformEvent<TRaw>
+  /**
+   * Release at or above the filtered speed threshold.
+   */
+  flick: MotionEvent<TRaw>
+  /**
+   * First inward move reaching the threshold.
+   */
+  edgePanStart: MotionEvent<TRaw>
+  /**
+   * Motion after inward activation.
+   */
+  edgePan: MotionEvent<TRaw>
+  /**
+   * Release of an active edge drag.
+   */
+  edgePanEnd: MotionEvent<TRaw>
+  /**
+   * Interruption of an active edge drag.
+   */
+  edgePanCancel: MotionEvent<TRaw>
+  /**
+   * Latest drag sample at the stationary deadline.
+   */
+  panHold: MotionEvent<TRaw>
+  /**
+   * Last release of a matching group tap run.
+   */
+  multiFingerMultiTap: GestureFrame<TRaw>
+  /**
+   * First sample reaching the pressure threshold.
+   */
+  forcePress: GestureFrame<TRaw>
+
+  /**
    * First frame with at least two active contacts.
    */
   multiTouchStart: GestureFrame<TRaw>
@@ -128,6 +234,30 @@ export interface BuiltinEvents<TRaw = unknown> {
    * Last release of two overlapping taps.
    */
   twoFingerTap: GestureFrame<TRaw>
+  /**
+   * Final release after all required contacts overlapped.
+   */
+  multiFingerTap: GestureFrame<TRaw>
+  /**
+   * Latest full-group frame when the hold delay elapses.
+   */
+  multiFingerLongPress: GestureFrame<TRaw>
+  /**
+   * First move reaching the centroid threshold.
+   */
+  multiFingerPanStart: MotionEvent<TRaw>
+  /**
+   * Motion since the full group formed.
+   */
+  multiFingerPan: MotionEvent<TRaw>
+  /**
+   * First release from the active group.
+   */
+  multiFingerPanEnd: MotionEvent<TRaw>
+  /**
+   * Interruption or replacement of an active group.
+   */
+  multiFingerPanCancel: MotionEvent<TRaw>
   /**
    * Motion of the full contact group at release.
    */

@@ -1,15 +1,16 @@
-import { createGesture } from '@one-touch/core'
+import { createSession } from '@one-touch/core'
+import { createGestureDriver } from '@one-touch/test-utils'
 import { expect, it } from 'vitest'
 import { createNestedGesture } from '../src/index.ts'
 
 it('hands off once at the boundary and leaves vertical input to native scrolling', () => {
   const log: string[] = []
-  const make = (name: string) =>
-    createGesture({
+  const createLoggingGesture = (name: string) =>
+    createSession({
       onInput: f => log.push(`${name} ${f.type} ${f.center.x}`),
     })
-  const child = make('child')
-  const parent = make('parent')
+  const child = createLoggingGesture('child')
+  const parent = createLoggingGesture('parent')
   const nested = createNestedGesture(
     [
       {
@@ -20,10 +21,12 @@ it('hands off once at the boundary and leaves vertical input to native scrolling
         gesture: parent,
       },
     ],
-    (_, d) => Math.abs(d.y) > Math.abs(d.x),
+    {
+      native: (_, d) => Math.abs(d.y) > Math.abs(d.x),
+    },
   )
 
-  function send(
+  function sendNestedInput(
     type: 'start' | 'move' | 'end',
     x: number,
     y = 0,
@@ -45,11 +48,11 @@ it('hands off once at the boundary and leaves vertical input to native scrolling
     })
   }
 
-  send('start', 20)
-  send('move', 10)
-  send('move', 12)
-  send('move', 5)
-  send('end', 5, 0, false)
+  sendNestedInput('start', 20)
+  sendNestedInput('move', 10)
+  sendNestedInput('move', 12)
+  sendNestedInput('move', 5)
+  sendNestedInput('end', 5, 0, false)
   expect(log).toStrictEqual([
     'child start 20',
     'child move 10',
@@ -60,19 +63,20 @@ it('hands off once at the boundary and leaves vertical input to native scrolling
     'parent end 5',
   ])
   log.length = 0
-  send('start', 0)
-  send('move', 0, 20)
-  send('move', 50, 20)
-  send('end', 50, 0, false)
+  sendNestedInput('start', 0)
+  sendNestedInput('move', 0, 20)
+  sendNestedInput('move', 50, 20)
+  sendNestedInput('end', 50, 0, false)
   expect(log).toStrictEqual(['child start 0', 'child cancel 0'])
-  send('start', 2)
+  sendNestedInput('start', 2)
+  expect(log.at(-1)).toBe('child start 2')
   nested.destroy()
   expect(child.getState()).toBeUndefined()
   expect(parent.getState()).toBeUndefined()
 })
 
 it('rejects oversized and reversed segments and can resume after disabling', () => {
-  const child = createGesture()
+  const child = createSession()
   const nested = createNestedGesture([
     {
       gesture: child,
@@ -85,7 +89,7 @@ it('rejects oversized and reversed segments and can resume after disabling', () 
     },
   ])
 
-  function feed(type: 'start' | 'move', x: number) {
+  function feedHorizontalInput(type: 'start' | 'move', x: number) {
     const points = [
       {
         id: 0,
@@ -102,13 +106,44 @@ it('rejects oversized and reversed segments and can resume after disabling', () 
     })
   }
 
-  feed('start', 0)
-  expect(() => feed('move', 10)).toThrow(RangeError)
+  feedHorizontalInput('start', 0)
+  expect(() => feedHorizontalInput('move', 10)).toThrow(RangeError)
   nested.disable()
   expect(child.getState()).toBeUndefined()
   nested.enable()
-  feed('start', 10)
-  expect(() => feed('move', -10)).toThrow(RangeError)
+  feedHorizontalInput('start', 10)
+  expect(() => feedHorizontalInput('move', -10)).toThrow(RangeError)
   nested.cancel()
   nested.destroy()
+})
+
+it('keeps native ownership through reversals when reselection is enabled', () => {
+  const child = createSession()
+  const driver = createGestureDriver(() =>
+    createNestedGesture(
+      [
+        {
+          gesture: child,
+        },
+      ],
+      {
+        native: (_, delta) => delta.x > 0,
+        reselectOnDirectionChange: true,
+      },
+    ),
+  )
+
+  driver.press()
+  driver.move({
+    x: 10,
+  })
+  driver.move({
+    x: -10,
+  })
+  expect(child.getState()).toBeUndefined()
+  driver.release()
+  driver.press()
+  expect(child.getState()?.isFirst).toBe(true)
+  driver.destroy()
+  child.destroy()
 })

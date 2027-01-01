@@ -1,4 +1,4 @@
-import { defineRecognizer, POINTER_COUNT } from '@one-touch/plugin'
+import { definePlugin, POINTER_COUNT } from '@one-touch/plugin'
 import { GESTURE_EVENTS } from '../constants.ts'
 
 /**
@@ -14,11 +14,18 @@ import { GESTURE_EVENTS } from '../constants.ts'
 export function createMultiTouch() {
   const events = GESTURE_EVENTS.multiTouch
 
-  return defineRecognizer({
+  return definePlugin({
     name: 'multiTouch',
     events,
-    setup({ emit }) {
+    meta: {
+      tags: ['recognizer', 'multiTouch'],
+    },
+    setup({ emit, onReset }) {
       let isMulti = false
+
+      onReset(() => {
+        isMulti = false
+      })
 
       return {
         onFrame(frame) {
@@ -28,9 +35,6 @@ export function createMultiTouch() {
             isMulti = next
             emit(next ? events[0] : events[1], frame)
           }
-        },
-        reset() {
-          isMulti = false
         },
       }
     },

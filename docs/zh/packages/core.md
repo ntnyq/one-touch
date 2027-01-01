@@ -12,11 +12,11 @@
 
 以下成员可从 `@one-touch/core` 或 `one-touch/core` 导入。
 
-- **函数** `createGesture`、`createSession`、`normalizeTouch`
-- **常量** `INPUT_TYPE`
-- **类型** `CoreGestureOptions`、`GestureFrame`、`GestureInput`、`GestureInstance`、`GestureOptions`、`InputType`、`Point`、`TouchEventLike`、`TouchPoint`
+- **函数** [`createSession`](../api/core.md#create-session)、[`normalizeTouch`](../api/core.md#normalize-touch)
+- **常量** [`INPUT_TYPE`](../api/core.md#input-type)
+- **类型** [`CoreGestureOptions`](../api/core.md#core-gesture-options)、[`GestureFrame`](../api/core.md#gesture-frame)、[`GestureInput`](../api/core.md#gesture-input)、[`GestureInstance`](../api/core.md#gesture-instance)、[`InputType`](../api/core.md#input-type-union)、[`Point`](../api/math-geometry.md#point)、[`TouchEventLike`](../api/core.md#touch-event-like)、[`TouchPoint`](../api/core.md#touch-point)
 
-只处理输入帧时，从 `one-touch/core` 导入 `createSession` 和 `CoreGestureOptions`。核心入口保留 `createGesture` 和 `GestureOptions` 兼容别名。根入口的 `createGesture` 安装默认预设。需要选择识别器时，从 `one-touch/manager` 导入 `createManager`。
+只处理输入帧时，从 `one-touch/core` 导入 `createSession` 和 `CoreGestureOptions`。根入口的 `createGesture` 安装默认预设。需要选择识别器时，从 `one-touch/manager` 导入 `createManager`。
 
 ## API
 

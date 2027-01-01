@@ -87,3 +87,17 @@ export const DIRECTION = {
    */
   down: 'down',
 } as const
+
+/**
+ * Velocity estimate used to qualify a swipe.
+ */
+export const VELOCITY_MODE = {
+  /**
+   * Displacement divided by the full session duration.
+   */
+  average: 'average',
+  /**
+   * Smoothed speed at the last sample.
+   */
+  release: 'release',
+} as const

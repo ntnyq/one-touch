@@ -77,7 +77,7 @@ export function hasSameContacts(
  * @param frame - Current active and lifted contacts.
  * @returns Geometry for this step only. The event keeps the active frame.
  */
-function finalContacts(previous: GestureFrame, frame: GestureFrame) {
+function getFinalContacts(previous: GestureFrame, frame: GestureFrame) {
   if (frame.type !== INPUT_TYPE.end || !frame.changedPoints.length) {
     return frame
   }
@@ -111,12 +111,14 @@ const ZERO_POINT = Object.freeze({
  * @param frame - Current session frame.
  * @param previous - Last accumulated transform, absent at activation.
  * @param elapsed - Milliseconds since activation.
+ * @param measure - Relative scale and angle estimator for matching contacts.
  * @returns Center motion and the composed mapping in input coordinates.
  */
 export function measureTransform<TRaw>(
   frame: GestureFrame<TRaw>,
   previous?: TransformEvent<TRaw>,
   elapsed = 0,
+  measure = measureChange,
 ): TransformEvent<TRaw> {
   if (!previous) {
     return {
@@ -134,7 +136,7 @@ export function measureTransform<TRaw>(
     }
   }
 
-  const sample = finalContacts(previous, frame)
+  const sample = getFinalContacts(previous, frame)
   const { points, center } = sample
   const contactsMatch = hasSameContacts(previous, sample)
   const delta = contactsMatch
@@ -148,7 +150,7 @@ export function measureTransform<TRaw>(
     y: previous.movement.y + delta.y,
   }
   const change = contactsMatch
-    ? measureChange(previous, points)
+    ? measure(previous, points)
     : {
         deltaScale: 1,
         deltaRotation: 0,

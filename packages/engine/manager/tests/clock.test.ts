@@ -39,12 +39,12 @@ it('honors cancellation while waiting and unlocks on iterator return', () => {
 it('keeps logical deadlines ordered when work arrives during a wait', () => {
   const { clock, advanceTo, getPendingCount } = createLogicalClock()
   const times: number[] = []
-  const record = () => times.push(clock.getTime())
+  const recordClockTime = () => times.push(clock.getTime())
   const steps = advanceTo(10)
 
-  clock.schedule(8, record)
+  clock.schedule(8, recordClockTime)
   expect(steps.next().value).toBe(8)
-  clock.schedule(3, record)
+  clock.schedule(3, recordClockTime)
   expect(Array.from(steps)).toStrictEqual([0, 2])
   expect(times).toStrictEqual([3, 8])
   expect(getPendingCount()).toBe(0)

@@ -47,7 +47,7 @@ export interface TouchEventLike {
  * @param touch - Contact in viewport coordinates.
  * @returns A detached contact snapshot.
  */
-function toPoint(touch: ClientTouch): TouchPoint {
+function toTouchPoint(touch: ClientTouch): TouchPoint {
   const point = {
     id: touch.identifier,
     x: touch.clientX,
@@ -82,14 +82,14 @@ export function normalizeTouch<TRaw extends TouchEventLike>(
   previous?: readonly TouchPoint[],
 ): GestureInput<TRaw> {
   if (!isHostEvent(event)) {
-    return invalidSample(type, event)
+    return createInvalidInput(type, event)
   }
 
-  const changedPoints = readList(event.changedTouches)
-  let points = readList(event.touches)
+  const changedPoints = readTouchList(event.changedTouches)
+  let points = readTouchList(event.touches)
 
   if (!changedPoints || !points) {
-    return invalidSample(type, event)
+    return createInvalidInput(type, event)
   }
 
   if (previous) {
@@ -116,10 +116,10 @@ export function normalizeTouch<TRaw extends TouchEventLike>(
   // Check coordinates after scoping so unrelated page contacts cannot interrupt input.
   if (
     !Number.isFinite(input.timeStamp)
-    || !validContacts(points)
-    || !validContacts(changedPoints)
+    || !hasValidContacts(points)
+    || !hasValidContacts(changedPoints)
   ) {
-    return invalidSample(type, event)
+    return createInvalidInput(type, event)
   }
 
   return input
@@ -130,7 +130,7 @@ export function normalizeTouch<TRaw extends TouchEventLike>(
  * @param points - Active or changed contacts in the same snapshot.
  * @returns Whether coordinates and supplied pressures are finite and identifiers are unique.
  */
-function validContacts(points: readonly TouchPoint[]) {
+function hasValidContacts(points: readonly TouchPoint[]) {
   return (
     points.every(
       point =>
@@ -147,7 +147,7 @@ function validContacts(points: readonly TouchPoint[]) {
  * @param list - Native touches or changed touches.
  * @returns A snapshot, or undefined for a malformed list or identifier.
  */
-function readList(list: ArrayLike<ClientTouch | null> | undefined) {
+function readTouchList(list: ArrayLike<ClientTouch | null> | undefined) {
   if (!list || !Number.isSafeInteger(list.length) || list.length < 0) {
     return undefined
   }
@@ -161,7 +161,7 @@ function readList(list: ArrayLike<ClientTouch | null> | undefined) {
       return undefined
     }
 
-    const point = toPoint(touch)
+    const point = toTouchPoint(touch)
 
     // An invalid ID cannot distinguish an unrelated contact from a tracked one.
     if (!Number.isFinite(point.id)) {
@@ -181,7 +181,7 @@ function readList(list: ArrayLike<ClientTouch | null> | undefined) {
  * @param rawEvent - Unusable host sample.
  * @returns Empty input with the original event attached.
  */
-function invalidSample<TRaw>(
+function createInvalidInput<TRaw>(
   type: InputType,
   rawEvent: TRaw,
 ): GestureInput<TRaw> {

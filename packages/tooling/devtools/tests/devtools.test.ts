@@ -1,8 +1,12 @@
-import { createGesture } from '@one-touch/core'
+import { createSession } from '@one-touch/core'
+import type { CoreGestureOptions } from '@one-touch/core'
 import { createManager } from '@one-touch/manager'
+import { definePlugin } from '@one-touch/plugin'
 import { expect, it, vi } from 'vitest'
 import {
   createDebugger,
+  createLiveDebugger,
+  createGestureProfiler,
   createRecorder,
   inspectRecording,
   replay,
@@ -32,11 +36,23 @@ const recording: Recording = {
   frames: [start, end],
 }
 
-it('isolates repeated captures, strips native data and waits for a complete start', () => {
+function createRecordingFixture(
+  options: Pick<CoreGestureOptions, 'mapPoint'> = {},
+) {
   const recorder = createRecorder()
-  const gesture = createGesture({
+  const gesture = createSession({
+    ...options,
     onInput: recorder.onInput,
   })
+
+  return {
+    recorder,
+    gesture,
+  }
+}
+
+it('isolates repeated captures, strips native data and waits for a complete start', () => {
+  const { recorder, gesture } = createRecordingFixture()
 
   gesture.feed(start)
   recorder.start()
@@ -78,7 +94,7 @@ it('isolates repeated captures, strips native data and waits for a complete star
 
 function replayTimers(log: string[]) {
   return replay(recording, clock =>
-    createGesture({
+    createSession({
       onInput(frame) {
         log.push(frame.type)
 
@@ -108,8 +124,8 @@ it('executes nested timers in order, honoring cancellation and ties before input
 })
 
 it('rejects invalid captures before creating a session', async () => {
-  const factory = vi.fn<() => ReturnType<typeof createGesture>>(() =>
-    createGesture(),
+  const factory = vi.fn<() => ReturnType<typeof createSession>>(() =>
+    createSession(),
   )
 
   for (const data of [
@@ -221,15 +237,13 @@ it('retains current state across history clearing without keeping native events'
 })
 
 it('replays recorded scene coordinates without the original viewport transform', async () => {
-  const recorder = createRecorder()
-  const session = createGesture({
+  const { recorder, gesture: session } = createRecordingFixture({
     mapPoint({ x, y }) {
       return {
         x: x * 2,
         y,
       }
     },
-    onInput: recorder.onInput,
   })
 
   recorder.start()
@@ -238,7 +252,7 @@ it('replays recorded scene coordinates without the original viewport transform',
   const values: number[] = []
 
   await replay(recorder.stop(), () =>
-    createGesture({
+    createSession({
       onInput: frame => values.push(frame.center.x),
     }),
   )
@@ -252,7 +266,7 @@ it('replays recorded scene coordinates without the original viewport transform',
   const markers: boolean[] = []
 
   await replay(JSON.stringify(recorder.stop()), () =>
-    createGesture({
+    createSession({
       onInput: frame => markers.push(frame.isHandoff === true),
     }),
   )
@@ -261,10 +275,7 @@ it('replays recorded scene coordinates without the original viewport transform',
 })
 
 it('isolates pen metadata and rejects malformed pen recordings', async () => {
-  const recorder = createRecorder()
-  const gesture = createGesture({
-    onInput: recorder.onInput,
-  })
+  const { recorder, gesture } = createRecordingFixture()
   const pen = {
     tiltX: 0,
     tiltY: -5,
@@ -291,7 +302,7 @@ it('isolates pen metadata and rejects malformed pen recordings', async () => {
   const twists: (number | undefined)[] = []
 
   await replay(data, () =>
-    createGesture({
+    createSession({
       onInput: frame => twists.push(frame.changedPoints[0]?.pen?.twist),
     }),
   )
@@ -315,32 +326,35 @@ it('isolates pen metadata and rejects malformed pen recordings', async () => {
           },
         ],
       },
-      () => createGesture(),
+      () => createSession(),
     ),
   ).rejects.toThrow(RangeError)
 })
 
 it('validates the entire recording before creating an inspection session', () => {
-  const create = vi.fn<() => ReturnType<typeof createGesture>>(() =>
-    createGesture(),
+  const createSessionSpy = vi.fn<() => ReturnType<typeof createSession>>(() =>
+    createSession(),
   )
 
-  expect(() => inspectRecording('{', create)).toThrow(SyntaxError)
+  expect(() => inspectRecording('{', createSessionSpy)).toThrow(SyntaxError)
   expect(() =>
     inspectRecording(
       {
         version: 1,
         frames: [start, end, start],
       },
-      create,
+      createSessionSpy,
     ),
   ).toThrow(RangeError)
-  expect(create).not.toHaveBeenCalled()
+  expect(createSessionSpy).not.toHaveBeenCalled()
 })
 
 it('indexes timers before the next input and drains only complete recordings', () => {
   const destroy = vi.fn<() => void>()
-  const create: Parameters<typeof inspectRecording>[1] = ({ clock, trace }) => {
+  const createTracingManager: Parameters<typeof inspectRecording>[1] = ({
+    clock,
+    trace,
+  }) => {
     const gesture = createManager({
       plugins: [],
       clock,
@@ -363,7 +377,10 @@ it('indexes timers before the next input and drains only complete recordings', (
       },
     }
   }
-  const steps = inspectRecording(JSON.stringify(recording), create)
+  const steps = inspectRecording(
+    JSON.stringify(recording),
+    createTracingManager,
+  )
 
   expect(
     steps.map(step => step.entries.map(entry => [entry.kind, entry.timeStamp])),
@@ -380,7 +397,7 @@ it('indexes timers before the next input and drains only complete recordings', (
       version: 1,
       frames: [start],
     },
-    create,
+    createTracingManager,
   )
 
   expect(partial[0]?.entries.map(entry => entry.kind)).toStrictEqual(['input'])
@@ -390,7 +407,7 @@ it('indexes timers before the next input and drains only complete recordings', (
         version: 1,
         frames: [],
       },
-      create,
+      createTracingManager,
     ),
   ).toStrictEqual([])
   expect(destroy).toHaveBeenCalledTimes(3)
@@ -401,33 +418,208 @@ it('preserves timer errors when inspection or replay also fails to destroy', asy
   const destroy = vi.fn<() => void>(() => {
     throw new Error('destroy')
   })
-  const create: Parameters<typeof replay>[1] = clock => {
+  const createGestureWithFailingTimer: Parameters<typeof replay>[1] = clock => {
     clock.schedule(10, () => {
       throw error
     })
 
     return {
-      ...createGesture(),
+      ...createSession(),
       destroy,
     }
   }
 
   expect(() =>
-    inspectRecording(recording, ({ clock }) => create(clock)),
+    inspectRecording(recording, ({ clock }) =>
+      createGestureWithFailingTimer(clock),
+    ),
   ).toThrow(error)
-  await expect(replay(recording, create)).rejects.toBe(error)
+  await expect(replay(recording, createGestureWithFailingTimer)).rejects.toBe(
+    error,
+  )
   expect(destroy).toHaveBeenCalledTimes(2)
 })
 
 it('reports teardown errors after successful inspection and replay', async () => {
   const error = new Error('destroy')
-  const create = () => ({
-    ...createGesture(),
+  const createGestureWithFailingDestroy = () => ({
+    ...createSession(),
     destroy() {
       throw error
     },
   })
 
-  expect(() => inspectRecording(recording, create)).toThrow(error)
-  await expect(replay(recording, create)).rejects.toBe(error)
+  expect(() =>
+    inspectRecording(recording, createGestureWithFailingDestroy),
+  ).toThrow(error)
+  await expect(replay(recording, createGestureWithFailingDestroy)).rejects.toBe(
+    error,
+  )
+})
+
+it('profiles accepted frames without retaining raw input or mixing clock origins', () => {
+  const times = [2, 3, 25, 28]
+  const profile = createGestureProfiler({
+    now: () => Number(times.shift()),
+    sharedTimeOrigin: true,
+  })
+  const gesture = createManager({
+    plugins: [],
+    trace: entry => profile.trace(entry),
+    onInput: frame => profile.onInput(frame),
+  })
+
+  profile.start()
+  gesture.feed({
+    ...start,
+    rawEvent: {
+      private: true,
+    },
+  })
+  gesture.feed(end)
+  const result = profile.stop()
+
+  expect(result.frames).toStrictEqual(recording.frames)
+  expect(result.metrics).toStrictEqual({
+    truncated: false,
+    dispatches: 0,
+    events: {},
+    recognitionMs: {
+      count: 2,
+      mean: 2,
+      p95: 3,
+      max: 3,
+    },
+    inputLatencyMs: {
+      count: 2,
+      mean: 3.5,
+      p95: 5,
+      max: 5,
+    },
+  })
+  gesture.feed(start)
+  profile.start()
+  gesture.feed(end)
+  expect(profile.stop().frames).toStrictEqual([])
+  expect(result.frames).toHaveLength(2)
+  gesture.destroy()
+})
+
+it('caps capture, skips invalid timing samples and starts cleanly', () => {
+  const times = [5, 4, 10, 10]
+  const profile = createGestureProfiler({
+    now: () => Number(times.shift()),
+    maxFrames: 1,
+  })
+  const gesture = createManager({
+    plugins: [],
+    trace: entry => profile.trace(entry),
+    onInput: frame => profile.onInput(frame),
+  })
+
+  profile.start()
+  gesture.feed(start)
+  gesture.feed(end)
+  const result = profile.stop()
+
+  expect(result.frames).toHaveLength(1)
+  expect(result.metrics.truncated).toBe(true)
+  expect(result.metrics.recognitionMs.p95).toBeNull()
+  expect(result.metrics.inputLatencyMs.count).toBe(0)
+  profile.start()
+  gesture.feed(start)
+  expect(profile.stop().metrics.recognitionMs.p95).toBe(0)
+  gesture.destroy()
+  expect(() =>
+    createGestureProfiler({
+      now: Date.now,
+      maxFrames: 0,
+    }),
+  ).toThrow(RangeError)
+})
+
+it('excludes synthetic cancellation from latency but records its recognition cost', () => {
+  const profile = createGestureProfiler({
+    now: () => 100,
+    sharedTimeOrigin: true,
+  })
+  const gesture = createManager({
+    plugins: [],
+    trace: entry => profile.trace(entry),
+    onInput: frame => profile.onInput(frame),
+  })
+
+  profile.start()
+  gesture.feed(start)
+  gesture.cancel()
+  const { metrics, frames } = profile.stop()
+
+  expect(frames[1]?.type).toBe('cancel')
+  expect(metrics.recognitionMs.count).toBe(2)
+  expect(metrics.inputLatencyMs.count).toBe(1)
+  gesture.destroy()
+})
+
+it('keeps diagnostics separate from decisions, event counts and timing boundaries', () => {
+  const inspector = createDebugger()
+  const live = createLiveDebugger()
+  const profiler = createGestureProfiler({
+    now: () => 1,
+  })
+  const observer = definePlugin({
+    name: 'observer',
+    events: [],
+    setup({ debug, fail }) {
+      return {
+        onStart() {
+          debug('state', 'start')
+          fail('skip')
+          debug('state', 'done')
+        },
+      }
+    },
+  })
+  const manager = createManager({
+    plugins: [observer],
+    trace(entry) {
+      live.trace(entry)
+      profiler.trace(entry)
+      inspector.trace(entry)
+    },
+    onInput(frame) {
+      live.onInput(frame)
+      profiler.onInput(frame)
+    },
+  })
+
+  profiler.start()
+  manager.feed(start)
+  const { metrics } = profiler.stop()
+
+  expect(metrics.dispatches).toBe(0)
+  expect(metrics.recognitionMs.count).toBe(1)
+  expect(inspector.getState().timeline.map(entry => entry.kind)).toStrictEqual([
+    'input',
+    'debug',
+    'failure',
+    'debug',
+  ])
+  expect(live.getState().decisions).toMatchObject([
+    {
+      kind: 'failure',
+      reason: 'skip',
+    },
+  ])
+  expect(live.getState().debug).toStrictEqual([
+    {
+      kind: 'debug',
+      frameIndex: 0,
+      label: 'state',
+      plugin: 'observer',
+      timeStamp: 0,
+      value: 'done',
+    },
+  ])
+  manager.destroy()
+  expect(live.getState().debug).toStrictEqual([])
 })

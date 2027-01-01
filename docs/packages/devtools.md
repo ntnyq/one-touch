@@ -1,11 +1,11 @@
 # Recording, playback and debugging
 
-Import `createRecorder`, `inspectRecording`, `replay`, `createDebugger` and the types `Recording` and `ReplayOptions` from `one-touch/devtools` or `@one-touch/devtools`.
+Import `createRecorder`, `inspectRecording`, `replay`, `createDebugger`, `createGestureProfiler`, `createLiveDebugger` and the types `Recording` and `ReplayOptions` from `one-touch/devtools` or `@one-touch/devtools`.
 
 ## Exports
 
-- **Functions** `createDebugger`, `createRecorder`, `inspectRecording`, `replay`
-- **Types** `Recording`, `ReplayOptions`
+- **Functions** [`createDebugger`](../api/debugging.md#create-debugger), [`createGestureProfiler`](../api/debugging.md#create-gesture-profiler), [`createLiveDebugger`](../api/debugging.md#create-live-debugger), [`createRecorder`](../api/devtools.md#create-recorder), [`inspectRecording`](../api/devtools.md#inspect-recording), [`replay`](../api/devtools.md#replay)
+- **Types** [`Recording`](../api/devtools.md#recording), [`ReplayOptions`](../api/devtools.md#replay-options)
 
 ## Capture a device gesture
 
@@ -105,3 +105,78 @@ In the Playground inspector, vary `pinch.threshold` (scale change), `rotate.thre
 In Playground, expand **Recognizers, composition and custom plugin**. Enable `travel`, choose an axis and distance, then compare `race` against `exclusive`, `sequence` or `simultaneous` for two distinct plugins in priority order. Travel fires once at the first qualifying single-finger move. Enable or disable each plugin independently. JSON stores the policy and settings. The generated Vitest file embeds the plugin and asserts payloads, order and times. To adapt the plugin locally edit `examples/vanilla/inspectPreset.ts` and rebuild. Imported JSON selects registered code only. Replay preserves `isHandoff`.
 
 The Playground accepts up to 50,000 frames and 50,000 total active and changed contact samples. Historical exports without payloads compare event names and timestamps. Run a saved test in a Vitest project with `pnpm exec vitest run gesture.test.ts`. Generated tests compare event order, timestamps and identifiers exactly and allow floating-point rounding in motion values.
+
+## Live diagnostics
+
+Connect both callbacks from `createLiveDebugger(notify?)` to one manager. Read `getState()` after each frame and timer dispatch. `sample` reports contacts, center, direction and instantaneous center speed in input units per millisecond. Contact changes reset speed. `decisions` keeps each recognizer’s latest event or failure reason with a zero-based `frameIndex`. New sessions, reset and destruction clear results. Use `createDebugger` for full history. The debugger respects existing subscriptions. Subscribe to long press, single tap or double tap to observe their timers.
+
+```ts
+import { createGesture } from 'one-touch'
+import { createLiveDebugger } from 'one-touch/devtools'
+
+const live = createLiveDebugger(() => console.log(live.getState()))
+export const gesture = createGesture({
+  trace: live.trace,
+  onInput: live.onInput,
+})
+```
+
+## Capture and recognition timing
+
+Import `createGestureProfiler({ now, sharedTimeOrigin, maxFrames })` from `one-touch/devtools` or `@one-touch/devtools`. Wire `trace` and `onInput` to the same manager. For [interaction presets](presets.md), pass both callbacks in the second argument to the factory. `start()` clears the capture and waits for the next session. `stop()` returns a recording accepted by `replay`, with relative timestamps and contacts stripped of native events. The default limit is 4096 frames. Overflow sets `metrics.truncated` and may omit the last release.
+
+Supply milliseconds from `now()`. `metrics.recognitionMs` measures dispatch start through entry to `onInput`, including synchronous callbacks. `dispatches` and `events` count delivered events after arbitration in total and by name, including timer events. Set `sharedTimeOrigin: true` only when input timestamps share the clock origin to measure `inputLatencyMs` up to recognition start. Latency excludes cancel frames without native events. Both summaries report `count, mean, p95, max`, skipping negative and nonfinite intervals and returning null timings for empty samples.
+
+Run `pnpm run example:h5 --host` and choose Start recording in the phone browser, then stop and download JSON. For WeChat run `pnpm run example:wechat`, open the device page, select 录制轨迹, stop and copy the trace JSON. WeChat uses millisecond wall time and leaves latency empty because the input time origin is unconfirmed. Three-round JSONL collection stays separate. Review contacts and device metadata before sharing.
+
+## Plugin lifecycle tracing
+
+Pass both `trace` and `lifecycleNow: () => performance.now()` to time plugins. The manager skips timing if either option is absent. Filter on `entry.kind === 'lifecycle'` to read the registration name `plugin`, operation `phase`, completion status `outcome`, logical `timeStamp` and elapsed `durationMs`.
+
+Import `createDebugger` from `one-touch/devtools` or `@one-touch/devtools`. Pass `inspector.trace` to the manager and call `inspector.getPluginStats(manager.getPlugins())` to group calls by registration and phase in inventory order. Each row reports `count` and four durations in milliseconds, `totalMs`, `meanMs`, `p95Ms` and `maxMs`.
+
+```ts
+import { createGesture } from 'one-touch'
+import { createDebugger } from 'one-touch/devtools'
+
+const inspector = createDebugger()
+const manager = createGesture({
+  trace: inspector.trace,
+  lifecycleNow: () => performance.now(),
+})
+const plugins = manager.getPlugins()
+const point = { id: 0, x: 1, y: 2 }
+manager.feed({
+  type: 'start',
+  timeStamp: 0,
+  points: [point],
+  changedPoints: [point],
+})
+manager.cancel()
+manager.destroy()
+
+const calls = inspector
+  .getState()
+  .timeline.filter(entry => entry.kind === 'lifecycle')
+console.table(inspector.getPluginStats(plugins))
+inspector.clear()
+```
+
+The logical `timeStamp` follows the input frame or timer deadline in milliseconds and starts at zero on installation. Supply a monotonic millisecond clock for `lifecycleNow`. Timer durations exclude the wait before the callback. Clock errors, non-finite durations and backward readings discard the sample.
+
+| Phase                                               | Measured work                                                                                 |
+| --------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `setup`                                             | Plugin setup and returned hook validation, excluding option resolution                        |
+| `onStart`, `onMove`, `onEnd`, `onCancel`, `onFrame` | Each input hook that actually runs                                                            |
+| `subscription`, `timer`                             | Dependency listener delivery and timer callback execution                                     |
+| `reset`, `destroy`                                  | One cleanup per plugin, including registered callbacks and disposal after failed installation |
+
+Records arrive in completion order. Durations include synchronous nested calls. If a provider spends 2 ms in its own `onStart` work and 3 ms delivering a dependency subscription, the 3 ms `subscription` record precedes the 5 ms `onStart` record. Adding them would count the listener twice.
+
+Normal returns produce `success` and synchronous exceptions produce `error`. Records exclude native events, application payloads and thrown objects. Exceptions from the lifecycle record sink leave the original result or exception intact. The live debugger keeps `debug` values and recognition decisions separate.
+
+An inventory selects and orders plugins. Omit it to include all observed registrations in first completion order, including failed installations. Statistics include zero durations and failed calls. P95 uses the sample at rank `ceil(count × 0.95)` in ascending order. The debugger retains the full history until you call `clear()`, which resets both history and statistics.
+
+## Plugin diagnostics
+
+`createDebugger().getState().timeline` includes all diagnostics. `createLiveDebugger().getState().debug` keeps the latest measurement per plugin with a zero-based `frameIndex`. A new session, reset or destruction clears the live measurements. `decisions` still contains only events and failures. Profiler dispatch counts include only gesture events.

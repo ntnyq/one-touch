@@ -25,8 +25,12 @@ export function createManager<
 >(config: ManagerOptions<TPlugins, TRaw>): GestureManager<TPlugins, TRaw> {
   let runtime = new Runtime(config)
   let isUpdating = false
+  const getRuntime = () => runtime
 
   const manager: GestureManager<TPlugins, TRaw> = {
+    getPlugins: () => runtime.inspection.getPlugins(),
+    getDependencyGraph: () => runtime.inspection.getDependencyGraph(),
+    getPluginOptions: name => runtime.inspection.getPluginOptions(name),
     getState: () => runtime.session.getState(),
     get extensions() {
       return runtime.extensions
@@ -41,7 +45,7 @@ export function createManager<
       try {
         const previous = runtime
 
-        runtime = replace(previous, patch)
+        runtime = replaceRuntime(previous, patch)
 
         if (runtime !== previous) {
           previous.clear(true, false)
@@ -59,26 +63,20 @@ export function createManager<
       return stop
     },
     subscribe(key, listener) {
-      return listen(runtime.listeners.get(key), key, listener)
+      return subscribeToEvent(runtime.listeners.get(key), key, listener)
     },
     feed(input) {
-      if (runtime.isDestroyed) {
-        return undefined
-      }
-
-      return runtime.execute(
-        () => runtime.session.feed(input),
-        input.type === INPUT_TYPE.cancel && !!runtime.session.getState(),
-      )
+      return runtime.isDestroyed
+        ? undefined
+        : runtime.execute(
+            () => runtime.session.feed(input),
+            input.type === INPUT_TYPE.cancel && !!runtime.session.getState(),
+          )
     },
     cancel: () => runtime.cancel(),
-    disable: name => setEnabled(runtime, false, name),
-    enable: name => setEnabled(runtime, true, name),
-    pause: () => setEnabled(runtime, false),
-    resume: () => setEnabled(runtime, true),
-    reset() {
-      runtime.clear()
-    },
+    disable: name => setEnabled(getRuntime, false, name),
+    enable: name => setEnabled(getRuntime, true, name),
+    reset: () => runtime.clear(),
     destroy() {
       runtime.clear(true)
     },
@@ -93,17 +91,21 @@ export function createManager<
  * @param patch - Registered recognizer settings.
  * @returns The runtime for subsequent calls.
  */
-function replace<TPlugins extends readonly PluginRegistration[], TRaw>(
+function replaceRuntime<TPlugins extends readonly PluginRegistration[], TRaw>(
   current: Runtime<TPlugins, TRaw>,
   patch: object,
 ) {
-  const config = patchOptions(current.config, patch)
+  const replacement = patchOptions(
+    current.config,
+    patch,
+    current.inspection.overrides,
+  )
 
-  if (!config) {
+  if (!replacement) {
     return current
   }
 
-  const next = new Runtime(config, current)
+  const next = new Runtime(replacement.config, current, replacement.overrides)
 
   try {
     current.cancel()
@@ -124,6 +126,8 @@ function replace<TPlugins extends readonly PluginRegistration[], TRaw>(
     return current
   }
 
+  next.disabledPlugins.clear()
+
   for (const name of current.disabledPlugins) {
     next.disabledPlugins.add(name)
   }
@@ -136,17 +140,19 @@ function replace<TPlugins extends readonly PluginRegistration[], TRaw>(
 }
 
 /**
- * Change membership only at a clean session boundary. Shared measurements,
- * queued emissions and timers cannot carry over to the new participant set.
- * @param runtime - Active session and registrations.
+ * Change membership only at a clean session boundary.
+ * A cancel listener can replace the runtime. Apply the change to the live instance.
+ * @param getRuntime - Read the active instance after synchronous cancellation.
  * @param isEnabled - Whether to accept input.
  * @param name - Plugin name, or omit for the entire manager.
  */
 function setEnabled<TPlugins extends readonly PluginRegistration[], TRaw>(
-  runtime: Runtime<TPlugins, TRaw>,
+  getRuntime: () => Runtime<TPlugins, TRaw>,
   isEnabled: boolean,
   name?: string,
 ) {
+  const runtime = getRuntime()
+
   if (runtime.isDestroyed || runtime.isCleaning) {
     return
   }
@@ -158,7 +164,7 @@ function setEnabled<TPlugins extends readonly PluginRegistration[], TRaw>(
       try {
         runtime.cancel()
       } finally {
-        runtime.setPaused(true)
+        getRuntime().setPaused(true)
       }
     }
 
@@ -173,9 +179,9 @@ function setEnabled<TPlugins extends readonly PluginRegistration[], TRaw>(
     runtime.cancel()
 
     if (isEnabled) {
-      runtime.disabledPlugins.delete(name)
+      getRuntime().disabledPlugins.delete(name)
     } else {
-      runtime.disabledPlugins.add(name)
+      getRuntime().disabledPlugins.add(name)
     }
   }
 }
@@ -187,7 +193,7 @@ function setEnabled<TPlugins extends readonly PluginRegistration[], TRaw>(
  * @param listener - Typed event handler.
  * @returns Removal function for this registration only.
  */
-function listen(
+function subscribeToEvent(
   listeners: Set<(data: unknown) => void> | undefined,
   key: string,
   listener: (event: never) => void,
@@ -198,11 +204,14 @@ function listen(
 
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Dispatch selects listeners by their registered key.
   const invoke = listener as (payload: unknown) => void
-  const notify = (payload: unknown) => invoke(payload)
+  /**
+   * Forward the event through the subscriber's invocation wrapper.
+   */
+  const notifySubscriber = (payload: unknown) => invoke(payload)
 
-  listeners.add(notify)
+  listeners.add(notifySubscriber)
 
   return () => {
-    listeners.delete(notify)
+    listeners.delete(notifySubscriber)
   }
 }

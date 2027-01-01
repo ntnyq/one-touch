@@ -12,11 +12,11 @@ Import `INPUT_TYPE` from `one-touch/core` for the four phases `start`, `move`, `
 
 Import these names from `@one-touch/core` or `one-touch/core`.
 
-- **Functions** `createGesture`, `createSession`, `normalizeTouch`
-- **Constants** `INPUT_TYPE`
-- **Types** `CoreGestureOptions`, `GestureFrame`, `GestureInput`, `GestureInstance`, `GestureOptions`, `InputType`, `Point`, `TouchEventLike`, `TouchPoint`
+- **Functions** [`createSession`](../api/core.md#create-session), [`normalizeTouch`](../api/core.md#normalize-touch)
+- **Constants** [`INPUT_TYPE`](../api/core.md#input-type)
+- **Types** [`CoreGestureOptions`](../api/core.md#core-gesture-options), [`GestureFrame`](../api/core.md#gesture-frame), [`GestureInput`](../api/core.md#gesture-input), [`GestureInstance`](../api/core.md#gesture-instance), [`InputType`](../api/core.md#input-type-union), [`Point`](../api/math-geometry.md#point), [`TouchEventLike`](../api/core.md#touch-event-like), [`TouchPoint`](../api/core.md#touch-point)
 
-Use `createSession` and `CoreGestureOptions` from `one-touch/core` to receive frames. The existing core names `createGesture` and `GestureOptions` remain aliases. The root `createGesture` installs the preset. Use `createManager` from `one-touch/manager` to select recognizers.
+Use `createSession` and `CoreGestureOptions` from `one-touch/core` to receive frames. The root `createGesture` installs the preset. Use `createManager` from `one-touch/manager` to select recognizers.
 
 ## API
 

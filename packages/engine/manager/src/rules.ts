@@ -15,10 +15,7 @@ import type { CompositionRule } from './types.ts'
 export function createSimultaneousRule<const TName extends string>(
   ...names: CompositionRule<TName>['names']
 ): CompositionRule<TName> {
-  return {
-    mode: COMPOSITION.simultaneous,
-    names,
-  }
+  return createCompositionRule(COMPOSITION.simultaneous, names)
 }
 
 /**
@@ -35,10 +32,7 @@ export function createSimultaneousRule<const TName extends string>(
 export function createExclusiveRule<const TName extends string>(
   ...names: CompositionRule<TName>['names']
 ): CompositionRule<TName> {
-  return {
-    mode: COMPOSITION.exclusive,
-    names,
-  }
+  return createCompositionRule(COMPOSITION.exclusive, names)
 }
 
 /**
@@ -55,10 +49,7 @@ export function createExclusiveRule<const TName extends string>(
 export function createRaceRule<const TName extends string>(
   ...names: CompositionRule<TName>['names']
 ): CompositionRule<TName> {
-  return {
-    mode: COMPOSITION.race,
-    names,
-  }
+  return createCompositionRule(COMPOSITION.race, names)
 }
 
 /**
@@ -75,8 +66,21 @@ export function createRaceRule<const TName extends string>(
 export function createSequenceRule<const TName extends string>(
   ...names: CompositionRule<TName>['names']
 ): CompositionRule<TName> {
+  return createCompositionRule(COMPOSITION.sequence, names)
+}
+
+/**
+ * Preserve registration order and literal plugin names for each strategy.
+ * @param mode - How the manager resolves competing recognizers.
+ * @param names - At least two plugin names in priority or activation order.
+ * @returns A rule for the selected strategy.
+ */
+function createCompositionRule<TName extends string>(
+  mode: CompositionRule['mode'],
+  names: CompositionRule<TName>['names'],
+): CompositionRule<TName> {
   return {
-    mode: COMPOSITION.sequence,
+    mode,
     names,
   }
 }

@@ -11,6 +11,10 @@ pnpm run bench -t 'core > drag8ms'
 
 [Measurement method and metrics](https://one-touch.ntnyq.dev/develop/benchmarks)
 
+Compare `index` and `lifecycle` in the same run to measure [plugin tracing overhead](https://one-touch.ntnyq.dev/develop/benchmarks#plugin-tracing). Both use the default preset. The timed run reads `performance.now()` and dispatches to an empty trace callback, excluding history storage and aggregation.
+
+[React Native device tests](../examples/react-native/README.md) cover per-device references, historical trends, threshold calibration and CI checks.
+
 ## Results
 
 The default run is read-only and excludes `.artifacts`. Use `pnpm run size` for the separate size report. A successful full run of `pnpm run bench:update` updates the results in both READMEs. Partial or failed runs preserve the previous results.

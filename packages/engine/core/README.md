@@ -26,9 +26,12 @@ pnpm add @one-touch/core
 ## Usage
 
 ```ts
-import { createSession } from '@one-touch/core'
+import { createSession, type CoreGestureOptions } from '@one-touch/core'
 
-const session = createSession({ onInput: frame => console.log(frame.center) })
+const options: CoreGestureOptions = {
+  onInput: frame => console.log(frame.center),
+}
+const session = createSession(options)
 const point = { id: 1, x: 20, y: 40 }
 session.feed({
   type: 'start',

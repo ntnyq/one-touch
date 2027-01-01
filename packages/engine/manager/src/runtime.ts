@@ -1,17 +1,25 @@
-import { createGesture, INPUT_TYPE } from '@one-touch/core'
+import { createSession, INPUT_TYPE } from '@one-touch/core'
 import type { GestureFrame } from '@one-touch/core'
-import type { PluginHooks } from '@one-touch/plugin'
 import { attemptCleanup, cleanupHooks } from './cleanup.ts'
 import { createComposition } from './composition.ts'
 import type { Participant } from './composition.ts'
 import { TRACE } from './constants.ts'
-import { resolveContextOptions, isListener } from './options.ts'
-import { validate, getCallbackName } from './registry.ts'
+import { createDependencyContext } from './dependencies.ts'
+import { PluginDispatch } from './dispatch.ts'
+import { createInspection } from './inspection.ts'
+import { copyManagerConfig, isListener } from './options.ts'
+import { getCallbackName } from './registry.ts'
+import { createMeasurement } from './timing.ts'
 import type {
   GestureManager,
   ManagerOptions,
   PluginRegistration,
 } from './types.ts'
+
+/**
+ * Largest delay in milliseconds that fits in a signed 32-bit host timer.
+ */
+const MAX_TIMER_DELAY_MS = 2147483647
 
 /**
  * Isolate all mutable dispatch state from reusable plugin definitions.
@@ -26,51 +34,102 @@ export class Runtime<TPlugins extends readonly PluginRegistration[], TRaw> {
    */
   isPaused = false
 
+  /**
+   * Declared event names indexed by plugin name after validation.
+   */
   readonly registry
+  /**
+   * Queries scoped to this installation, including during rollback.
+   */
+  readonly inspection
+  /**
+   * Composition groups advanced and reset together with the session.
+   */
   readonly groups
+  /**
+   * Group membership and arbitration callbacks indexed by plugin name.
+   */
   readonly participants
+  /**
+   * Manager settings with a snapshot of the plugin registration order.
+   */
   readonly config: ManagerOptions<TPlugins, TRaw>
-  readonly hooks: PluginHooks<TRaw>[] = []
+  /**
+   * Installed frame and lifecycle handlers in registration order.
+   */
+  readonly hooks: PluginDispatch<TRaw>[] = []
+  /**
+   * Evaluate session predicates before any recognizer can claim the first frame.
+   */
+  readonly filters: ((frame: GestureFrame<TRaw>) => void)[] = []
   /**
    * A private index of subscriber sets shared across option updates.
    */
   readonly listeners: Map<string, Set<(data: unknown) => void>>
+  /**
+   * Dependency listeners belong exclusively to this installation.
+   */
+  readonly subscriptions = new Map<string, Set<(data: unknown) => void>>()
+  /**
+   * Cancellation callbacks for outstanding scheduled tasks.
+   */
   readonly timers = new Set<() => void>()
   /**
    * Latest input time or logical deadline of a delayed notification in milliseconds.
    */
   timeStamp = 0
+  /**
+   * Shared plugin state keyed by initializer identity and retained across resets.
+   */
   readonly values = new Map<() => unknown, unknown>()
+  /**
+   * Instance extensions populated by plugin setup and keyed by plugin name.
+   */
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Plugin installation defines each extension before the constructor returns.
   readonly extensions = {} as GestureManager<TPlugins, TRaw>['extensions']
+  /**
+   * Permanently reject input once destruction begins.
+   */
   isDestroyed = false
+  /**
+   * Guard against reentrant cleanup while releasing timers and plugin state.
+   */
   isCleaning = false
+  /**
+   * Prevent nested dispatch while processing an input or scheduled callback.
+   */
   isRunning = false
+  /**
+   * Stop the current dispatch when a callback cancels, resets or destroys the session.
+   */
   isInterrupted = false
+  /**
+   * Allow failure reports only after every plugin has completed setup.
+   */
   isReady = false
 
   /**
    * Validate registrations before setup and roll back partial installations.
    * @param config - Manager configuration for this instance.
    * @param previous - Retain subscriptions before setup checks observed events.
+   * @param overrides - Explicit fields accumulated by successful patches.
    */
   constructor(
     config: ManagerOptions<TPlugins, TRaw>,
     previous?: Runtime<TPlugins, TRaw>,
+    overrides?: object,
   ) {
-    this.config = {
-      ...config,
-      plugins: [...config.plugins],
-    }
+    this.config = copyManagerConfig(config)
     this.listeners = new Map(previous?.listeners)
-    this.session = createGesture<TRaw>({
+    this.session = createSession<TRaw>({
       ...(config.mapPoint && {
         mapPoint: config.mapPoint,
       }),
       onInput: this.dispatch.bind(this),
     })
 
-    this.registry = validate(this.config.plugins)
+    this.inspection = createInspection<TPlugins>(this.config, overrides)
+    this.registry = this.inspection.registry
     const composition = createComposition(config.rules ?? [], this.registry)
 
     this.groups = composition.groups
@@ -78,6 +137,14 @@ export class Runtime<TPlugins extends readonly PluginRegistration[], TRaw> {
 
     try {
       for (const plugin of this.config.plugins) {
+        if (
+          previous
+            ? previous.disabledPlugins.has(plugin.name)
+            : plugin.enabled === false
+        ) {
+          this.disabledPlugins.add(plugin.name)
+        }
+
         this.install(plugin)
       }
 
@@ -154,14 +221,11 @@ export class Runtime<TPlugins extends readonly PluginRegistration[], TRaw> {
   }
 
   /**
-   * Create an isolated context and register option callbacks.
-   * @param plugin - Validated definition.
+   * Retain live subscriptions when replacing a manager's plugin settings.
+   * @param name - Validated registration owning the event keys.
    */
-  install(plugin: PluginRegistration) {
-    const { name } = plugin
-    const keys = this.registry.get(name)
-
-    for (const key of keys ?? []) {
+  private installListeners(name: string) {
+    for (const key of this.registry.get(name) ?? []) {
       const callback = Reflect.get(this.config, getCallbackName(key))
       const listeners =
         this.listeners.get(key)
@@ -169,38 +233,68 @@ export class Runtime<TPlugins extends readonly PluginRegistration[], TRaw> {
 
       this.listeners.set(key, listeners)
     }
+  }
+
+  /**
+   * Create an isolated context and register option callbacks.
+   * @param plugin - Validated definition.
+   */
+  install(plugin: PluginRegistration) {
+    const { name } = plugin
+
+    this.installListeners(name)
 
     const entry = this.participants.get(name)
     const member = entry?.member
     const fail = this.createFailureHandler(name, entry)
+    const options = this.inspection.resolve(plugin)
+    const lifecycle = new PluginDispatch<TRaw>(
+      entry,
+      () => this.disabledPlugins.has(name),
+      () => this.isInterrupted,
+    )
+
+    lifecycle.measure = createMeasurement(this, name)
+
+    const scheduleTask = this.schedule.bind(this)
     const schedule = (delay: number, run: () => void) =>
-      this.task(entry, delay, run)
+      lifecycle.canRun() && !this.isInactive()
+        ? lifecycle.task(scheduleTask, delay, run)
+        : () => {}
     const emit = (key: string, payload: unknown) => {
-      if (!this.disabledPlugins.has(name)) {
+      if (lifecycle.canRun()) {
         this.emit(name, key, payload)
       }
     }
     const isEventNeeded = (key: string) =>
-      entry !== undefined || (this.listeners.get(key)?.size ?? 0) > 0
+      entry !== undefined
+      || (this.listeners.get(key)?.size ?? 0) > 0
+      || (this.subscriptions.get(key)?.size ?? 0) > 0
     const context = {
+      ...createDependencyContext(plugin, lifecycle, this),
+      debug: lifecycle.createDebugHandler(name, this.config.trace, () =>
+        this.isRunning && !this.isInactive() ? this.timeStamp : undefined,
+      ),
+      onReset: lifecycle.onReset,
+      onDispose: lifecycle.onDispose,
       isEventNeeded,
       getShared: member
         ? <TValue>(init: () => TValue) => member.getShared(init)
         : this.getShared.bind(this),
       fail,
       schedule,
-      options: resolveContextOptions(this.config, plugin),
+      options,
       emit,
     }
-    // The tuple erases individual context types after definePlugin has checked them.
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Each context is built for the matching definition.
-    const hook = plugin.setup(context as never)
 
-    this.bind(hook, entry, name)
+    this.hooks.push(lifecycle)
+    const filter = lifecycle.createFilter(plugin, options, fail)
 
-    if (typeof hook.onFrame !== 'function') {
-      throw new TypeError(`Missing onFrame: ${name}`)
+    if (filter) {
+      this.filters.push(filter)
     }
+
+    const hook = lifecycle.install(plugin, context)
 
     if ('extension' in hook) {
       Object.defineProperty(this.extensions, name, {
@@ -208,37 +302,6 @@ export class Runtime<TPlugins extends readonly PluginRegistration[], TRaw> {
         enumerable: true,
       })
     }
-  }
-
-  /**
-   * Skip frames for recognizers eliminated from a competition.
-   * @param hook - Instance hooks.
-   * @param name - Registered plugin name.
-   * @param entry - Optional participant controls.
-   */
-  bind(hook: PluginHooks<TRaw>, entry: Participant | undefined, name: string) {
-    const member = entry?.member
-
-    if (member) {
-      member.reset = isSilentRelease => {
-        // Multi-session recognizers retain only their matching history.
-        if (!isSilentRelease || hook.shouldPreserveOnRelease !== true) {
-          hook.reset?.()
-        }
-      }
-    }
-
-    const { disabledPlugins } = this
-
-    this.hooks.push({
-      onFrame(frame) {
-        if (!disabledPlugins.has(name) && member?.hasFailed !== true) {
-          hook.onFrame(frame)
-        }
-      },
-      reset: () => hook.reset?.(),
-      destroy: () => hook.destroy?.(),
-    })
   }
 
   /**
@@ -296,7 +359,9 @@ export class Runtime<TPlugins extends readonly PluginRegistration[], TRaw> {
 
       if (shouldDestroy) {
         this.listeners.clear()
+        this.subscriptions.clear()
         this.hooks.length = 0
+        this.filters.length = 0
         this.values.clear()
         this.participants.clear()
         this.groups.length = 0
@@ -365,6 +430,7 @@ export class Runtime<TPlugins extends readonly PluginRegistration[], TRaw> {
 
   /**
    * Suppress plugin work during teardown and after a synchronous interruption.
+   * @returns Whether cleanup, destruction or interruption blocks the current operation.
    */
   private isInactive() {
     return (
@@ -452,19 +518,26 @@ export class Runtime<TPlugins extends readonly PluginRegistration[], TRaw> {
       contacts: frame.points.length,
       isFirst: frame.isFirst,
     })
-    const isCancelFrame = frame.type === INPUT_TYPE.cancel
 
     for (const group of this.groups) {
       if (frame.isFirst) {
         group.renew()
       }
 
-      group.begin(isCancelFrame)
+      group.begin(frame.type === INPUT_TYPE.cancel)
     }
 
     if (frame.isFirst) {
       for (const name of this.disabledPlugins) {
         this.participants.get(name)?.fail('Plugin disabled')
+      }
+
+      for (const filter of this.filters) {
+        if (this.isInterrupted) {
+          return
+        }
+
+        filter(frame)
       }
     }
   }
@@ -473,47 +546,6 @@ export class Runtime<TPlugins extends readonly PluginRegistration[], TRaw> {
    * Core session projecting input before plugin dispatch.
    */
   readonly session
-
-  /**
-   * Track timers for a competitor so losing cancels its work.
-   * @param entry - Competition state, if grouped.
-   * @param delay - Delay in milliseconds.
-   * @param run - Task owned by the plugin.
-   * @returns Cancellation function.
-   */
-  task(entry: Participant | undefined, delay: number, run: () => void) {
-    const member = entry?.member
-
-    if (!member) {
-      return this.schedule(delay, run)
-    }
-
-    if (member.hasFailed || this.isInactive()) {
-      return () => {}
-    }
-
-    const session = member.session
-    const cancel = this.schedule(delay, () => {
-      member.tasks.delete(stop)
-      // A delayed single tap must not win a second competition during a hold.
-      member.isConfirming = session !== member.session
-
-      try {
-        run()
-      } finally {
-        member.isConfirming = false
-      }
-    })
-
-    function stop() {
-      member?.tasks.delete(stop)
-      cancel()
-    }
-
-    member.tasks.add(stop)
-
-    return stop
-  }
 
   /**
    * Validate ownership and notify a snapshot of subscribers.
@@ -541,6 +573,11 @@ export class Runtime<TPlugins extends readonly PluginRegistration[], TRaw> {
         event: key,
       })
       const snapshot = [...(this.listeners.get(key) ?? [])]
+      const internal = this.subscriptions.get(key)
+
+      if (internal) {
+        snapshot.push(...internal)
+      }
 
       for (const listener of snapshot) {
         listener(payload)
@@ -592,8 +629,7 @@ export class Runtime<TPlugins extends readonly PluginRegistration[], TRaw> {
  * @returns Cancellation function.
  */
 function scheduleTimer(delay: number, run: () => void) {
-  // Host timers can truncate delays beyond the signed 32-bit millisecond range.
-  if (delay > 2147483647) {
+  if (delay > MAX_TIMER_DELAY_MS) {
     throw new RangeError('Host timer delay too large')
   }
 

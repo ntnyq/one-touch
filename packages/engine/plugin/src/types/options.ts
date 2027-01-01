@@ -1,4 +1,11 @@
-import type { AXIS, EDGE, POINTER_COUNT } from '../constants.ts'
+import type { Point } from '@one-touch/core'
+import type {
+  AXIS,
+  VELOCITY_MODE,
+  DIRECTION,
+  EDGE,
+  POINTER_COUNT,
+} from '../constants.ts'
 
 /**
  * Automatic selection or a required pan axis.
@@ -22,7 +29,23 @@ export interface BuiltinOptions {
   /**
    * Maximum tap duration and offset. Defaults to 250 ms and 10 units.
    */
-  tap: { maxDuration?: number; tolerance?: number }
+  tap: {
+    /**
+     * Minimum duration from first press to final release in milliseconds.
+     * @default 0
+     */
+    minDuration?: number
+    /**
+     * Maximum duration in milliseconds.
+     * @default 250
+     */
+    maxDuration?: number
+    /**
+     * Maximum travel of each finger in input units.
+     * @default 10
+     */
+    tolerance?: number
+  }
   /**
    * Maximum gap and distance between releases. Defaults to 300 ms and 24 units.
    */
@@ -39,7 +62,32 @@ export interface BuiltinOptions {
      * Minimum displacement in input units.
      * @default 8
      */
-    threshold?: number
+    threshold?: number | readonly [number, number]
+    /**
+     * Maximum initial deviation from the dominant axis in degrees (0–45).
+     * @default 45
+     */
+    axisAngle?: number
+    /**
+     * Wait for a move at or after this elapsed time in milliseconds.
+     * @default 0
+     */
+    activationDelay?: number
+    /**
+     * Maximum simultaneous contacts while tracking the original finger.
+     * @default 1
+     */
+    maxPointers?: number
+    /**
+     * Require travel beyond the tap tolerance before activating.
+     * @default false
+     */
+    filterTaps?: boolean
+    /**
+     * Smoothing interval for release velocity in milliseconds. Zero disables smoothing.
+     * @default 60
+     */
+    velocityWindow?: number
     /**
      * Required initial axis.
      * @default 'auto'
@@ -59,7 +107,50 @@ export interface BuiltinOptions {
   /**
    * Minimum distance, minimum speed and maximum duration. Defaults to 30 units, 0.3 units/ms and 500 ms.
    */
-  swipe: { distance?: number; velocity?: number; maxDuration?: number }
+  swipe: {
+    /**
+     * Speed estimate used for qualification without changing event fields.
+     * @default 'average'
+     */
+    velocityMode?: (typeof VELOCITY_MODE)[keyof typeof VELOCITY_MODE]
+    /**
+     * Minimum cumulative displacement in input units.
+     * @default 30
+     */
+    distance?: number
+    /**
+     * Minimum average speed in input units per millisecond.
+     * @default 0.3
+     */
+    velocity?: number
+    /**
+     * Latest release in milliseconds.
+     * @default 500
+     */
+    maxDuration?: number
+    /**
+     * Earliest release in milliseconds.
+     * @default 0
+     */
+    minDuration?: number
+    /**
+     * Required dominant axis of total displacement.
+     * @default 'auto'
+     */
+    axis?: Axis
+    /**
+     * Required direction of total displacement. Omit to allow all directions.
+     */
+    direction?: Exclude<
+      (typeof DIRECTION)[keyof typeof DIRECTION],
+      typeof DIRECTION.none
+    >
+    /**
+     * Inclusive deviation from the dominant axis in degrees, from 0 to 45.
+     * @default 45
+     */
+    maxAngle?: number
+  }
   /**
    * Scale change needed to start pinching (0.02). Optional positive limits bound pinch output around 1.
    */
@@ -95,9 +186,118 @@ export interface BuiltinOptions {
 }
 
 /**
+ * Timing constraints for overlapping contacts.
+ */
+interface GroupTiming {
+  /**
+   * Maximum milliseconds between the first and last press.
+   * @default Infinity
+   */
+  maxPressInterval?: number
+  /**
+   * Maximum milliseconds between the first and last release.
+   * @default Infinity
+   */
+  maxReleaseInterval?: number
+}
+
+/**
  * Settings for explicitly registered recognizers.
  */
 export interface AdvancedOptions {
+  /**
+   * Single closed turn in either direction.
+   */
+  circle?: {
+    /**
+     * Minimum radius in input units.
+     * @default 12
+     */
+    minRadius?: number
+    /**
+     * Maximum endpoint gap as a fraction of the radius.
+     * @default 0.5
+     */
+    maxGap?: number
+    /**
+     * Maximum radial deviation as a fraction of the radius.
+     * @default 0.18
+     */
+    maxDeviation?: number
+  }
+  /**
+   * Match a directed single stroke.
+   */
+  pathGesture?: {
+    /**
+     * Ordered finite vertices with positive total length.
+     */
+    template: readonly Point[]
+    /**
+     * Minimum travel in input units.
+     * @default 24
+     */
+    minLength?: number
+    /**
+     * Maximum RMS distance after normalization to unit length.
+     * @default 0.06
+     */
+    maxError?: number
+  }
+
+  /**
+   * Single-contact zoom after a stationary hold.
+   */
+  longPressZoom?: BuiltinOptions['longPress'] & {
+    /**
+     * Positive vertical distance that doubles scale when dragging up.
+     * @default 100
+     */
+    distancePerDoubling?: number
+  }
+  /**
+   * Transform a fixed group from full overlap until the first lift.
+   */
+  multiFingerTransform?: {
+    /**
+     * Exact contact count, at least two.
+     * @default 3
+     */
+    pointers?: number
+    /**
+     * Maximum interval between first and last arrival in milliseconds.
+     * @default Infinity
+     */
+    maxPressInterval?: number
+  }
+  /**
+   * Minimum release speed in input units per millisecond.
+   */
+  flick?: Pick<BuiltinOptions['swipe'], 'velocity'>
+  /**
+   * Inward drag from a boundary strip.
+   */
+  edgePan?: Pick<AdvancedOptions['edgeSwipe'], 'edge' | 'boundary' | 'inset'>
+    & BuiltinOptions['twoFingerPan']
+  /**
+   * Stationary interval after a single-contact drag.
+   */
+  panHold?: BuiltinOptions['longPress'] & BuiltinOptions['twoFingerPan']
+  /**
+   * Consecutive overlapping taps matched by group center.
+   */
+  multiFingerMultiTap?: AdvancedOptions['multiTap']
+    & NonNullable<AdvancedOptions['multiFingerTap']>
+  /**
+   * Single-contact pressure activation.
+   */
+  forcePress?: {
+    /**
+     * Inclusive normalized pressure threshold, greater than zero and at most one.
+     * @default 0.75
+     */
+    pressure?: number
+  }
   /**
    * Consecutive taps and matching limits.
    */
@@ -112,21 +312,45 @@ export interface AdvancedOptions {
   /**
    * Maximum duration and individual movement.
    */
-  twoFingerTap: BuiltinOptions['tap']
+  twoFingerTap: BuiltinOptions['tap'] & GroupTiming
+  /**
+   * Hold delay from full overlap and tolerance from each contact's origin.
+   * Defaults to two contacts, 500 ms and 10 input units.
+   */
+  multiFingerLongPress?: BuiltinOptions['longPress']
+    & Pick<AdvancedOptions['multiFingerSwipe'], 'pointers' | 'maxPressInterval'>
+  /**
+   * Exact contact count and per-contact tap limits.
+   */
+  multiFingerTap?: BuiltinOptions['tap']
+    & GroupTiming
+    & Pick<AdvancedOptions['multiFingerSwipe'], 'pointers' | 'maxPressInterval'>
+  /**
+   * Exact contact count and minimum centroid displacement.
+   */
+  multiFingerPan?: BuiltinOptions['twoFingerPan']
+    & Pick<AdvancedOptions['multiFingerSwipe'], 'pointers' | 'maxPressInterval'>
   /**
    * Finger count and minimum motion per finger.
    */
-  multiFingerSwipe: BuiltinOptions['swipe'] & {
-    /**
-     * Exact simultaneous finger count, at least two.
-     * @default 2
-     */
-    pointers?: number
-  }
+  multiFingerSwipe: Pick<
+    BuiltinOptions['swipe'],
+    'distance' | 'velocity' | 'maxDuration'
+  >
+    & GroupTiming & {
+      /**
+       * Exact simultaneous finger count, at least two.
+       * @default 2
+       */
+      pointers?: number
+    }
   /**
    * Starting edge, boundary coordinate and inward swipe limits.
    */
-  edgeSwipe: BuiltinOptions['swipe'] & {
+  edgeSwipe: Pick<
+    BuiltinOptions['swipe'],
+    'distance' | 'velocity' | 'maxDuration'
+  > & {
     /**
      * Starting side.
      * @default left

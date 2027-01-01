@@ -2,6 +2,7 @@ import { INPUT_TYPE } from '@one-touch/core'
 import type { GestureFrame } from '@one-touch/core'
 import { getDistance } from '@one-touch/math'
 import { POINTER_COUNT } from '@one-touch/plugin'
+import { GESTURE_DEFAULTS } from '../constants.ts'
 import type { MotionEvent } from '../types.ts'
 import { computeMotion } from './motion.ts'
 
@@ -16,7 +17,8 @@ export function createContact<TRaw>() {
   let event: MotionEvent<TRaw> | undefined
   let offset = 0
   let isInterrupted = false
-  const flags = {
+  const flags: ContactFlags = {
+    tapTolerance: GESTURE_DEFAULTS.tap.tolerance,
     isPanning: false,
     hasLongPressed: false,
   }
@@ -91,4 +93,22 @@ function hasInterruption(first: GestureFrame, frame: GestureFrame) {
     || frame.points.length > POINTER_COUNT.single
     || (point !== undefined && point.id !== first.points[0]?.id)
   )
+}
+
+/**
+ * State shared only by recognizers in the same competition scope.
+ */
+export interface ContactFlags {
+  /**
+   * Resolved movement tolerance of the installed tap recognizer.
+   */
+  tapTolerance: number
+  /**
+   * Active drag suppresses the current tap.
+   */
+  isPanning: boolean
+  /**
+   * A delivered long press suppresses the current tap.
+   */
+  hasLongPressed: boolean
 }

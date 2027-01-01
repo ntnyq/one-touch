@@ -41,7 +41,10 @@ export function inspectRecording(
     trace: entry => entries.push(entry),
   })
 
-  function inspect() {
+  /**
+   * Replay each frame and associate it with its trace entries.
+   */
+  function collectFrameTraces() {
     return frames.map((frame, index) => {
       entries = []
       Array.from(advanceTo(frame.timeStamp))
@@ -58,10 +61,10 @@ export function inspectRecording(
     })
   }
 
-  let steps: ReturnType<typeof inspect>
+  let steps: ReturnType<typeof collectFrameTraces>
 
   try {
-    steps = inspect()
+    steps = collectFrameTraces()
   } catch (error) {
     destroyAfterFailure(gesture)
 
