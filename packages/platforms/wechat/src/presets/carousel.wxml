@@ -1,0 +1,6 @@
+<image wx:if="{{disabled}}" style="width:100%;height:100%" mode="aspectFill" src="{{images[index]}}" />
+<swiper wx:else bindtouchstart="startSwipe" bindtouchend="finishCarousel" bindtouchcancel="clearOrigin" style="height:100%" current="{{index}}" circular="{{circular}}" indicator-dots="{{images.length > 1}}" bindchange="changePage">
+  <swiper-item wx:for="{{images}}" wx:key="*this">
+    <image style="width:100%;height:100%" mode="aspectFill" src="{{item}}" />
+  </swiper-item>
+</swiper>

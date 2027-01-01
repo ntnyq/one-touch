@@ -1,0 +1,6 @@
+{
+  "navigationBarTitleText": "嵌套滚动与轨迹回放",
+  "usingComponents": {
+    "ot-draggable": "@one-touch/wechat/draggable"
+  }
+}

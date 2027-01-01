@@ -6,6 +6,15 @@
     <text id="result">{{result}}</text>
   </view>
   <view style="margin-top: 18px">基础库 {{sdk}} · 点击 {{taps}} · 长按 {{holds}}</view>
+  <navigator url="/webview" style="margin-top: 24px; color: #00776b">WebView 手势示例 →</navigator>
   <navigator url="/render" style="margin-top: 24px; color: #00776b">WXS 拖动对照 →</navigator>
+  <navigator url="/components" style="margin-top: 24px; color: #00776b">原生手势组件 →</navigator>
+  <navigator url="/preview" style="margin-top:24px;color:#00776b">图片预览与动画控制 →</navigator>
+  <navigator url="/presets" style="margin-top:24px;color:#00776b">相册与底部抽屉 →</navigator>
+  <navigator url="/scenario" style="margin-top:24px;color:#00776b">场景回放与性能统计 →</navigator>
+  <navigator url="/trace" style="margin-top:24px;color:#00776b">轨迹与竞争决策 →</navigator>
+  <navigator url="/coordination" style="margin-top: 24px; color: #00776b">手势组合与底部抽屉 →</navigator>
+  <navigator url="/nested" style="margin-top: 24px; color: #00776b">嵌套滚动与轨迹回放 →</navigator>
+  <navigator url="/skyline" style="margin-top: 24px; color: #00776b">Skyline 动画 →</navigator>
   <navigator url="/device" style="margin-top: 24px; color: #00776b">真机回归与性能采样 →</navigator>
 </view>

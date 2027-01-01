@@ -8,7 +8,7 @@ interface Sample extends TouchEventLike {
   offset?: number
 }
 
-function createDrag() {
+function createDragSession() {
   const gesture = createGesture()
 
   return {
@@ -50,8 +50,8 @@ Page({
       rotation: 0,
     },
   },
-  nativeDrag: undefined as ReturnType<typeof createDrag> | undefined,
-  previewDrag: undefined as ReturnType<typeof createDrag> | undefined,
+  nativeDrag: undefined as ReturnType<typeof createDragSession> | undefined,
+  previewDrag: undefined as ReturnType<typeof createDragSession> | undefined,
   commitTransform({
     x,
     y,
@@ -75,8 +75,8 @@ Page({
     }
   },
   onLoad() {
-    this.nativeDrag = createDrag()
-    this.previewDrag = createDrag()
+    this.nativeDrag = createDragSession()
+    this.previewDrag = createDragSession()
   },
   sample(event: Sample) {
     const drag = event.wxs === true ? this.previewDrag : this.nativeDrag
@@ -85,9 +85,13 @@ Page({
       return
     }
 
-    this.track(drag, event, event.wxs === true)
+    this.trackDrag(drag, event, event.wxs === true)
   },
-  track(drag: ReturnType<typeof createDrag>, event: Sample, wxs: boolean) {
+  trackDrag(
+    drag: ReturnType<typeof createDragSession>,
+    event: Sample,
+    wxs: boolean,
+  ) {
     const touch = event.touches[0]
 
     if (event.type === 'touchstart' && touch && event.touches.length === 1) {
@@ -116,9 +120,13 @@ Page({
       return
     }
 
-    this.finish(drag, event, wxs)
+    this.finishDrag(drag, event, wxs)
   },
-  finish(drag: ReturnType<typeof createDrag>, event: Sample, wxs: boolean) {
+  finishDrag(
+    drag: ReturnType<typeof createDragSession>,
+    event: Sample,
+    wxs: boolean,
+  ) {
     drag.stop()
     const ended = event.type === 'touchend' && event.touches.length === 0
 

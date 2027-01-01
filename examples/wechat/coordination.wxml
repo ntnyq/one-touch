@@ -1,0 +1,38 @@
+<view style="padding:16px;color:#19334b;font-size:14px">
+  <button size="mini" bindtap="changePolicy">组合策略 · {{policies[policy]}}</button>
+  <view style="height:44px;padding:6px 0">{{status}}</view>
+  <ot-gesture gestures="{{gestures}}" composition="{{policies[policy]}}" bind:longpress="report" bind:panstart="report" bind:swipe="report">
+    <view style="line-height:52px;text-align:center;background:#dcf0ff">长按 / 快滑 / 平移</view>
+  </ot-gesture>
+  <view wx:if="{{!deleted}}" style="position:relative;margin-top:12px;overflow:hidden;background:#b53442">
+    <view style="position:absolute;right:0;width:88px;line-height:52px;text-align:center;color:white" bindtap="toggleRow">删除</view>
+    <ot-draggable axis="x" direction="left" max-angle="{{30}}" min-distance="{{10}}" min-x="{{-88}}" max-x="{{0}}" snap-x="{{stops}}" snap-mode="direction" bind:fail="report" bind:activate="report">
+      <view style="line-height:52px;padding-left:14px;background:#eff5f6">左滑显示删除按钮</view>
+    </ot-draggable>
+  </view>
+  <button wx:else size="mini" bindtap="toggleRow">恢复列表项</button>
+  <view style="margin:14px 0">
+    <ot-draggable axis="x" activation-delay="{{400}}" min-distance="{{6}}" max-x="{{144}}" min-x="{{0}}" bind:activate="report" bind:cancel="report" bind:fail="report">
+      <view style="width:156px;text-align:center;line-height:48px;background:#fbe9cf">按住 400 ms 后拖动</view>
+    </ot-draggable>
+  </view>
+  <view>抽屉 {{layers[0]}} / 80 · 折叠区 {{layers[1]}} / 40 · 列表 {{position}}</view>
+  <view style="height:300px;margin-top:10px;overflow:hidden;background:#edf3f5">
+    <view style="height:80px;text-align:center;line-height:80px">上拖展开，下拖收起</view>
+    <view style="height:40px;background:#b4d6d2;text-align:center;line-height:40px">折叠区</view>
+    <ot-scroll-coordinator strategy="bidirectional" size="{{300}}" extents="{{extents}}" inertia="{{true}}" inertia-options="{{inertiaOptions}}" snap="{{true}}" bind:change="onChange">
+      <view style="background:#fff">
+        <view wx:for="{{rows}}" wx:key="*this" style="line-height:48px;border-bottom:1px solid #dde6e9;padding-left:16px">抽屉列表 · {{item}}</view>
+      </view>
+    </ot-scroll-coordinator>
+  </view>
+  <view style="margin:16px 0">快速上拖抽屉，越过边界后下方列表继续滚动</view>
+  <view capture-bind:touchstart="interruptList">
+    <ot-scroll-coordinator size="{{100}}" handoff-mode="momentum" inertia="{{true}}" inertia-options="{{inertiaOptions}}" bind:handoff="forward">
+      <view style="height:180px;padding:12px;background:#dcf0ff">抽屉 · 剩余位移和速度移交给列表</view>
+    </ot-scroll-coordinator>
+    <ot-scroll-coordinator id="list" size="{{140}}" inertia="{{true}}" inertia-options="{{inertiaOptions}}">
+      <view wx:for="{{rows}}" wx:key="*this" style="line-height:44px">接收列表 · {{item}}</view>
+    </ot-scroll-coordinator>
+  </view>
+</view>

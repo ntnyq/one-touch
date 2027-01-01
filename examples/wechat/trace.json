@@ -1,0 +1,7 @@
+{
+  "navigationBarTitleText": "轨迹与竞争决策",
+  "usingComponents": {
+    "ot-transform": "@one-touch/wechat/transform",
+    "ot-gesture": "@one-touch/wechat/gesture"
+  }
+}

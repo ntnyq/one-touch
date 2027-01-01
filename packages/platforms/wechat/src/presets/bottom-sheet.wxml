@@ -1,0 +1,8 @@
+<view style="position:fixed;left:0;right:0;bottom:0;height:{{height}}px">
+  <ot-draggable id="drag" axis="y" disabled="{{disabled}}" min-y="{{offsets[offsets.length-1]}}" max-y="{{offsets[0]}}" snap-y="{{offsets}}" bind:dragend="commitSheet" bind:settle="commitSheet">
+    <view style="height:{{heights[heights.length-1]}}px;background:white;border-radius:16px 16px 0 0;overflow:hidden">
+      <view style="padding:12px"><view style="margin:auto;width:40px;height:4px;border-radius:2px;background:#a0adb8"></view></view>
+      <slot />
+    </view>
+  </ot-draggable>
+</view>

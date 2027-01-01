@@ -1,0 +1,4 @@
+<view bindtouchstart="otTouchStart" bindtouchmove="otTouchMove"
+  bindtouchend="otTouchEnd" bindtouchcancel="otTouchCancel" catchlongpress="otStopLongPress">
+  <slot />
+</view>

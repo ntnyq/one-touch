@@ -1,12 +1,13 @@
 import { createGesture } from 'one-touch'
 import { createTouchHandlers } from 'one-touch/miniprogram'
+import { formatTransformMatrix } from '../shared/formatTransformMatrix.ts'
 
-function createSurface(report: (result: string) => void) {
+function createPageGestures(report: (result: string) => void) {
   const gesture = createGesture({
     onTap: () => report('tap'),
     onLongPress: () => report('longPress'),
     onTransform({ matrix }) {
-      report(matrix.map(value => value.toFixed(2)).join(' '))
+      report(formatTransformMatrix(matrix))
     },
   })
 
@@ -23,12 +24,12 @@ Page({
     taps: 0,
     holds: 0,
   },
-  surface: undefined as ReturnType<typeof createSurface> | undefined,
+  surface: undefined as ReturnType<typeof createPageGestures> | undefined,
   onLoad() {
     this.setData({
       sdk: wx.getAppBaseInfo().SDKVersion,
     })
-    this.surface = createSurface(result => {
+    this.surface = createPageGestures(result => {
       this.setData({
         result,
         taps: this.data.taps + Number(result === 'tap'),

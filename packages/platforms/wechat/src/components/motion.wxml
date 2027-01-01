@@ -1,0 +1,19 @@
+<wxs module="motion" src="./transform.wxs" />
+<view class="ot-viewport" style="{{autoBounds || fit ? 'width:100%;height:100%;display:flex;align-items:center;justify-content:center;overflow:hidden' : ''}}">
+<view class="ot-motion" data-inertia="{{inertia}}" data-rebound="{{rebound}}" data-snap-x="{{snapX}}" data-snap-y="{{snapY}}"
+  wx:for="{{visible ? [revision] : []}}" wx:key="*this"
+  data-revision="{{revision}}" data-native="{{true}}" data-sync-mode="{{syncMode}}" data-sync-interval="{{syncInterval}}" data-sync-state="{{syncState}}" data-disabled="{{disabled || paused}}" data-gesture="{{gesture}}"
+  data-emit-move="{{emitMove}}" data-move-interval="{{moveInterval}}" data-id="{{revision}}" data-drag-only="{{dragOnly}}"
+  data-x="{{preview ? preview.x : view.x}}" data-y="{{preview ? preview.y : view.y}}" data-scale="{{preview ? preview.scale : view.scale}}" data-rotation="{{preview ? preview.rotation : view.rotation}}"
+  data-min-x="{{minX}}" data-max-x="{{maxX}}" data-min-y="{{minY}}" data-max-y="{{maxY}}"
+  data-direction="{{direction}}" data-max-angle="{{maxAngle}}" data-min-distance="{{minDistance}}" data-min-velocity="{{minVelocity}}"
+  data-activation-delay="{{activationDelay}}" data-min-pointers="{{minPointers}}" data-max-pointers="{{maxPointers}}"
+  data-axis="{{axis}}" data-axis-threshold="{{axisThreshold}}" data-handoff="{{handoff}}" data-min-scale="{{minScale}}" data-max-scale="{{maxScale}}"
+  data-fit="{{fit}}" data-auto-bounds="{{autoBounds}}" data-content-width="{{contentWidth}}" data-content-height="{{contentHeight}}" data-scale-rebound="{{scaleRebound}}" data-snap-angles="{{snapAngles}}" data-snap-tolerance="{{snapTolerance}}" data-double-tap-scale="{{doubleTapScale}}" data-inertia-options="{{inertiaOptions}}" data-spring-options="{{springOptions}}" data-snap-mode="{{snapMode}}" data-viewport="{{viewport}}"
+  data-origin-x="{{originX}}" data-origin-y="{{originY}}" data-rotatable="{{rotatable}}"
+  style="{{slotStyle}}transform:translate({{preview ? preview.x : view.x}}px,{{preview ? preview.y : view.y}}px) rotate({{preview ? preview.rotation : view.rotation}}deg) scale({{preview ? preview.scale : view.scale}})"
+  bindtouchstart="{{useJs ? 'handleTouch' : motion.transform}}" catchtouchmove="{{useJs ? 'handleTouch' : motion.transform}}"
+  bindtouchend="{{useJs ? 'handleTouch' : motion.transform}}" bindtouchcancel="{{useJs ? 'handleTouch' : motion.transform}}">
+  <slot />
+</view>
+</view>

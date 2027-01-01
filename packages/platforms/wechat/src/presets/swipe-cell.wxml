@@ -1,0 +1,6 @@
+<view style="position:relative;overflow:hidden" bindtap="tapCell">
+  <view style="position:absolute;right:0;top:0;bottom:0;width:{{width}}px"><slot name="right" /></view>
+  <ot-draggable id="drag" axis="x" disabled="{{disabled}}" min-x="{{-width}}" max-x="{{0}}" snap-x="{{offsets}}" bind:dragend="commitCell" bind:settle="commitCell">
+    <view style="position:relative;background:white"><slot /></view>
+  </ot-draggable>
+</view>

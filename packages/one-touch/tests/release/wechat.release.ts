@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { readFileSync } from 'node:fs'
+import { readFileSync, writeFileSync } from 'node:fs'
 import { runInNewContext } from 'node:vm'
 import { beforeAll, beforeEach, test } from 'vitest'
-import { readRuns } from './device.ts'
-import { computeWechatBuildId } from './wechatBuildId.ts'
+import { computeWechatBuildId } from '../../../../scripts/wechatBuildId.ts'
+import { parseDeviceRuns } from './device/device.ts'
+import { resolveWechatCompiler } from './wechat/compiler.ts'
 
 const base = '.artifacts/release/wechat-projects'
 const timers = new Set<() => void>()
@@ -52,6 +53,10 @@ function getWindowInfo() {
 beforeAll(() => {
   execFileSync(process.execPath, ['examples/buildWechat.ts', '--packed'], {
     stdio: 'inherit',
+    env: {
+      ...process.env,
+      WECHAT_WEBVIEW_URL: 'https://example.org/gestures/',
+    },
   })
 })
 
@@ -68,9 +73,43 @@ type Surface = {
   end(event: typeof end): void
 }
 
-test('remounts the mini program page', checkPage)
+function readProjectFile(file: string) {
+  return readFileSync(`${base}/${file}`, 'utf8')
+}
 
-function checkPage() {
+test('builds a standalone H5 surface and binds the configured WebView URL', () => {
+  const html = readProjectFile('webview/index.html')
+
+  assert.match(html, /src="\.\/index\.js"/)
+  assert.doesNotMatch(html, /\.ts"|<nav>/)
+  assert.ok(readProjectFile('webview/index.js').length > 0)
+  assert.match(readProjectFile('miniprogram/app.json'), /"webview"/)
+  assert.match(readProjectFile('miniprogram/index.wxml'), /url="\/webview"/)
+  assert.match(
+    readProjectFile('miniprogram/webview.wxml'),
+    /src="{{url}}" binderror="loadFailed"/,
+  )
+  let registered = false
+
+  runInNewContext(readProjectFile('miniprogram/webview.js'), {
+    Page(page: { data: { url: string; failed: boolean }; loadFailed(): void }) {
+      registered = true
+      assert.equal(page.data.url, 'https://example.org/gestures/')
+      assert.equal(page.data.failed, false)
+      page.loadFailed.call({
+        setData(patch: { failed: boolean }) {
+          Object.assign(page.data, patch)
+        },
+      })
+      assert.equal(page.data.failed, true)
+    },
+  })
+  assert.ok(registered)
+})
+
+test('remounts the mini program page', verifyPageRemount)
+
+function verifyPageRemount() {
   const template = readFileSync(`${base}/miniprogram/index.wxml`, 'utf8')
 
   assert.doesNotThrow(() =>
@@ -124,9 +163,9 @@ function checkPage() {
   assert.equal(isRegistered, true)
 }
 
-test('cleans up game listeners, timers and frames', checkGame)
+test('cleans up game listeners, timers and frames', verifyGameCleanup)
 
-function checkGame() {
+function verifyGameCleanup() {
   const listeners = new Map<string, (event: typeof start) => void>()
   const calls: string[] = []
   const frames = new Map<number, () => void>()
@@ -182,32 +221,32 @@ function checkGame() {
       cancelAnimationFrame: frames.delete.bind(frames),
     })
     assert.equal(listeners.size, 5)
-    const send = (key: string, event = start) => {
+    const dispatchGameEvent = (key: string, event = start) => {
       const listener = listeners.get(key)
 
       assert.ok(listener)
       listener(event)
     }
 
-    send('TouchStart')
-    send('Hide')
-    send('TouchEnd', end)
+    dispatchGameEvent('TouchStart')
+    dispatchGameEvent('Hide')
+    dispatchGameEvent('TouchEnd', end)
     assert.equal(timers.size, 0)
     assert.equal(frames.size, 0)
-    send('TouchStart')
-    send('TouchEnd', end)
+    dispatchGameEvent('TouchStart')
+    dispatchGameEvent('TouchEnd', end)
     frames.get(0)?.()
     frames.clear()
     assert.equal(calls.at(-1), 'tap 240, 540')
     assert.match(calls[1] ?? '', /Taps 1$/)
-    send('TouchStart')
+    dispatchGameEvent('TouchStart')
     const moved = {
       ...point,
       clientX: 150,
       clientY: 230,
     }
 
-    send('TouchMove', {
+    dispatchGameEvent('TouchMove', {
       ...start,
       timeStamp: 15,
       touches: [moved],
@@ -217,9 +256,9 @@ function checkGame() {
     frames.get(0)?.()
     frames.clear()
     assert.equal(calls.at(-1), 'pan 210, 150')
-    send('TouchCancel', end)
-    send('TouchStart')
-    send('TouchEnd', end)
+    dispatchGameEvent('TouchCancel', end)
+    dispatchGameEvent('TouchStart')
+    dispatchGameEvent('TouchEnd', end)
     assert.equal(frames.size, 1)
     assert.ok(game.unload)
     game.unload()
@@ -229,9 +268,9 @@ function checkGame() {
   }
 }
 
-test('binds both scroll modes and the device probe', checkTemplate)
+test('binds both scroll modes and the device probe', verifyProbeBindings)
 
-function checkTemplate() {
+function verifyProbeBindings() {
   const probeTemplate = readFileSync(`${base}/miniprogram/probe.wxml`, 'utf8')
 
   assert.match(probeTemplate, /id="free"[^>]+bindtouchmove="move"/)
@@ -254,6 +293,8 @@ type Probe = {
     reset(): void
     snapshot(): void
     copy(): Promise<void>
+    toggleTrace(): void
+    copyTrace(): Promise<void>
     beginSeries(): void
     exportSeries(): Promise<void>
     exportFile(): Promise<void>
@@ -261,9 +302,39 @@ type Probe = {
   }
 }
 
-test('isolates probe callbacks and exports complete sample series', checkProbe)
+function createProbeInstance<Data extends object>(
+  config: Probe,
+  data: Data,
+  triggerEvent: (name: string, detail: { name: string }) => void,
+) {
+  const callbacks: Array<() => void> = []
+  const instance = {
+    ...config.methods,
+    ...config.lifetimes,
+    ...config.pageLifetimes,
+    data,
+    triggerEvent,
+    setData(patch: object, done?: () => void) {
+      Object.assign(this.data, patch)
 
-async function checkProbe() {
+      if (done) {
+        callbacks.push(done)
+      }
+    },
+  }
+
+  return {
+    instance,
+    callbacks,
+  }
+}
+
+test(
+  'isolates probe callbacks and exports complete sample series',
+  verifyProbeSampling,
+)
+
+async function verifyProbeSampling() {
   let registeredProbe: Probe | undefined
   let now = 0
   const exported = new Map<string, string>()
@@ -317,27 +388,17 @@ async function checkProbe() {
 
       for (let i = 0; i < 3; i++) {
         const counts: string[] = []
-        const callbacks: Array<() => void> = []
-        const instance = {
-          ...config.methods,
-          ...config.lifetimes,
-          ...config.pageLifetimes,
-          data: {
+        const { instance, callbacks } = createProbeInstance(
+          config,
+          {
             armed: false,
             summary: '',
           },
-          triggerEvent(name: string, detail: { name: string }) {
+          (name, detail) => {
             assert.equal(name, 'count')
             counts.push(detail.name)
           },
-          setData(patch: object, done?: () => void) {
-            Object.assign(this.data, patch)
-
-            if (done) {
-              callbacks.push(done)
-            }
-          },
-        }
+        )
 
         instance.attached()
         instance.start(start)
@@ -439,30 +500,18 @@ async function checkProbe() {
   })
 
   assert.ok(registeredProbe)
-  const callbacks: Array<() => void> = []
-  const batch = {
-    ...registeredProbe.methods,
-    ...registeredProbe.lifetimes,
-    ...registeredProbe.pageLifetimes,
-    data: {
+  const { instance: batch, callbacks } = createProbeInstance(
+    registeredProbe,
+    {
       armed: false,
       rounds: 0,
       collecting: false,
       hint: '',
     },
-    setData(patch: object, done?: () => void) {
-      Object.assign(this.data, patch)
+    name => assert.equal(name, 'sampling'),
+  )
 
-      if (done) {
-        callbacks.push(done)
-      }
-    },
-    triggerEvent(name: string) {
-      assert.equal(name, 'sampling')
-    },
-  }
-
-  function drag(duration: number) {
+  function simulateProbeDrag(duration: number) {
     const moved = {
       ...point,
       clientX: 180,
@@ -483,33 +532,70 @@ async function checkProbe() {
     })
   }
 
-  function flush() {
+  function flushSetDataCallbacks() {
     for (const done of callbacks.splice(0)) {
       done()
     }
   }
 
   batch.attached()
+  batch.toggleTrace()
+  simulateProbeDrag(100)
+  flushSetDataCallbacks()
+  batch.toggleTrace()
+  await batch.copyTrace()
+  assert.partialDeepStrictEqual(JSON.parse(copied), {
+    version: 1,
+    device: {
+      platform: 'ios',
+      build: computeWechatBuildId(),
+    },
+    frames: [
+      {
+        type: 'start',
+        timeStamp: 0,
+      },
+      {
+        type: 'move',
+        timeStamp: 19,
+      },
+      {
+        type: 'end',
+        timeStamp: 99,
+      },
+    ],
+    metrics: {
+      recognitionMs: {
+        count: 3,
+      },
+      inputLatencyMs: {
+        count: 0,
+      },
+      events: {
+        pan: 1,
+      },
+    },
+  })
   batch.beginSeries()
   copied = ''
   await batch.exportSeries()
   assert.equal(copied, '')
-  drag(5000)
-  flush()
+  simulateProbeDrag(5000)
+  flushSetDataCallbacks()
   assert.equal(batch.data.rounds, 0)
-  drag(10000)
+  simulateProbeDrag(10000)
   assert.match(batch.data.hint, /等待/)
-  flush()
+  flushSetDataCallbacks()
   assert.equal(batch.data.rounds, 1)
   batch.start(start)
   batch.cancel(end)
   batch.start(start)
   batch.hide()
   assert.equal(timers.size, 0)
-  drag(10000)
+  simulateProbeDrag(10000)
   batch.hide()
-  flush()
-  drag(10000)
+  flushSetDataCallbacks()
+  simulateProbeDrag(10000)
   assert.equal(timers.size, 1)
 
   for (const callback of timers) {
@@ -518,17 +604,17 @@ async function checkProbe() {
   }
 
   assert.match(batch.data.hint, /超时/)
-  flush()
+  flushSetDataCallbacks()
   assert.equal(batch.data.rounds, 1)
-  drag(10000)
-  flush()
+  simulateProbeDrag(10000)
+  flushSetDataCallbacks()
   await batch.exportSeries()
   assert.equal(copied, '')
-  drag(10000)
-  flush()
+  simulateProbeDrag(10000)
+  flushSetDataCallbacks()
   assert.equal(batch.data.rounds, 3)
   await batch.exportSeries()
-  const { samples } = readRuns(copied)
+  const { samples } = parseDeviceRuns(copied)
 
   assert.deepEqual(
     samples.map(row => row['surface']),
@@ -541,7 +627,7 @@ async function checkProbe() {
   assert.equal(exported.size, 0)
   const previous = copied
 
-  drag(10000)
+  simulateProbeDrag(10000)
   await batch.exportSeries()
   assert.equal(copied, previous)
   await batch.stopSeries()
@@ -554,10 +640,10 @@ async function checkProbe() {
 
 test(
   'compares identical drag traces and restores WXS on interruption',
-  compareDrags,
+  compareDragRenderers,
 )
 
-function compareDrags() {
+function compareDragRenderers() {
   const dir = `${base}/miniprogram`
   const state = {}
   const styles: string[] = []
@@ -609,7 +695,7 @@ function compareDrags() {
       },
     }
 
-    function trace(wxs: boolean, finish: string) {
+    function replayDragTrace(wxs: boolean, finish: string) {
       writes.length = 0
 
       for (let i = 0; i <= 61; i++) {
@@ -635,13 +721,13 @@ function compareDrags() {
     }
 
     page.onLoad()
-    trace(false, 'touchend')
+    replayDragTrace(false, 'touchend')
     assert.equal(writes.length, 61)
     assert.equal(data.baseline, 60)
-    trace(true, 'touchend')
+    replayDragTrace(true, 'touchend')
     assert.equal(writes.length, 1)
     assert.equal(data.previewX, 60)
-    trace(true, 'touchcancel')
+    replayDragTrace(true, 'touchcancel')
     assert.equal(styles.at(-1), 'translateX(60px)')
     assert.equal(data.previewX, 60)
     page.onHide()
@@ -654,3 +740,288 @@ function compareDrags() {
   })
   assert.ok(styles.length > 0)
 }
+
+test('resolves every native component registered on the example page', () => {
+  const dir = `${base}/miniprogram`
+  const template = readFileSync(`${dir}/components.wxml`, 'utf8')
+  const config: unknown = JSON.parse(
+    readFileSync(`${dir}/components.json`, 'utf8'),
+  )
+  const usingComponents: Record<string, string> = {}
+
+  for (const name of ['gesture', 'draggable', 'transform']) {
+    const path = `@one-touch/wechat/${name}`
+
+    usingComponents[`ot-${name}`] = path
+    assert.ok(template.includes(`<ot-${name} `))
+    assert.ok(
+      readFileSync(`${dir}/miniprogram_npm/${path}.wxml`, 'utf8').includes(
+        '<slot',
+      ),
+    )
+  }
+
+  assert.deepEqual(config, {
+    navigationBarTitleText: '原生手势组件',
+    usingComponents,
+  })
+  assert.equal(
+    readFileSync(
+      `${dir}/miniprogram_npm/@one-touch/wechat/transform.wxs`,
+      'utf8',
+    ),
+    readFileSync(`${dir}/transform.wxs`, 'utf8'),
+  )
+})
+
+test('enables Worklet compilation without replacing local settings', () => {
+  const path = `${base}/miniprogram/project.config.json`
+  const original = readFileSync(path, 'utf8')
+  const env = {
+    ...process.env,
+  }
+
+  delete env['WECHAT_APP_ID']
+
+  try {
+    writeFileSync(
+      path,
+      JSON.stringify({
+        appid: 'local-test',
+        setting: {
+          compileWorklet: false,
+          minified: true,
+        },
+      }),
+    )
+    execFileSync(process.execPath, ['examples/buildWechat.ts', '--packed'], {
+      env,
+    })
+    assert.deepEqual(JSON.parse(readFileSync(path, 'utf8')), {
+      appid: 'local-test',
+      setting: {
+        compileWorklet: true,
+        minified: true,
+      },
+    })
+  } finally {
+    writeFileSync(path, original)
+  }
+})
+
+test('packages the Skyline page and preserves Worklet directives', () => {
+  const dir = `${base}/miniprogram`
+  const components = `${dir}/miniprogram_npm/@one-touch/wechat`
+  const read = (path: string) => readFileSync(`${dir}/${path}`, 'utf8')
+
+  assert.partialDeepStrictEqual(JSON.parse(read('project.config.json')), {
+    setting: {
+      compileWorklet: true,
+    },
+  })
+  assert.partialDeepStrictEqual(JSON.parse(read('app.json')), {
+    lazyCodeLoading: 'requiredComponents',
+  })
+  assert.partialDeepStrictEqual(JSON.parse(read('skyline.json')), {
+    renderer: 'skyline',
+    componentFramework: 'glass-easel',
+  })
+  assert.equal(read('skyline.js'), read('components.js'))
+  assert.match(read('skyline.wxml'), /bind:settle="report"/)
+  assert.match(
+    readFileSync(`${components}/motion.js`, 'utf8'),
+    /["']worklet["'];/,
+  )
+  assert.equal(
+    readFileSync(`${components}/engine.js`, 'utf8'),
+    read('transform.wxs'),
+  )
+})
+
+test('ships the controller and replay pages with their local image', () => {
+  const app = readProjectFile('miniprogram/app.json')
+
+  for (const name of ['preview', 'trace', 'scenario']) {
+    assert.ok(app.includes(JSON.stringify(name)))
+    assert.match(
+      readProjectFile('miniprogram/index.wxml'),
+      new RegExp(`/${name}`),
+    )
+    assert.match(
+      readProjectFile(`miniprogram/${name}.json`),
+      /@one-touch\/wechat\/transform/,
+    )
+    assert.match(readProjectFile(`miniprogram/${name}.js`), /selectComponent/)
+  }
+
+  assert.match(readProjectFile('miniprogram/preview.wxml'), /sync-state=/)
+  assert.match(readProjectFile('miniprogram/preview.wxml'), /auto-bounds=/)
+  assert.match(
+    readProjectFile('miniprogram/preview.json'),
+    /@one-touch\/wechat\/gesture-group/,
+  )
+  assert.match(
+    readProjectFile('miniprogram/coordination.wxml'),
+    /handoff-mode="momentum"/,
+  )
+  assert.match(
+    readProjectFile('miniprogram/trace.wxml'),
+    /composition="exclusive"/,
+  )
+  assert.match(readProjectFile('miniprogram/lake.svg'), /<svg/)
+})
+
+test('replays the packaged nested page against the shipped drag engine', () => {
+  const dir = 'miniprogram/miniprogram_npm/@one-touch/wechat'
+  const motion = {}
+  const engine = {
+    exports: {},
+  }
+  let child: object | undefined
+
+  runInNewContext(readProjectFile(`${dir}/motion.js`), {
+    exports: motion,
+  })
+  runInNewContext(readProjectFile(`${dir}/engine.js`), {
+    module: engine,
+  })
+  runInNewContext(readProjectFile(`${dir}/draggable.js`), {
+    require(path: string) {
+      return new Map([
+        ['./motion.js', motion],
+        ['./engine.js', engine.exports],
+      ]).get(path)
+    },
+    Component(options: { data: object; methods: object }) {
+      child = {
+        ...options.methods,
+        data: {
+          ...options.data,
+          handoff: true,
+          axis: 'y',
+          axisThreshold: 8,
+          minY: -64,
+          maxY: 64,
+        },
+      }
+    },
+  })
+  assert.ok(child)
+  assert.match(readProjectFile('miniprogram/app.json'), /"nested"/)
+  assert.match(
+    readProjectFile('miniprogram/nested.wxml'),
+    /bind:handoff="onHandoff"/,
+  )
+  assert.match(
+    readProjectFile(`${dir}/draggable.wxml`),
+    /data-axis-threshold="{{axisThreshold}}"/,
+  )
+  const data = {
+    rows: [] as string[],
+    top: 0,
+  }
+
+  runInNewContext(readProjectFile('miniprogram/nested.js'), {
+    Page(options: { replay(): void; onHandoff(event: object): void }) {
+      const page = {
+        ...options,
+        data,
+        selectComponent: () => child,
+        setData: (patch: object) => Object.assign(data, patch),
+      }
+
+      page.replay()
+      page.onHandoff({
+        detail: {
+          axis: 'y',
+          reason: 'edge',
+          delta: -32,
+        },
+      })
+    },
+  })
+  assert.equal(data.top, 32)
+  assert.equal(data.rows.length, 7)
+  assert.match(String(data.rows[3]), /-64.*y -32/)
+  assert.match(String(data.rows[6]), /-62/)
+})
+
+test('registers the coordinated drawer and forwards activation settings in the packed templates', () => {
+  const dir = 'miniprogram/miniprogram_npm/@one-touch/wechat'
+
+  assert.match(readProjectFile('miniprogram/app.json'), /"coordination"/)
+  assert.match(
+    readProjectFile('miniprogram/index.wxml'),
+    /url="\/coordination"/,
+  )
+  assert.partialDeepStrictEqual(
+    JSON.parse(readProjectFile('miniprogram/coordination.json')),
+    {
+      usingComponents: {
+        'ot-scroll-coordinator': '@one-touch/wechat/scroll-coordinator',
+      },
+    },
+  )
+  assert.match(
+    readProjectFile('miniprogram/coordination.wxml'),
+    /strategy="bidirectional"/,
+  )
+  assert.match(
+    readProjectFile(`${dir}/scroll-coordinator.wxml`),
+    /bindscroll="syncScroll"/,
+  )
+
+  for (const name of ['draggable', 'transform']) {
+    const template = readProjectFile(`${dir}/${name}.wxml`)
+
+    for (const option of [
+      'direction',
+      'max-angle',
+      'min-distance',
+      'min-velocity',
+      'activation-delay',
+      'min-pointers',
+      'max-pointers',
+    ]) {
+      assert.ok(template.includes(`data-${option}=`))
+    }
+  }
+})
+
+const compiler = resolveWechatCompiler()
+
+test.runIf(compiler.length > 0)(
+  'compiles the packed WXS components with WeChat wcc',
+  () => {
+    const components = './miniprogram_npm/@one-touch/wechat'
+    const output = execFileSync(
+      compiler,
+      [
+        './webview.wxml',
+        './components.wxml',
+        './skyline.wxml',
+        './nested.wxml',
+        './coordination.wxml',
+        './preview.wxml',
+        './trace.wxml',
+        './presets.wxml',
+        './scenario.wxml',
+        `${components}/image-preview.wxml`,
+        `${components}/carousel.wxml`,
+        `${components}/bottom-sheet.wxml`,
+        `${components}/swipe-cell.wxml`,
+        `${components}/gesture-group.wxml`,
+        `${components}/scroll-coordinator.wxml`,
+        `${components}/gesture.wxml`,
+        `${components}/draggable.wxml`,
+        `${components}/transform.wxml`,
+        `${components}/transform.wxs`,
+      ],
+      {
+        cwd: `${base}/miniprogram`,
+      },
+    )
+
+    assert.ok(output.length > 0)
+  },
+)

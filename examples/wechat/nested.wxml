@@ -1,0 +1,20 @@
+<view style="padding:20px;color:#19334b;font-size:14px">
+  <view style="display:flex;gap:8px">
+    <button size="mini" bindtap="toggleAxis">子轴 {{horizontal ? '横向' : '纵向'}}</button>
+    <button size="mini" bindtap="toggleMode">渲染 {{js ? 'JS' : 'WXS'}}</button>
+  </view>
+  <view style="margin:16px 0">{{horizontal ? '左右拖动色块，向上拖动交给外层滚动。' : '向上拖动色块，越过边界后继续滚动外层。'}}</view>
+  <scroll-view scroll-y="{{true}}" scroll-top="{{top}}" bindscroll="onScroll" style="height:240px;background:#eff5f6">
+    <view style="height:480px;padding:88px 12px 0;box-sizing:border-box">
+      <ot-draggable id="child" axis="{{horizontal ? 'x' : 'y'}}" axis-threshold="{{8}}" handoff="{{true}}"
+        render-mode="{{js ? 'js' : 'wxs'}}" min-x="{{0}}" max-x="{{112}}" min-y="{{-64}}" max-y="{{64}}" bind:handoff="onHandoff">
+        <view style="width:136px;line-height:64px;text-align:center;background:#fbe9cf">拖动 · 阈值 8 px</view>
+      </ot-draggable>
+      <view style="margin-top:120px">外层滚动区域 · 240 px</view>
+    </view>
+  </scroll-view>
+  <view style="margin:16px 0">{{status}}</view>
+  <button size="mini" bindtap="replay">回放上拖与反向轨迹</button>
+  <view style="margin:12px 0">从当前提交位置计算，单位 px，视图保持不变。</view>
+  <view wx:for="{{rows}}" wx:key="*this" style="line-height:24px">{{item}}</view>
+</view>

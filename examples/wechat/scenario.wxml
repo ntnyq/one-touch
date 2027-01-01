@@ -1,0 +1,15 @@
+<view style="padding:20px;color:#183747">
+  <view style="font-size:21px;font-weight:bold">拖动采样 · {{mode}}</view>
+  <view style="margin:16px 0">开始统计后拖动色块，等待吸附结束，再查看本次调用次数。</view>
+  <view style="background:#edf4f6;margin:16px 0">
+    <ot-transform id="track" render-mode="{{mode}}" gesture="pan" axis="x" sync-mode="interval" sync-interval="{{50}}" min-x="{{0}}" max-x="{{180}}" snap-x="{{[0,90,180]}}">
+      <view style="background:#00776b;color:white;width:84px;line-height:72px;text-align:center;border-radius:12px">拖动</view>
+    </ot-transform>
+  </view>
+  <button size="mini" disabled="{{recording}}" bindtap="toggle">切换 JS / WXS</button>
+  <button size="mini" bindtap="capture">{{recording?'结束统计':'开始统计'}}</button>
+  <view style="margin:12px 0">{{summary}}</view>
+  <button bindtap="replay">回放动画中断与吸附</button>
+  <view style="margin:12px 0">回放使用独立时钟，不移动上方色块。</view>
+  <view wx:for="{{rows}}" wx:key="index" style="font-size:14px;padding:6px;border-bottom:1px solid #dce6eb">{{item}}</view>
+</view>

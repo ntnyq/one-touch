@@ -15,6 +15,10 @@
   <button size="mini" bindtap="snapshot" id="snapshot">查看数据</button>
   <button size="mini" bindtap="reset">清空采样</button>
   <button size="mini" bindtap="copy">复制记录</button>
-  <button style="margin-top: 12px" type="primary" disabled="{{armed}}" id="series" bindtap="beginSeries">连续采集三轮</button>
+  <view style="margin-top: 10px">
+    <button size="mini" bindtap="toggleTrace">{{recording ? '停止录制' : '录制轨迹'}}</button>
+    <button size="mini" disabled="{{recording}}" bindtap="copyTrace">复制轨迹 JSON</button>
+  </view>
+  <button style="margin-top: 12px" type="primary" disabled="{{armed || recording}}" id="series" bindtap="beginSeries">连续采集三轮</button>
   <view style="font-size: 13px; word-break: break-all" id="metrics">{{summary}}</view>
 </view>

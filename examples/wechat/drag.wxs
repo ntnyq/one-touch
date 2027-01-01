@@ -1,4 +1,4 @@
-function paint(node, x) {
+function setDragOffset(node, x) {
   node.setStyle({ transform: 'translateX(' + x + 'px)' })
 }
 
@@ -17,13 +17,13 @@ function drag(event, owner) {
     return
   } else if (phase === 'touchmove' && points.length === 1 && points[0].identifier === state.id) {
     state.x = state.base + (points[0].clientX - state.origin)
-    paint(node, state.x)
+    setDragOffset(node, state.x)
   } else {
     state.active = false
     if (phase !== 'touchend' || points.length !== 0) {
       phase = 'touchcancel'
       state.x = state.base
-      paint(node, state.x)
+      setDragOffset(node, state.x)
     }
   }
   owner.callMethod('sample', {

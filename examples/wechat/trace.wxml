@@ -1,0 +1,13 @@
+<view style="padding:18px;color:#19334b">
+  <view style="font-size:20px;font-weight:bold">轨迹回放</view>
+  <view style="margin:10px 0;font-size:14px">选择输入轨迹，逐帧查看位置、缩放、旋转和停止位置。回放不会移动组件。</view>
+  <view style="display:flex;flex-wrap:wrap;gap:8px">
+    <button size="mini" bindtap="multi">双指换指</button>
+    <button size="mini" bindtap="release">惯性与吸附</button>
+    <button size="mini" bindtap="compete">滑动与平移竞争</button>
+  </view>
+  <ot-transform id="surface" inertia="{{true}}" snap-x="{{[0, 80, 160]}}" min-x="{{-80}}" max-x="{{160}}" />
+  <ot-gesture id="competition" gestures="{{['swipe', 'pan']}}" composition="exclusive" />
+  <view style="margin-top:20px;font-weight:bold">{{title}}</view>
+  <view wx:for="{{rows}}" wx:key="*this" style="padding:9px 4px;border-bottom:1px solid #dce6eb;font-size:13px">{{item}}</view>
+</view>

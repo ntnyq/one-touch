@@ -1,0 +1,3 @@
+<web-view wx:if="{{url && !failed}}" src="{{url}}" binderror="loadFailed" />
+<view wx:elif="{{failed}}">网页加载失败，请检查 HTTPS 地址和业务域名。</view>
+<view wx:else>请部署 webview 目录，并设置 WECHAT_WEBVIEW_URL 后重新构建。</view>

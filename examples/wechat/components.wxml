@@ -1,0 +1,34 @@
+<view style="padding:20px;color:#19334b">
+  <navigator wx:if="{{skyline}}" open-type="navigateBack" style="margin-top:48px">← 返回 · Skyline</navigator>
+  <view style="min-height:88px;font-size:14px;word-break:break-all">{{result}}</view>
+  <view style="display:flex;flex-wrap:wrap;gap:8px">
+    <button size="mini" bindtap="cycleMode">渲染 {{modes[mode]}}</button>
+    <button size="mini" bindtap="cycleGesture">手势 {{gestures[gesture]}}</button>
+    <button size="mini" bindtap="toggleMoves">{{emitMove ? '关闭' : '开启'}}移动通知</button>
+    <button size="mini" bindtap="toggleInertia">惯性 {{inertia ? '开' : '关'}}</button>
+    <button size="mini" bindtap="toggleSnap">吸附 {{snap ? '开' : '关'}}</button>
+    <button size="mini" bindtap="toggleRebound">回弹 {{rebound ? '开' : '关'}}</button>
+    <button size="mini" bindtap="toggleDisabled">{{disabled ? '启用' : '禁用'}}</button>
+    <button size="mini" bindtap="toggle">{{mounted ? '卸载' : '重新挂载'}}</button>
+  </view>
+  <view style="margin:12px 0">移动通知 {{moves}} 次 · 间隔 50 ms</view>
+  <block wx:if="{{mounted}}">
+    <ot-gesture disabled="{{disabled}}" bind:singletap="report" bind:doubletap="report" bind:longpress="report" bind:swipe="report">
+      <view style="margin:12px 0;text-align:center;line-height:68px;background:#e2f7f3">单击、双击、长按或滑动</view>
+    </ot-gesture>
+    <ot-draggable render-mode="{{modes[mode]}}" disabled="{{disabled}}" axis="auto"
+      inertia="{{inertia}}" rebound="{{rebound}}" snap-x="{{snap ? stops : []}}" bind:settle="report"
+      min-x="{{0}}" max-x="{{160}}" min-y="{{-24}}" max-y="{{24}}"
+      emit-move="{{emitMove}}" move-interval="{{50}}" bind:drag="countMove" bind:dragend="report">
+      <view style="width:130px;text-align:center;line-height:64px;background:#fbe9cf">横拖后松手</view>
+    </ot-draggable>
+    <ot-transform gesture="{{gestures[gesture]}}" render-mode="{{modes[mode]}}" disabled="{{disabled}}"
+      inertia="{{inertia}}" rebound="{{rebound}}" bind:settle="report"
+      min-scale="{{0.5}}" max-scale="{{3}}" min-x="{{-64}}" max-x="{{64}}" min-y="{{-48}}" max-y="{{48}}"
+      emit-move="{{emitMove}}" move-interval="{{50}}" bind:swipe="report"
+      bind:pan="countMove" bind:pinch="countMove" bind:rotate="countMove" bind:transform="countMove"
+      bind:panend="report" bind:pinchend="report" bind:rotateend="report" bind:transformend="report">
+      <view style="margin:40px auto;width:180px;text-align:center;line-height:112px;background:#cabefa">{{gestures[gesture]}}</view>
+    </ot-transform>
+  </block>
+</view>

@@ -1,0 +1,6 @@
+{
+  "navigationBarTitleText": "场景回放与性能统计",
+  "usingComponents": {
+    "ot-transform": "@one-touch/wechat/transform"
+  }
+}

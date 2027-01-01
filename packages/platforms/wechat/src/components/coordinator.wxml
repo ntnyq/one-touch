@@ -1,0 +1,11 @@
+<view class="ot-sheet" style="transform:translate({{axis === 'x' ? -offset : 0}}px,{{axis === 'y' ? -offset : 0}}px)">
+  <scroll-view class="ot-viewport" style="{{axis === 'x' ? 'width' : 'height'}}:{{size}}px"
+    scroll-x="{{axis === 'x'}}" scroll-y="{{axis === 'y'}}" scroll-top="{{axis === 'y' ? position : 0}}"
+    scroll-left="{{axis === 'x' ? position : 0}}" bindscroll="syncScroll">
+    <view class="ot-content"
+      catchtouchstart="start" catchtouchmove="move" catchtouchend="end" catchtouchcancel="interrupt"
+      style="{{axis === 'x' ? 'display:inline-block;white-space:nowrap' : ''}}">
+      <slot />
+    </view>
+  </scroll-view>
+</view>

@@ -1,0 +1,9 @@
+{
+  "navigationBarTitleText": "相册与底部抽屉",
+  "usingComponents": {
+    "ot-image-preview": "@one-touch/wechat/image-preview",
+    "ot-carousel": "@one-touch/wechat/carousel",
+    "ot-bottom-sheet": "@one-touch/wechat/bottom-sheet",
+    "ot-swipe-cell": "@one-touch/wechat/swipe-cell"
+  }
+}

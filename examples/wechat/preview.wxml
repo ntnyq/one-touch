@@ -1,0 +1,36 @@
+<view style="padding:16px;color:#19334b">
+  <view style="font-size:14px;margin:10px 0">双击放大或复位，双指缩放和旋转，单指拖动。</view>
+  <view style="height:300px;overflow:hidden;display:flex;align-items:center;background:#102237">
+    <ot-transform id="photo" style="display:block;width:100%;height:300px" fit="contain" auto-bounds="{{true}}" content-width="{{960}}" content-height="{{500}}" sync-state="{{true}}" render-mode="{{js ? 'js' : 'auto'}}"
+      max-scale="{{limit}}" min-scale="{{1}}" double-tap-scale="{{3}}" scale-rebound="{{0.3}}" snap-angles="{{[0,90,180,270]}}" snap-tolerance="{{5}}"
+      inertia="{{true}}" emit-move="{{true}}" move-interval="{{80}}"
+      bind:transform="inspect" bind:transformend="inspect" bind:settle="inspect">
+      <image src="/lake.svg" mode="aspectFit" style="display:block;width:100%;height:100%" />
+    </ot-transform>
+  </view>
+  <view style="font-size:13px;padding:12px 0;min-height:50px">{{status}}</view>
+  <view style="display:flex;flex-wrap:wrap;gap:8px">
+    <button size="mini" bindtap="zoom">缩放</button>
+    <button size="mini" bindtap="rotate">旋转 90°</button>
+    <button size="mini" bindtap="stop">停止</button>
+    <button size="mini" bindtap="cancel">取消</button>
+    <button size="mini" bindtap="reset">复位</button>
+    <button size="mini" bindtap="toggle">{{enabled ? '禁用' : '启用'}}</button>
+    <button size="mini" bindtap="resize">上限 {{limit}}×</button>
+    <button size="mini" bindtap="switchMode">{{js ? 'JS' : '自动渲染'}}</button>
+    <button size="mini" bindtap="inspect">读取状态</button>
+  </view>
+  <view style="margin:18px 0 8px">轮播 {{current+1}} / 3 · 双指放大后，拖至边缘继续横滑切换</view>
+  <view style="overflow:hidden">
+    <ot-gesture-group>
+      <ot-draggable gesture-id="carousel" axis="x" wait-for="{{['picture']}}" snap-x="{{[0]}}" spring-options="{{spring}}" bind:dragend="changePhoto">
+        <ot-transform wx:for="{{photos}}" wx:key="*this" style="display:{{index===current?'block':'none'}};height:180px"
+          gesture-id="{{index===current?'picture':''}}" disabled="{{index!==current}}" priority="{{2}}" handoff="{{true}}"
+          fit="cover" auto-bounds="{{true}}" content-width="{{960}}" content-height="{{500}}" min-scale="{{1}}" max-scale="{{4}}">
+          <image src="/{{item}}.svg" style="width:100%;height:100%;display:block" />
+        </ot-transform>
+      </ot-draggable>
+    </ot-gesture-group>
+  </view>
+  <navigator url="/trace" style="margin-top:20px;color:#00776b">轨迹与竞争决策 →</navigator>
+</view>

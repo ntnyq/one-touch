@@ -1,0 +1,8 @@
+{
+  "navigationBarTitleText": "原生手势组件",
+  "usingComponents": {
+    "ot-gesture": "@one-touch/wechat/gesture",
+    "ot-draggable": "@one-touch/wechat/draggable",
+    "ot-transform": "@one-touch/wechat/transform"
+  }
+}

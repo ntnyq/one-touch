@@ -1,6 +1,6 @@
 declare const WECHAT_BUILD_ID: string
 
-export function createSample() {
+export function createGestureSample() {
   return {
     startedAt: 0,
     surface: '',
@@ -21,7 +21,9 @@ export function createSample() {
   }
 }
 
-export function summarize(sample: ReturnType<typeof createSample>) {
+export function summarizeSample(
+  sample: ReturnType<typeof createGestureSample>,
+) {
   const { callbacks, ...counts } = sample
   // oxlint-disable-next-line unicorn/no-array-sort -- ES2018 WeChat runtime
   const sorted = [...callbacks].sort((a, b) => a - b)
@@ -36,18 +38,18 @@ export function summarize(sample: ReturnType<typeof createSample>) {
   }
 }
 
-type Sample = ReturnType<typeof createSample>
+type Sample = ReturnType<typeof createGestureSample>
 export interface SeriesState {
   collecting: boolean
   rounds: number
   hint: string
 }
 
-export function serialize(sample: Sample) {
+export function getDeviceMetadata() {
   const { platform, model, system } = wx.getDeviceInfo()
   const { SDKVersion, version } = wx.getAppBaseInfo()
 
-  return JSON.stringify({
+  return {
     build: WECHAT_BUILD_ID,
     platform,
     model,
@@ -55,11 +57,17 @@ export function serialize(sample: Sample) {
     SDKVersion,
     version,
     pixelRatio: wx.getWindowInfo().pixelRatio,
-    ...summarize(sample),
+  }
+}
+
+export function serializeDeviceSample(sample: Sample) {
+  return JSON.stringify({
+    ...getDeviceMetadata(),
+    ...summarizeSample(sample),
   })
 }
 
-function invalidReason(sample: Sample) {
+function getSampleError(sample: Sample) {
   if (
     sample.surface !== 'locked'
     || sample.scrollTop !== 0
@@ -68,10 +76,10 @@ function invalidReason(sample: Sample) {
     return '请回到列表顶部，在 B 区横拖'
   }
 
-  return invalidMotion(sample)
+  return getMotionError(sample)
 }
 
-function invalidMotion(sample: Sample) {
+function getMotionError(sample: Sample) {
   if (
     sample.start !== 1
     || sample.end !== 1
@@ -108,7 +116,7 @@ export class Series {
     this.progress = progress
   }
 
-  show(hint: string) {
+  reportProgress(hint: string) {
     this.progress({
       collecting: this.enabled,
       rounds: this.lines.length,
@@ -116,7 +124,7 @@ export class Series {
     })
   }
 
-  clear() {
+  clearRoundState() {
     if (this.timer !== undefined) {
       clearTimeout(this.timer)
       this.timer = undefined
@@ -126,33 +134,36 @@ export class Series {
     this.pending = undefined
   }
 
-  enable() {
+  enableSampling() {
     this.enabled = true
-    this.show('在 B 区单指左右拖动，看到提示后松手')
+    this.reportProgress('在 B 区单指左右拖动，看到提示后松手')
   }
 
-  begin() {
+  beginRound() {
     if (this.lines.length === 3 || this.pending) {
       return false
     }
 
     this.active = true
-    this.show('持续横拖 10 秒')
-    this.timer = setTimeout(() => this.show('已到 10 秒，请松手'), 10000)
+    this.reportProgress('持续横拖 10 秒')
+    this.timer = setTimeout(
+      () => this.reportProgress('已到 10 秒，请松手'),
+      10000,
+    )
 
     return true
   }
 
-  finish(sample: Sample) {
+  finishRound(sample: Sample) {
     if (!this.active) {
       return
     }
 
-    this.clear()
-    const reason = invalidReason(sample)
+    this.clearRoundState()
+    const reason = getSampleError(sample)
 
     if (reason) {
-      this.show(reason)
+      this.reportProgress(reason)
 
       return
     }
@@ -160,43 +171,43 @@ export class Series {
     this.pending = sample
 
     if (sample.callbacks.length !== sample.updates) {
-      this.show('等待本轮更新完成')
+      this.reportProgress('等待本轮更新完成')
       this.timer = setTimeout(() => {
-        this.clear()
-        this.show('更新超时，请重试本轮')
+        this.clearRoundState()
+        this.reportProgress('更新超时，请重试本轮')
       }, 3000)
     }
 
-    this.complete(sample)
+    this.saveRoundIfReady(sample)
   }
 
-  complete(sample: Sample) {
+  saveRoundIfReady(sample: Sample) {
     if (this.pending !== sample || sample.callbacks.length !== sample.updates) {
       return
     }
 
-    this.clear()
-    this.lines.push(serialize(sample))
-    this.show(
+    this.clearRoundState()
+    this.lines.push(serializeDeviceSample(sample))
+    this.reportProgress(
       this.lines.length === 3
         ? '采样完成，可导出三行 JSONL'
         : '本轮已保存，请在 B 区开始下一轮',
     )
   }
 
-  interrupt() {
+  interruptRound() {
     if (this.active || this.pending) {
-      this.clear()
-      this.show('本轮中断，请在 B 区重试')
+      this.clearRoundState()
+      this.reportProgress('本轮中断，请在 B 区重试')
     }
   }
 
-  exportLines() {
+  exportSeriesJsonl() {
     return this.lines.length === 3 ? this.lines.join('\n') : ''
   }
 
   dispose() {
-    this.clear()
+    this.clearRoundState()
     this.enabled = false
     this.lines.length = 0
   }

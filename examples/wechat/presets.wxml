@@ -1,0 +1,19 @@
+<view style="padding:20px;color:#183747">
+  <view style="font-size:22px;font-weight:bold;margin-bottom:14px">旅行相册 · {{current+1}} / {{images.length}}</view>
+  <ot-carousel style="display:block;height:190px" images="{{images}}" current="{{current}}" bind:change="change" />
+  <view style="margin:14px 0">左右滑动切换图片，打开预览后双击缩放或下滑关闭。</view>
+  <button bindtap="preview">预览图片</button>
+  <button wx:if="{{!sheet}}" bindtap="showSheet">打开收藏夹</button>
+  <ot-bottom-sheet wx:if="{{sheet && !showPhoto}}" snap-points="{{[140, 300, 440]}}" initial-index="{{1}}" close-on-swipe="{{true}}" bind:close="hideSheet">
+    <view style="padding:0 16px 12px">上下拖动调整高度，左滑条目删除收藏</view>
+    <ot-swipe-cell wx:for="{{favorites}}" wx:key="*this" right-width="{{84}}">
+      <view style="padding:18px;border-top:1px solid #dce6eb">{{item}}</view>
+      <view slot="right" data-name="{{item}}" bindtap="removeFavorite" style="background:#b93838;color:white;height:100%;display:flex;align-items:center;justify-content:center">删除</view>
+    </ot-swipe-cell>
+    <button wx:if="{{!favorites.length}}" bindtap="restore">恢复示例收藏</button>
+  </ot-bottom-sheet>
+  <view wx:if="{{showPhoto}}" style="position:fixed;inset:0;background:#111;color:white">
+    <ot-image-preview style="display:block;height:86vh" images="{{images}}" current="{{current}}" swipe-to-close="{{true}}" bind:change="change" bind:close="closePreview" />
+    <button bindtap="closePreview">关闭预览 · {{current+1}} / {{images.length}}</button>
+  </view>
+</view>

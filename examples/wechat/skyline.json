@@ -1,0 +1,12 @@
+{
+  "navigationBarTitleText": "Skyline 手势组件",
+  "renderer": "skyline",
+  "componentFramework": "glass-easel",
+  "navigationStyle": "custom",
+  "disableScroll": true,
+  "usingComponents": {
+    "ot-gesture": "@one-touch/wechat/gesture",
+    "ot-draggable": "@one-touch/wechat/draggable",
+    "ot-transform": "@one-touch/wechat/transform"
+  }
+}
