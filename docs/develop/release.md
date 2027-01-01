@@ -52,9 +52,27 @@ Record date, tester, baseline and candidate revisions, device and runtime, scena
 
 ## Device reports and release criteria
 
+### Automated replay on a physical device
+
+Choose manual input or automated replay independently for each platform. Keep the two formats separate on each platform. Simulator results do not qualify. Replay uses generated contacts in WeChat on a phone, real OS backgrounding and horizontal drags on both surfaces. Test vertical finger scrolling, physical refresh rate and memory separately. Identify any missing measurements.
+
+Follow the structure of `verification/wechat/ios/replay.json` in the repository. Record the device environment, both build IDs, per-round assertions and observed outcomes. After warmup, run BCCBBC and CBBCCB with B for baseline and C for candidate. Each round on the locked surface lasts about ten seconds with 600 moves at 60 Hz, about 2,000 px of travel and 598 completed updates. Report the median of six runs per build.
+
+Place the two result captures `forward.png` and `reverse.png` alongside `scroll.png`, `background.png`, `gestures.png`, `game.png` and `replay.json` in a staging directory. Check the build, platform, data and privacy of the captures before importing.
+
+```sh
+pnpm run device:collect ios replay /path/to/replay.json
+```
+
+Import validates the data, copies all six captures and creates a pending `review.json`. Keep `mode`, `sampleId`, `targetHz` and the evidence names. Record the automation tool or reviewer, date, renderer and all six outcomes. The input frequency is `targetHz`. Changing any sample or capture requires a fresh import and review. Both platforms must share a baseline build.
+
+### Manual input
+
 Follow the [collection and import procedure](compatibility.md#import-device-records). Importing the second series for a platform creates `review.json` under `verification/wechat/ios/` or `verification/wechat/android/`. Keep the generated `sampleId` and enter the reviewer alias `reviewer`, review date `date` (YYYY-MM-DD), rendering mode `renderer` and screen refresh rate `refreshHz`.
 
-Each successful three-run import prints the saved path and refreshes both reports. Open `.artifacts/wechat/report.md` to find missing files, the review path, six scenario statuses and performance deltas by platform. Record observations in the corresponding `review.json`, then refresh with `pnpm run device:report`. Replacing samples requires a new review. Imports leave the scenarios pending.
+### Check both platforms
+
+Each successful import prints the saved path and refreshes both reports. Open `.artifacts/wechat/report.md` to find missing files, the review path, six scenario statuses and performance deltas by platform. Record observations in the corresponding `review.json`, then refresh with `pnpm run device:report`. Replacing samples requires a new review. Imports leave the scenarios pending.
 
 Review all six entries in `scenarios` using `scroll`, `background`, `remount`, `replacement`, `game` and `performance`. Set each `status` to `pending`, `fail` or `pass`. Passing entries require an observed result in `observation` and a verifiable reference in `evidence`. Include baseline and candidate revisions, workload, frame rate, dropped frames, memory and findings in the performance review. Check resume, re-entry, listener cleanup and frame rate separately for the mini game.
 
@@ -65,9 +83,9 @@ pnpm run release:devices
 
 - `device:report` writes `report.md` and `report.json` under `.artifacts/wechat/`. Markdown summarizes environments, medians and deltas. JSON includes review details. Missing samples produce a pending report.
 - `release:devices` regenerates the report from the inputs and exits with a nonzero status for missing platforms, invalid samples, mismatched source or sample IDs, or any scenario without a pass. Reviewers check the evidence and performance changes.
-- Review `baseline.jsonl`, `candidate.jsonl` and `review.json` for each platform before committing. Include only device metadata and references approved for publication. Remove personal details, credentials and signed URLs. Keep recordings and profiler files separately.
-- Routine CI runs automated tests. Local `release:check` checks device results before versioning. The tag workflow rechecks the six committed files, writes a GitHub Actions summary and stops publication if verification fails.
+- Review each platform’s `review.json` and either the two manual JSONL files or the replay data and captures before committing. Include only device metadata and references approved for publication. Remove personal details, credentials and signed URLs. Keep recordings and profiler files separately.
+- Routine CI runs automated tests. Local `release:check` checks device results before versioning. The tag workflow rechecks both committed device records, writes a GitHub Actions summary and stops publication if verification fails.
 
-Both WeChat examples passed [simulator regression checks](compatibility.md). Physical device results are pending. After sign-off, run `pnpm run release` on the reviewed branch to check and bump all packages together. Pushing the matching `v<version>` tag starts the publication workflow. It verifies every manifest against the tag and reruns checks before publishing to npm. If a check fails, fix the candidate and rerun the checks before publishing.
+Both WeChat examples passed [simulator regression checks](compatibility.md). The WeChat replay results for iOS and Android are archived for build `ae8f71f`. After sign-off, run `pnpm run release` on the reviewed branch to check and bump all packages together. Pushing the matching `v<version>` tag starts the publication workflow. It verifies every manifest against the tag and reruns checks before publishing to npm. If a check fails, fix the candidate and rerun the checks before publishing.
 
 Unit tests execute generated Vitest files and compare shared TypeScript, UTS and WXS traces. Archive checks compare both platform files byte for byte. Browser tests exercise fractional scrolling, inspector settings, two WebGL objects, pinch, rotation and cancellation. Context recovery requires `WEBGL_lose_context`. Without WebGL the fallback message is checked.

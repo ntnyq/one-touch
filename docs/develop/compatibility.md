@@ -146,11 +146,11 @@ For a WebGL buffer with a bottom-left origin, use `matrix: [1, 0, 0, -1, 0, heig
 
 Use one physical device per OS and record results separately. Run `WECHAT_APP_ID='<mini program AppID>' pnpm run example:wechat` and import `examples/wechat/dist/miniprogram` in WeChat DevTools. Scan the preview code with an authorized account. Select 真机回归与性能采样 on the home page or open `/device`. Tap A once, then hold still for 2.5 seconds. Each counter should increase by one.
 
-| Environment             | Scroll conflicts      | OS backgrounding                    | Component removal and remount                                           | Performance                        |
-| ----------------------- | --------------------- | ----------------------------------- | ----------------------------------------------------------------------- | ---------------------------------- |
-| WeChat on iOS           | Pending               | Pending                             | Pending                                                                 | Awaiting samples                   |
-| WeChat on Android       | Pending               | Pending                             | Pending                                                                 | Awaiting samples                   |
-| WeChat simulator 3.18.3 | Both bindings checked | Hide callback tested in a mock host | Removed while pressed, one tap after remount increased the count by one | Offset and callback counts checked |
+| Environment             | Scroll conflicts                                          | OS backgrounding                    | Component removal and remount                                           | Performance                        |
+| ----------------------- | --------------------------------------------------------- | ----------------------------------- | ----------------------------------------------------------------------- | ---------------------------------- |
+| WeChat on iOS           | Horizontal replay passed, vertical gestures separate      | OS switch passed                    | Three remounts and two returns passed                                   | Six replays per build              |
+| WeChat on Android       | Horizontal replay and three system swipes per area passed | OS switch passed                    | Three remounts and two returns passed                                   | Six replays per build              |
+| WeChat simulator 3.18.3 | Both bindings checked                                     | Hide callback tested in a mock host | Removed while pressed, one tap after remount increased the count by one | Offset and callback counts checked |
 
 Return the list to the top, wait for scrolling to stop and select 清空采样 (reset) before each case. Page counters are cumulative. 查看数据 (snapshot) shows the current component sample. 复制记录 (copy) copies the current sample, device model, OS, WeChat version, SDK and pixel ratio to the clipboard. Save any required samples before removal.
 
@@ -239,7 +239,7 @@ TypeScript, native UTS and WXS measure the final coordinates before removing con
 
 ## Workspace verification after v0.0.1
 
-Chromium CDP touch input verifies vertical page movement, browser viewport zoom and horizontal actions. Chromium, Firefox and WebKit synthetic events verify rollback. Component tests cover React Strict Mode and Vue remounts. Taro and uni-app builds, simulator runs and physical host checks are tracked separately. The [npm release v0.0.1](https://www.npmjs.com/package/one-touch/v/0.0.1) predates these input and binding fixes. Use the workspace build for trials. WeChat device checks on iOS and Android are pending.
+Chromium CDP touch input verifies vertical page movement, browser viewport zoom and horizontal actions. Chromium, Firefox and WebKit synthetic events verify rollback. Component tests cover React Strict Mode and Vue remounts. Taro and uni-app builds, simulator runs and physical host checks are tracked separately. The [npm release v0.0.1](https://www.npmjs.com/package/one-touch/v/0.0.1) predates these input and binding fixes. Use the workspace build for trials. The WeChat replay results for iOS and Android are archived for build `ae8f71f`.
 
 ## CommonJS consumers {#commonjs}
 

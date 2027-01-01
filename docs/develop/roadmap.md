@@ -105,7 +105,7 @@ Stage 14 supports fractional scrolling and optional reverse handoff. Stage 15 co
 
 Allow 30 minutes per host. Record time to first swipe, native vertical scroll and cancel rollback, plus any source reading needed. For failures include package version, host, configuration, minimal input, expected and observed events and a redacted replay. Prioritize blockers shared by two projects. Review continued use across three trials before expanding examples.
 
-The [npm release v0.0.1](https://www.npmjs.com/package/one-touch/v/0.0.1) predates these input and binding fixes. Use the workspace build for trials. WeChat device checks on iOS and Android are pending.
+The [npm release v0.0.1](https://www.npmjs.com/package/one-touch/v/0.0.1) predates these input and binding fixes. Use the workspace build for trials. The WeChat replay results for iOS and Android are archived for build `ae8f71f`.
 
 ## Image preview cancellation experiment
 

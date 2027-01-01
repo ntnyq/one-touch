@@ -128,12 +128,18 @@ export function compareRunMetrics(
   }
 
   const results = keys.map(metric => {
-    const getMetricMedian = (runs: typeof baseline) =>
-      Number(
-        runs.samples
-          .map(row => Number(row[metric]))
-          .toSorted((a, b) => a - b)[1],
+    const getMetricMedian = (runs: typeof baseline) => {
+      const values = runs.samples
+        .map(row => Number(row[metric]))
+        .toSorted((a, b) => a - b)
+      const middle = Math.floor(values.length / 2)
+
+      return (
+        (Number(values[middle])
+          + Number(values[Math.floor((values.length - 1) / 2)]))
+        / 2
       )
+    }
     const from = getMetricMedian(baseline)
     const to = getMetricMedian(candidate)
 

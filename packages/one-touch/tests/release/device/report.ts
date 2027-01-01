@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { assertRecord, readJsonRecord } from '../../../../../scripts/json.ts'
 import { DEVICE_PLATFORM } from './constants.ts'
 import {
@@ -9,6 +9,12 @@ import {
   parseDeviceSample,
   parseDeviceRuns,
 } from './device.ts'
+import {
+  compareReplay,
+  REPLAY_CAPTURES,
+  REPLAY_EVIDENCE,
+  REPLAY_FILE,
+} from './replay.ts'
 
 /**
  * Sample sets compared for a release.
@@ -55,13 +61,13 @@ const REPORT_FILES = {
    */
   candidate: 'candidate.jsonl',
   /**
-   * Manual review tied to the sample pair.
+   * Review tied to the sample pair.
    */
   review: 'review.json',
 } as const
 
 /**
- * Manual scenarios required for each device review.
+ * Scenarios required for each device review.
  */
 const REVIEW_SCENARIOS = [
   'scroll',
@@ -167,8 +173,13 @@ export function collectSamplesFromCli(
     (args.length === 2 || args.length === 3)
       && stage !== undefined
       && file !== undefined,
-    'Usage: pnpm run device:collect [ios|android] baseline|candidate file.jsonl|-',
+    'Usage: pnpm run device:collect [ios|android] baseline|candidate file.jsonl|- or replay replay.json',
   )
+
+  if (stage === 'replay') {
+    return collectReplay(root, file, explicit, build)
+  }
+
   const text = readFileSync(file === '-' ? 0 : file, 'utf8').trim()
   const platform =
     explicit ?? parseDeviceSample(text.split('\n')[0] ?? '')['platform']
@@ -213,6 +224,11 @@ export function collectDeviceSamples(
     stage === DEVICE_STAGE.candidate ? build : undefined,
   )
   const dir = join(root, platform)
+
+  assert.ok(
+    !existsSync(join(dir, REPLAY_FILE)),
+    'Archive the existing replay first',
+  )
   const other =
     stage === DEVICE_STAGE.baseline
       ? REPORT_FILES.candidate
@@ -246,32 +262,100 @@ export function collectDeviceSamples(
   })
 
   if (pair) {
-    const review = {
-      sampleId: pair.sampleId,
-      reviewer: '',
-      date: '',
-      renderer: '',
-      refreshHz: 0,
-      scenarios: Object.fromEntries(
-        REVIEW_SCENARIOS.map(name => [
-          name,
-          {
-            status: CHECK_STATUS.pending,
-            observation: '',
-            evidence: '',
-          },
-        ]),
-      ),
-    }
+    writeReview(dir, pair.sampleId, 'manual')
+  }
+}
 
-    writeFileSync(
-      join(dir, REPORT_FILES.review),
-      `${JSON.stringify(review, null, 2)}\n`,
-      {
-        flag: 'wx',
-      },
+/**
+ * Create an unsigned review without overwriting prior decisions.
+ * @param dir - Platform directory.
+ * @param sampleId - Identity of all inputs covered by this review.
+ * @param mode - Physical input or programmatic device replay.
+ */
+function writeReview(dir: string, sampleId: string, mode: 'manual' | 'replay') {
+  const review = {
+    sampleId,
+    mode,
+    reviewer: '',
+    date: '',
+    renderer: '',
+    ...(mode === 'replay'
+      ? {
+          targetHz: 60,
+        }
+      : {
+          refreshHz: 0,
+        }),
+    scenarios: Object.fromEntries(
+      REVIEW_SCENARIOS.map(name => [
+        name,
+        {
+          status: CHECK_STATUS.pending,
+          observation: '',
+          evidence: mode === 'replay' ? REPLAY_EVIDENCE[name] : '',
+        },
+      ]),
+    ),
+  }
+
+  writeFileSync(
+    join(dir, REPORT_FILES.review),
+    `${JSON.stringify(review, null, 2)}\n`,
+    {
+      flag: 'wx',
+    },
+  )
+}
+
+/**
+ * Validate the entire replay before writing any archive files.
+ * @param root - Verification directory.
+ * @param file - Path to replay.json and sibling captures.
+ * @param explicit - Optional platform specified by the operator.
+ * @param build - Expected source fingerprint.
+ * @returns Archived replay path.
+ */
+function collectReplay(
+  root: string,
+  file: string,
+  explicit: string | undefined,
+  build: string,
+) {
+  const source = dirname(file)
+
+  assert.equal(join(source, REPLAY_FILE), join(file), 'Expected replay.json')
+  const environment = readJsonRecord(file)['environment']
+
+  assertRecord(environment)
+  const platform = explicit ?? environment['platform']
+
+  assert.ok(
+    platform === DEVICE_PLATFORM.ios || platform === DEVICE_PLATFORM.android,
+  )
+  const dir = join(root, platform)
+  const comparison = compareReplay(source, platform, build)
+  const files = [REPLAY_FILE, ...REPLAY_CAPTURES]
+
+  for (const name of [...files, ...Object.values(REPORT_FILES)]) {
+    assert.ok(
+      !existsSync(join(dir, name)),
+      'Archive existing device files first',
     )
   }
+
+  mkdirSync(dir, {
+    recursive: true,
+  })
+
+  for (const name of files) {
+    writeFileSync(join(dir, name), readFileSync(join(source, name)), {
+      flag: 'wx',
+    })
+  }
+
+  writeReview(dir, comparison.sampleId, 'replay')
+
+  return join(dir, REPLAY_FILE)
 }
 
 export function getReviewScenarios(review: Record<string, unknown>) {
@@ -302,6 +386,10 @@ function evaluateReviewScenarios(
       failed.push(name)
     } else {
       assert.equal(item['status'], CHECK_STATUS.pass, name)
+
+      if (review['mode'] === 'replay') {
+        assert.equal(item['evidence'], REPLAY_EVIDENCE[name], name)
+      }
 
       for (const field of ['observation', 'evidence']) {
         const value: unknown = item[field]
@@ -334,12 +422,15 @@ function evaluateReviewScenarios(
     assert.ok(typeof value === 'string' && value.trim().length > 0, key)
   }
 
-  const hz = review['refreshHz']
+  const field = review['mode'] === 'replay' ? 'targetHz' : 'refreshHz'
+  const hz = review[field]
 
-  assert.ok(
-    typeof hz === 'number' && Number.isFinite(hz) && hz > 0,
-    'refreshHz',
-  )
+  assert.ok(typeof hz === 'number' && Number.isFinite(hz) && hz > 0, field)
+
+  if (field === 'targetHz') {
+    assert.equal(hz, 60, 'Expected 60 Hz replay')
+  }
+
   const date = review['date']
 
   assert.ok(
@@ -359,31 +450,36 @@ function evaluateReviewScenarios(
 
 function inspectDeviceResults(root: string, platform: string, build: string) {
   const dir = join(root, platform)
-  const missing = Object.values(REPORT_FILES).filter(
-    file => !existsSync(join(dir, file)),
-  )
+  const replay = existsSync(join(dir, REPLAY_FILE))
+  const manual = [REPORT_FILES.baseline, REPORT_FILES.candidate]
+  const missing = manual.filter(file => !existsSync(join(dir, file)))
+  const hasReview = existsSync(join(dir, REPORT_FILES.review))
   let comparison: ReturnType<typeof compareSampleSeries> | undefined
 
   try {
-    if (
-      missing.includes(REPORT_FILES.baseline)
-      || missing.includes(REPORT_FILES.candidate)
-    ) {
+    if (replay) {
+      assert.equal(
+        missing.length,
+        manual.length,
+        'Mixed manual and replay inputs',
+      )
+      comparison = compareReplay(dir, platform, build)
+    } else if (missing.length) {
       return {
         platform,
         status: CHECK_STATUS.pending,
-        reason: `Missing ${missing.join(', ')}`,
+        reason: `Missing ${[...missing, ...(hasReview ? [] : [REPORT_FILES.review])].join(', ')} or replay.json with captures and review`,
       }
+    } else {
+      comparison = compareSampleSeries(
+        readSampleLog(dir, REPORT_FILES.baseline),
+        readSampleLog(dir, REPORT_FILES.candidate),
+        platform,
+        build,
+      )
     }
 
-    comparison = compareSampleSeries(
-      readSampleLog(dir, REPORT_FILES.baseline),
-      readSampleLog(dir, REPORT_FILES.candidate),
-      platform,
-      build,
-    )
-
-    if (missing.length > 0) {
+    if (!hasReview) {
       return {
         platform,
         comparison,
@@ -395,6 +491,12 @@ function inspectDeviceResults(root: string, platform: string, build: string) {
     const review = readJsonRecord(
       join(dir, REPORT_FILES.review),
       'Expected a device sample',
+    )
+
+    assert.equal(
+      review['mode'] ?? 'manual',
+      replay ? 'replay' : 'manual',
+      'Unexpected input mode',
     )
 
     return {
@@ -443,6 +545,10 @@ export function generateDeviceReport(root: string, build: string) {
       const cases = getReviewScenarios(device.review)
 
       lines.push(
+        device.review['mode'] === 'replay'
+          ? 'Physical device · automated replay · 6 runs per build'
+          : 'Physical device · manual input · 3 runs per build',
+        '',
         `Review file \`verification/wechat/${device.platform}/${REPORT_FILES.review}\``,
         '',
         '| Scenario | Status |',

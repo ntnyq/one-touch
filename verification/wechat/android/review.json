@@ -1,0 +1,40 @@
+{
+  "sampleId": "8a9d6794090b616a053def8e524d572485b277ee6c1657502470b2ccb85bf18d",
+  "mode": "replay",
+  "reviewer": "Codex (automated review)",
+  "date": "2027-01-01",
+  "renderer": "webview",
+  "targetHz": 60,
+  "scenarios": {
+    "scroll": {
+      "status": "pass",
+      "observation": "A、B 两区各回放 30 次水平移动，位移 120 px，完成 29 次更新，无滚动、误点击或长按。另用 ADB 在两区各上滑三次，A 区均滚动，B 区均拦截。",
+      "evidence": "scroll.png"
+    },
+    "background": {
+      "status": "pass",
+      "observation": "按下 683 ms 后实际切换应用，后台停留 5301 ms。隐藏 1 次，取消 0 次，恢复后无长按，点击计数从 0 增至 1。",
+      "evidence": "background.png"
+    },
+    "remount": {
+      "status": "pass",
+      "observation": "按住卸载后重挂载 3 轮，页面返回 2 轮。9 项回放全部通过，累计点击 6 次、长按 1 次。",
+      "evidence": "gestures.png"
+    },
+    "replacement": {
+      "status": "pass",
+      "observation": "两轮双指替换均保持缩放 1.20，继续移动后增至 1.44。",
+      "evidence": "gestures.png"
+    },
+    "game": {
+      "status": "pass",
+      "observation": "实际隐藏、恢复各一次，恢复后点击增加 1 次。绑定释放 3 轮，旧回调和残留监听器均为 0。607 次平移回调，60.7 fps，超过 25 ms 的间隔为 0。",
+      "evidence": "game.png"
+    },
+    "performance": {
+      "status": "pass",
+      "observation": "两版各 6 轮，每轮完成 598 次更新，每秒 60 次。基线和候选处理耗时中位数分别为 787.5 和 738.5 ms，候选降低 6.22%。回调 P95 中位数从 5.5 降至 5 ms。",
+      "evidence": "forward.png, reverse.png"
+    }
+  }
+}

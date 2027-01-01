@@ -119,7 +119,7 @@ P2 已提供[鸿蒙 ArkUI、Phaser 和 Cocos Creator 适配示例](compatibility
 
 每个宿主安排 30 分钟。分别记录首次横滑、原生纵滚、取消回滚的耗时，以及是否需要阅读源码。失败样本附版本、宿主、配置、最短输入、预期与实际事件及脱敏回放。优先处理两个独立项目共有的阻碍。三个项目中至少两个完成接入并持续使用后，再按反馈扩展示例。
 
-[npm 已发布 v0.0.1](https://www.npmjs.com/package/one-touch/v/0.0.1)。本次输入校验与绑定修复请使用工作区构建产物试用。微信 iOS 和 Android 真机验收待完成。
+[npm 已发布 v0.0.1](https://www.npmjs.com/package/one-touch/v/0.0.1)。本次输入校验与绑定修复请使用工作区构建产物试用。微信 iOS 和 Android 真机自动回放均已通过，归档对应构建 `ae8f71f`。
 
 ## 图片预览取消接续实验
 

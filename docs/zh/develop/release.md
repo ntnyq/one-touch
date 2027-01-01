@@ -52,9 +52,27 @@ pnpm run release:check
 
 ## 真机报告与发布条件
 
+### 真机自动回放
+
+iOS 和 Android 分别选择手工采样或真机自动回放。同一平台只使用一种方式。模拟器记录不能用于真机验收。自动回放使用真机微信、程序触点和实际系统切换，检查两区横拖与滚动偏移。手指纵向滚动冲突、物理刷新率和内存需另测。未采集的指标明确标注。
+
+按仓库 `verification/wechat/ios/replay.json` 的结构准备当前平台的实测数据。记录设备环境、两版构建标识、逐轮断言和各场景实测值。B 为基线，C 为候选。预热后按 BCCBBC 和 CBBCCB 各跑一组。每轮约 10 秒，B 区每秒输入 60 次，共移动 600 次、约 2,000 px，完成 598 次更新。每版取六轮中位数。
+
+将两组结果截图 `forward.png`、`reverse.png`，以及 `scroll.png`、`background.png`、`gestures.png`、`game.png` 和 `replay.json` 放在同一个临时目录。核查截图中的构建号、平台、数据和隐私信息后导入。
+
+```sh
+pnpm run device:collect ios replay /path/to/replay.json
+```
+
+导入命令校验数据，复制六张截图，生成待复核的 `review.json`。保留 `mode`、`sampleId`、`targetHz` 和证据文件名，填写复核身份、日期、渲染模式和六项结果。复核身份需注明自动化工具或实际复核人。`targetHz` 是输入频率。替换截图或数据后必须重新导入并复核。两端使用同一个基线构建。
+
+### 手工采样
+
 按[采集与导入步骤](compatibility.md#导入真机记录)准备两端数据。每个平台导入第二组样本后，命令在 `verification/wechat/ios/` 或 `verification/wechat/android/` 生成 `review.json`。保留自动生成的 `sampleId`，填写复核人代号 `reviewer`、日期 `date`（YYYY-MM-DD）、渲染模式 `renderer` 和屏幕刷新率 `refreshHz`。
 
-每次成功导入一组三轮数据后，终端会显示保存路径并更新两端报告。打开 `.artifacts/wechat/report.md`，按平台查看缺少的文件、复核文件路径、六项场景状态和性能差值。在对应的 `review.json` 中填写实测结果，执行 `pnpm run device:report` 刷新。更换样本须重新复核，导入不会自动将场景标为通过。
+### 检查两端结果
+
+每次成功导入后，终端会显示保存路径并更新两端报告。打开 `.artifacts/wechat/report.md`，按平台查看缺少的文件、复核文件路径、六项场景状态和性能差值。在对应的 `review.json` 中填写实测结果，执行 `pnpm run device:report` 刷新。更换样本须重新复核，导入不会自动将场景标为通过。
 
 逐项填写 `scenarios` 下的滚动 `scroll`、切后台 `background`、卸载重挂载 `remount`、双指换指 `replacement`、小游戏 `game` 和性能 `performance`。每项使用 `status` 标记 `pending`、`fail` 或 `pass`。通过时须填写实测现象 `observation` 和可复核的证据位置 `evidence`。性能项记录基线与候选提交号、负载、帧率、掉帧、内存和差异结论。小游戏单独验证后台恢复、重新进入、监听器清理和帧率。
 
@@ -65,9 +83,9 @@ pnpm run release:devices
 
 - `device:report` 在 `.artifacts/wechat/` 写入 `report.md` 与 `report.json`。前者汇总环境、各指标中位数和差值，后者包含复核详情。缺少样本时仍生成待测报告。
 - `release:devices` 从样本重新生成报告。缺少任一平台、样本无效、源码或样本标识不匹配、场景未全部通过时返回非零退出码。复核人负责检查证据和性能变化。
-- 提交前检查每个平台的 `baseline.jsonl`、`candidate.jsonl` 和 `review.json`。仅提交允许公开的设备信息和证据引用，移除个人信息、密钥和带鉴权参数的链接。原始录屏和性能文件单独保管。
-- 日常 CI 运行自动化测试。本地 `release:check` 在升级版本前检查真机记录。标签工作流从已提交的六份文件重新检查，将摘要写入 GitHub Actions，检查失败时停止发布。
+- 提交前检查每个平台的 `review.json`，以及手工采样的两份 JSONL 或自动回放的数据和截图。仅提交允许公开的设备信息和证据引用，移除个人信息、密钥和带鉴权参数的链接。原始录屏和性能文件单独保管。
+- 日常 CI 运行自动化测试。本地 `release:check` 在升级版本前检查真机记录。标签工作流从已提交的两端验收记录重新检查，将摘要写入 GitHub Actions，检查失败时停止发布。
 
-微信小程序与小游戏已通过[模拟器回归](compatibility.md)，真机结果待补充。验收通过后，在已审核的分支执行 `pnpm run release`，检查并统一升级各包版本。推送对应的 `v<版本号>` 标签后，发布工作流核对各包版本与标签，重新执行检查，通过后发布到 npm。若检查失败，修复候选版本并重新验证。
+微信小程序与小游戏已通过[模拟器回归](compatibility.md)，构建 `ae8f71f` 已归档 iOS 和 Android 真机自动回放结果。当前构建通过验收后，在已审核的分支执行 `pnpm run release`，检查并统一升级各包版本。推送对应的 `v<版本号>` 标签后，发布工作流核对各包版本与标签，重新执行检查，通过后发布到 npm。若检查失败，修复候选版本并重新验证。
 
 单元测试执行生成的 Vitest 文件，并用相同轨迹对比 TypeScript、UTS 和 WXS。发布包检查逐字节核对两个平台文件。浏览器测试覆盖小数滚动、调试器配置、两个 WebGL 对象、缩放、旋转和取消。上下文恢复测试依赖 `WEBGL_lose_context` 扩展。缺少 WebGL 时检查降级提示。

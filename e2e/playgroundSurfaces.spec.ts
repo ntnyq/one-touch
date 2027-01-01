@@ -61,7 +61,11 @@ test('preserves pen axes when seeking and restores the previous stroke on cancel
       name: 'Play sample',
     })
     .click()
-  await stage.getByRole('slider').press('Home')
+  const slider = stage.getByRole('slider')
+
+  await expect(slider).not.toHaveValue('0')
+  await slider.press('Home')
+  await expect(slider).toHaveValue('0')
   await expect(meters.nth(3)).toHaveText('0')
 })
 

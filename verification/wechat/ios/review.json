@@ -1,0 +1,40 @@
+{
+  "sampleId": "0470389f9a53506991adacea0f95ac160948b5b8faf835cfb4a630fa388a3588",
+  "mode": "replay",
+  "reviewer": "Codex (automated review)",
+  "date": "2027-01-01",
+  "renderer": "webview",
+  "targetHz": 60,
+  "scenarios": {
+    "scroll": {
+      "status": "pass",
+      "observation": "当前构建的 A、B 区各回放 30 次水平移动，位移 120 px，各完成 29 次更新，最大滚动和顶部变化均为 0，无点击或长按。发布包另检验 bind 与 catch 绑定。本轮未复测手指纵向滚动。",
+      "evidence": "scroll.png"
+    },
+    "background": {
+      "status": "pass",
+      "observation": "触点按下 1407 ms 后实际切换应用，微信在后台停留 3443 ms。组件隐藏 1 次，取消 0 次，恢复后无长按和误点击，再次短按仅触发 1 次点击。",
+      "evidence": "background.png"
+    },
+    "remount": {
+      "status": "pass",
+      "observation": "按住后卸载、重挂并点击，共 3 轮。页面离开并恢复 2 轮。短按、长按和恢复回归共 9 项通过，累计点击 6 次，长按 1 次。",
+      "evidence": "gestures.png"
+    },
+    "replacement": {
+      "status": "pass",
+      "observation": "两次双指回放均在替换触点时保持缩放 1.20，继续移动后变为 1.44。",
+      "evidence": "gestures.png"
+    },
+    "game": {
+      "status": "pass",
+      "observation": "真实切换应用后隐藏和显示各 1 次，恢复后单击增加 1 次。3 轮绑定与释放后旧回调和残留监听器均为 0。10 秒内平移回调 600 次，60.0 fps，超过 25 ms 的帧间隔 1 次。",
+      "evidence": "game.png"
+    },
+    "performance": {
+      "status": "pass",
+      "observation": "同机以每秒 60 次输入 600 次移动，按两种顺序交替，每版 6 轮。0.0.1 与 ae8f71f 的累计处理耗时中位数为 751 与 759.5 ms，差 1.13%。回调 P95 中位数由 4 降至 3 ms，每轮 598 次更新全部完成。接受本次差异。未采集内存和屏幕物理刷新率。",
+      "evidence": "forward.png, reverse.png"
+    }
+  }
+}
