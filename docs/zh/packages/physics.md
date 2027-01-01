@@ -2,12 +2,14 @@
 
 限制拖动范围、计算越界阻力、吸附到最近的目标，或在松手后计算惯性与回弹。此包无运行时依赖。二维运动可对两个轴分别采样。
 
+使用 Worklets 插件编译后，可在 UI 线程调用 `clamp`、`rubberband` 和 `snap`。 [React Native Reanimated](react-native-reanimated.md)
+
 ## 导出
 
 以下成员可从 `@one-touch/physics` 或 `one-touch/physics` 导入。
 
-- **函数** `clamp`、`createViewport`、`rubberband`、`snap`、`createDecay`、`createSpring`
-- **类型** `DecayOptions`、`SpringOptions`、`MotionState`
+- **函数** [`clamp`](../api/viewport.md#clamp)、[`createTransformMapper`](../api/viewport.md#create-transform-mapper)、[`createViewport`](../api/viewport.md#create-viewport)、[`rubberband`](../api/viewport.md#rubberband)、[`snap`](../api/viewport.md#snap)、[`createDecay`](../api/physics.md#create-decay)、[`createSpring`](../api/spring.md#create-spring)、[`createInertia`](../api/physics.md#create-inertia)、[`getDecayTarget`](../api/physics.md#get-decay-target)、[`createTween`](../api/spring.md#create-tween)、[`createSpring2D`](../api/spring.md#create-spring2-d)、[`createSnap`](../api/viewport.md#create-snap)、[`createFriction`](../api/physics.md#create-friction)、[`createBounce`](../api/physics.md#create-bounce)、[`createFollow`](../api/spring.md#create-follow)
+- **类型** [`DecayOptions`](../api/physics.md#decay-options)、[`SpringOptions`](../api/spring.md#spring-options)、[`MotionState`](../api/physics.md#motion-state)、[`TransformMappingOptions`](../api/viewport.md#transform-mapping-options)、[`InertiaOptions`](../api/physics.md#inertia-options)、[`TweenOptions`](../api/spring.md#tween-options)、[`Spring2DOptions`](../api/spring.md#spring2-d-options)、[`MotionVector`](../api/spring.md#motion-vector)、[`SnapOptions`](../api/viewport.md#snap-options)、[`BounceOptions`](../api/physics.md#bounce-options)
 
 ## API
 
@@ -89,6 +91,75 @@ export function release(
 
 调用 `createViewport(size, maxScale)`，由 size 函数返回适配后的宽高（像素）。缩放范围为 1 到 maxScale。`getState()` 返回 { x, y, scale }，取消或布局变化后用 `restore` 恢复并约束位置。
 
-`zoom(scale, pivot?, delta?)` 接受绝对倍率、相对视口中心的焦点和中心移动增量，后两项默认为零向量。`pan(delta, extent?)` 默认限制平移范围，传入正数可设置越界阻力范围。`release(velocity, points?)` 接受带方向的速度（像素/毫秒）和可选的 x、y 吸附点数组。越界时回弹到边界，范围内按惯性终点选择吸附点。传入松手后的累计毫秒数采样，直到 isDone 为真。再次触摸和卸载时调用 `interrupt()`，旧采样函数随即失效。
+`zoom(scale, options?)` 先应用像素位移 `options.delta`，再围绕焦点 `options.pivot` 缩放。焦点用相对视口中心的像素偏移表示。位移默认为零，焦点默认为视口中心。绝对倍率限制在 1 到 `maxScale` 之间，缩放后按内容边界限制平移范围。`pan(delta, extent?)` 默认限制平移范围，传入正数可设置越界阻力范围。`release(velocity, points?)` 接受带方向的速度（像素/毫秒）和可选的 x、y 吸附点数组。越界时回弹到边界，范围内按惯性终点选择吸附点。传入松手后的累计毫秒数采样，直到 isDone 为真。再次触摸和卸载时调用 `interrupt()`，旧采样函数随即失效。
 
 回弹期间再次按下时调用 `interrupt()`，随后用相同的弹性范围调用 `pan(delta, extent)`。零位移保留动画最后显示的位置，旧动画采样不会覆盖新拖动。
+
+## 缩放、旋转与吸附
+
+`createTransformMapper(options?)` 接受 `TransformMappingOptions`。将 `onTransform` 的累计数据传入返回的函数，得到用于渲染的 `scale`、`rotation` 和 `origin`，原始事件与矩阵保持不变。
+
+- 缩放结果为 `scale ** scaleSensitivity`，旋转结果为 `rotation * rotationSensitivity`。两种灵敏度均为有限非负数，默认 1。设为 0 分别固定倍率为 1、角度为 0。
+- `snapAngles` 默认为空数组。按最短角距离吸附，每 360 度重复，保留累计圈数。等距时优先使用数组中靠前的角度。`snapTolerance` 默认 5 度，范围为 0 到 180 度，包含边界。
+- `origin` 默认跟随当前触点中心，可传入固定的 `{ x, y }`。调用 `view.zoom(scale, { pivot, delta })` 前将坐标转换为相对内容中心的偏移。围绕视口中心缩放时可直接调用 `view.zoom(scale, { delta })`。
+
+```ts
+import { createTransformMapper } from '@one-touch/physics'
+
+const map = createTransformMapper({
+  scaleSensitivity: 0.5,
+  snapAngles: [0, 90, 180, 270],
+})
+const display = map({ scale: 4, rotation: 448, center: { x: 20, y: 10 } })
+console.log(display.scale, display.rotation) // 2, 450
+```
+
+## 预测停止位置与采样
+
+`getDecayTarget(from, velocity, options?: DecayOptions)` 预测 `createDecay` 的停止位置。速度单位为坐标单位每毫秒。默认衰减率 `friction` 为每毫秒 0.005，停止速度 `restSpeed` 为每毫秒 0.01 个坐标单位。初始速率小于或等于停止速度时返回 `from`。
+
+`createInertia(from, velocity, options?: InertiaOptions)` 接受相同的衰减参数，还可分别设置有限的下界 `min` 和上界 `max`。松手时已经越界，位置会回弹到越过的边界。否则，若提供非空的 `snapPoints`，先选择距预测位置最近的吸附点，等距时取首个，再将目标限制在边界内。未配置吸附且预测位置在范围内时沿用自由衰减。传入自松手起经过的毫秒数进行采样，直到 `isDone` 为 true。
+
+```ts
+import { createInertia, getDecayTarget } from 'one-touch/physics'
+
+const sample = createInertia(120, 1.2, {
+  min: 0,
+  max: 600,
+  snapPoints: [0, 200, 400, 600],
+})
+console.log(getDecayTarget(120, 1.2)) // 358
+console.log(sample(2000)) // { value: 400, velocity: 0, isDone: true }
+```
+
+## 补间与二维弹簧
+
+两个采样器均接收从开始时刻算起的毫秒数，时间须为非负有限数。可按任意顺序采样。
+
+`createTween(from, to, options: TweenOptions)` 返回输出 `MotionState` 的采样器。必填的 `duration` 为非负有限毫秒数，零表示立即完成。默认线性插值。自定义缓动函数 `easing(t)` 应为纯函数，将 0 到 1 的进度映射为有限比例，并保持两个端点。自定义缓动的速度通过数值求导估算。到达或超过时长时返回精确目标值，速度为零。
+
+`createSpring2D(from, to, options?: Spring2DOptions)` 接收 `MotionVector` 起止坐标。初速度 `velocity` 的单位为输入单位每毫秒，默认两轴均为零。两轴共用 `createSpring` 的频率和停止阈值。返回的位置 `value` 和速度 `velocity` 均为向量，两轴都停止后 `isDone` 才为真。
+
+```ts
+import { createTween, createSpring2D } from '@one-touch/physics'
+
+const fade = createTween(0, 1, { duration: 200, easing: t => t * t })
+console.log(fade(100).value) // 0.25
+const spring = createSpring2D({ x: 0, y: 10 }, { x: 20, y: 30 })
+console.log(spring(2000).value) // { x: 20, y: 30 }
+```
+
+## 松手运动与跟随
+
+- `createSnap(points, options?)(position, velocity)` 复制非空目标列表。静止或速率低于 `SnapOptions.threshold`（默认 0.5 单位/毫秒）时选最近点。达到阈值时按 `projection`（默认 100 毫秒）预测位置，在运动方向前方选择最接近预测位置的点。前方没有目标时选择最近端点，等距时取列表中的首个目标。
+- `createFriction(from, velocity, deceleration)` 使用恒定正减速度（单位/毫秒²）直到静止。`createBounce(from, velocity, options)` 从 `BounceOptions.min` 与 `max` 之间出发，两端点须不同。碰撞后保留 `restitution` 比例的速率（0 至 1，默认 0.5），降至 `restSpeed`（默认 0.01 单位/毫秒）或以下时停止。两个采样器都接收松手以来的累计毫秒数并返回 `MotionState`。
+- `createFollow(from, halfLife)` 为每个轴保留独立状态。每次传入当前目标与**相邻帧间隔**（毫秒）。目标固定时，每经过一个正半衰期，距离缩短一半。
+
+```ts
+import { createFollow, createSnap } from '@one-touch/physics'
+
+const target = createSnap([0, 100, 200])(10, 0.5)
+const follow = createFollow(0, 50)
+follow(target, 50) // 50
+follow(target, 50) // 75
+```

@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 import { createViewport } from '../src/index.ts'
 
-function setup() {
+function createTestViewport() {
   return createViewport(
     () => ({
       width: 200,
@@ -11,24 +11,68 @@ function setup() {
   )
 }
 
+it('defaults the pivot and delta independently at the maximum scale', () => {
+  const pivot = {
+    x: 20,
+    y: 10,
+  }
+  const delta = {
+    x: 5,
+    y: -3,
+  }
+
+  expect(createTestViewport().zoom(5)).toStrictEqual({
+    scale: 4,
+    x: 0,
+    y: 0,
+  })
+  expect(
+    createTestViewport().zoom(5, {
+      pivot,
+    }),
+  ).toStrictEqual({
+    scale: 4,
+    x: -60,
+    y: -30,
+  })
+  expect(
+    createTestViewport().zoom(5, {
+      delta,
+    }),
+  ).toStrictEqual({
+    scale: 4,
+    x: 20,
+    y: -12,
+  })
+  expect(
+    createTestViewport().zoom(5, {
+      pivot,
+      delta,
+    }),
+  ).toStrictEqual({
+    scale: 4,
+    x: -40,
+    y: -42,
+  })
+})
+
 it('projects a moving focus and clamps both dimensions', () => {
-  const v = setup()
+  const v = createTestViewport()
 
   expect(
-    v.zoom(
-      2,
-      {
+    v.zoom(2, {
+      pivot: {
         x: 20,
         y: 10,
       },
-      {
+      delta: {
         x: 5,
-        y: 0,
+        y: -3,
       },
-    ),
+    }),
   ).toStrictEqual({
     x: -10,
-    y: -10,
+    y: -16,
     scale: 2,
   })
   expect(
@@ -50,10 +94,10 @@ it('projects a moving focus and clamps both dimensions', () => {
 })
 
 it('projects velocity before snapping, and interrupts stale frames on retouch', () => {
-  const v = setup()
+  const v = createTestViewport()
 
   v.zoom(2)
-  const release = () =>
+  const releaseViewport = () =>
     v.release(
       {
         x: 0.4,
@@ -63,7 +107,7 @@ it('projects velocity before snapping, and interrupts stale frames on retouch', 
         x: [0, 90],
       },
     )
-  const stale = release()
+  const stale = releaseViewport()
   const { view } = stale(16)
 
   expect(view.x).toBeGreaterThan(0)
@@ -72,7 +116,7 @@ it('projects velocity before snapping, and interrupts stale frames on retouch', 
     view,
     isDone: true,
   })
-  expect(release()(2000)).toStrictEqual({
+  expect(releaseViewport()(2000)).toStrictEqual({
     view: {
       x: 90,
       y: -50,
@@ -83,7 +127,7 @@ it('projects velocity before snapping, and interrupts stale frames on retouch', 
 })
 
 it('rebounds from elastic overscroll and decays on the free axis', () => {
-  const v = setup()
+  const v = createTestViewport()
 
   v.zoom(2)
   expect(
@@ -108,7 +152,7 @@ it('rebounds from elastic overscroll and decays on the free axis', () => {
 })
 
 it('resumes dragging from the displayed offset before the first release sample', () => {
-  const viewport = setup()
+  const viewport = createTestViewport()
 
   viewport.zoom(2)
   const displayed = viewport.pan(
@@ -135,7 +179,7 @@ it('resumes dragging from the displayed offset before the first release sample',
 })
 
 it('resumes both spring axes without compressing the display twice', () => {
-  const v = setup()
+  const v = createTestViewport()
 
   v.zoom(2)
   v.pan(
@@ -170,7 +214,7 @@ it('resumes both spring axes without compressing the display twice', () => {
 })
 
 it('restores a bounded transform and invalidates outstanding motion', () => {
-  const v = setup()
+  const v = createTestViewport()
   const saved = {
     x: 40,
     y: -20,
@@ -211,7 +255,7 @@ it('restores a bounded transform and invalidates outstanding motion', () => {
 })
 
 it('preserves the current transform and motion after invalid restores', () => {
-  const v = setup()
+  const v = createTestViewport()
   const view = v.zoom(2)
   const sample = v.release({
     x: 1,

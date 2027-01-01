@@ -13,6 +13,8 @@ import type { Matrix, Point } from './types.ts'
  * ```
  */
 export function getDistance(a: Point, b: Point): number {
+  'worklet'
+
   return Math.hypot(b.x - a.x, b.y - a.y)
 }
 
@@ -28,6 +30,8 @@ export function getDistance(a: Point, b: Point): number {
  * ```
  */
 export function getAngle(a: Point, b: Point): number {
+  'worklet'
+
   if (a.x === b.x && a.y === b.y) {
     return 0
   }
@@ -46,6 +50,8 @@ export function getAngle(a: Point, b: Point): number {
  * ```
  */
 export function getCenter(points: readonly Point[]): Point | undefined {
+  'worklet'
+
   if (!points.length) {
     return undefined
   }
@@ -69,7 +75,9 @@ export function getCenter(points: readonly Point[]): Point | undefined {
  * @param matrix - Accumulated mapping from original to screen coordinates.
  * @param from - Previous contact center.
  * @param to - Current contact center.
- * @param change - Frame scale factor and clockwise angle in degrees.
+ * @param change - Incremental transform for this frame.
+ * @param change.deltaScale - Factor applied to the previous scale.
+ * @param change.deltaRotation - Clockwise angle in degrees since the previous frame.
  * @returns A matrix that moves the previous pivot to the current center.
  * @example
  * ```typescript
@@ -84,6 +92,8 @@ export function composeTransform(
   to: Point,
   change: { deltaScale: number; deltaRotation: number },
 ): Matrix {
+  'worklet'
+
   const { deltaScale: scale, deltaRotation: rotation } = change
   const [a, b, c, d, e, f] = matrix
   const radians = (rotation * Math.PI) / TURN_DEGREES.half

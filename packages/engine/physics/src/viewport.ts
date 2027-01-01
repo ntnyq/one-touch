@@ -1,5 +1,5 @@
-import { PHYSICS_DEFAULTS } from './constants.ts'
-import { clamp, createDecay, createSpring, rubberband, snap } from './core.ts'
+import { clamp, rubberband } from './core.ts'
+import { createInertia } from './inertia.ts'
 
 /**
  * Coordinates relative to the center of the fitted content.
@@ -26,38 +26,19 @@ interface View extends Offset {
 }
 
 /**
- * Select a spring target using the decay endpoint, or coast freely within bounds.
- * @param from - Displayed offset.
- * @param velocity - Signed pixels per millisecond.
- * @param limit - Maximum absolute offset.
- * @param points - Optional snap offsets.
+ * Independent offsets for a single zoom operation.
  */
-function settle(
-  from: number,
-  velocity: number,
-  limit: number,
-  points?: readonly number[],
-) {
-  const decay = createDecay(from, velocity)
-  const edge = clamp(from, -limit, limit)
-  // Sample the exact rest position even if the host skips animation frames.
-  const end = decay(Number.MAX_VALUE).value
-  const target = clamp(points ? snap(end, points) : end, -limit, limit)
-
-  if (edge !== from) {
-    return createSpring(from, edge)
-  }
-
-  if (!points && target === end) {
-    return decay
-  }
-
-  // Bound the initial spring speed to avoid throwing content past the edge.
-  const speed = Math.abs(target - from) * PHYSICS_DEFAULTS.spring.frequency
-
-  return createSpring(from, target, {
-    velocity: clamp(velocity, -speed, speed),
-  })
+interface ZoomOptions {
+  /**
+   * Focal point in pixels relative to the viewport center.
+   * @default { x: 0, y: 0 }
+   */
+  pivot?: Offset
+  /**
+   * Center movement in pixels applied before scaling.
+   * @default { x: 0, y: 0 }
+   */
+  delta?: Offset
 }
 
 /**
@@ -69,7 +50,7 @@ function settle(
  * ```typescript
  * import { createViewport } from 'one-touch/physics'
  * const view=createViewport(()=>({width:200,height:100}),4)
- * view.zoom(2,{x:20,y:0}) // x = -20
+ * view.zoom(2, { pivot: { x: 20, y: 0 } }) // x = -20
  * const sample=view.release({x:1,y:0})
  * sample(16)
  * view.interrupt()
@@ -84,7 +65,7 @@ export function createViewport(
 
   function restore(next: View) {
     const scale = clamp(next.scale, 1, maxScale)
-    const { x, y } = limits(size, scale)
+    const { x, y } = getTranslationLimits(size, scale)
 
     return state.set({
       scale,
@@ -96,6 +77,7 @@ export function createViewport(
   return {
     /**
      * Read the current displayed transform.
+     * @returns The displayed offset and magnification, including any elastic overscroll.
      * @example
      * ```typescript
      * import { createViewport } from 'one-touch/physics'
@@ -116,6 +98,8 @@ export function createViewport(
     interrupt: state.interrupt,
     /**
      * Restore and constrain a saved transform.
+     * @param next - Saved offset and magnification.
+     * @returns The restored view after applying current size and scale limits.
      * @example
      * ```typescript
      * import { createViewport } from 'one-touch/physics'
@@ -126,14 +110,18 @@ export function createViewport(
     restore,
     /**
      * Scale around the current focal point after applying the center delta.
+     * @param value - Absolute magnification clamped between one and the configured maximum.
+     * @param options - Focal point and movement since the previous sample.
+     * @returns The constrained view after zooming.
      * @example
      * ```typescript
      * import { createViewport } from 'one-touch/physics'
      * const v = createViewport(() => ({ width: 200, height: 100 }), 4)
-     * v.zoom(2, { x: 12, y: 0 })
+     * v.zoom(2, { pivot: { x: 12, y: 0 } }) // x = -12
      * ```
      */
-    zoom(value: number, pivot: Offset = origin, delta: Offset = origin) {
+    zoom(value: number, options: ZoomOptions = {}) {
+      const { pivot = origin, delta = origin } = options
       const scale = clamp(value, 1, maxScale)
       const { view } = state
       const ratio = scale / view.scale
@@ -146,6 +134,9 @@ export function createViewport(
     },
     /**
      * Apply incremental translation with optional elastic overscroll in pixels.
+     * @param delta - Signed movement in pixels since the previous sample.
+     * @param extent - Elastic travel in pixels. Omit to clamp at the bounds.
+     * @returns The displayed view after applying boundary resistance.
      * @example
      * ```typescript
      * import { createViewport } from 'one-touch/physics'
@@ -155,9 +146,9 @@ export function createViewport(
      */
     pan(delta: Offset, extent?: number) {
       const { view } = state
-      const limit = limits(size, view.scale)
-      const raw = state.raw ?? recover(view, limit, extent)
-      const result = translate(raw, delta, limit, extent)
+      const limit = getTranslationLimits(size, view.scale)
+      const raw = state.raw ?? recoverRawOffset(view, limit, extent)
+      const result = applyTranslation(raw, delta, limit, extent)
 
       return state.set(
         {
@@ -169,6 +160,9 @@ export function createViewport(
     },
     /**
      * Start motion at the signed release velocity in px/ms. Sample elapsed milliseconds until done.
+     * @param velocity - Signed horizontal and vertical speeds in pixels per millisecond.
+     * @param points - Optional snap offsets in pixels for each axis.
+     * @returns A sampler accepting elapsed milliseconds. Interrupted samplers report the current view as done.
      * @example
      * ```typescript
      * import { createViewport } from 'one-touch/physics'
@@ -181,7 +175,12 @@ export function createViewport(
       points?: { x?: readonly number[]; y?: readonly number[] },
     ) {
       const { view } = state
-      const sample = motion(view, velocity, limits(size, view.scale), points)
+      const sample = createReleaseMotion(
+        view,
+        velocity,
+        getTranslationLimits(size, view.scale),
+        points,
+      )
 
       return state.play(sample)
     },
@@ -194,7 +193,10 @@ export function createViewport(
  * @param scale - Clamped magnification.
  * @returns Maximum translation per axis.
  */
-function limits(size: () => { width: number; height: number }, scale: number) {
+function getTranslationLimits(
+  size: () => { width: number; height: number },
+  scale: number,
+) {
   const { width, height } = size()
 
   if (
@@ -219,8 +221,11 @@ function limits(size: () => { width: number; height: number }, scale: number) {
  * @param extent - Elastic extent used by the next drag.
  * @returns Uncompressed drag coordinates.
  */
-function recover(view: Offset, limit: Offset, extent?: number) {
-  function expand(value: number, bound: number) {
+function recoverRawOffset(view: Offset, limit: Offset, extent?: number) {
+  /**
+   * Recover the raw displacement from a resisted offset.
+   */
+  function expandOverscroll(value: number, bound: number) {
     const edge = clamp(value, -bound, bound)
     const distance = value - edge
 
@@ -230,8 +235,8 @@ function recover(view: Offset, limit: Offset, extent?: number) {
   }
 
   return {
-    x: expand(view.x, limit.x),
-    y: expand(view.y, limit.y),
+    x: expandOverscroll(view.x, limit.x),
+    y: expandOverscroll(view.y, limit.y),
   }
 }
 
@@ -243,8 +248,16 @@ function recover(view: Offset, limit: Offset, extent?: number) {
  * @param extent - Optional maximum visible overscroll.
  * @returns Display and tracking coordinates.
  */
-function translate(raw: Offset, delta: Offset, limit: Offset, extent?: number) {
-  function project(value: number, bound: number) {
+function applyTranslation(
+  raw: Offset,
+  delta: Offset,
+  limit: Offset,
+  extent?: number,
+) {
+  /**
+   * Apply the configured clamp or resistance at the axis boundary.
+   */
+  function constrainOffset(value: number, bound: number) {
     return extent === undefined
       ? clamp(value, -bound, bound)
       : rubberband(value, -bound, bound, extent)
@@ -256,8 +269,8 @@ function translate(raw: Offset, delta: Offset, limit: Offset, extent?: number) {
   }
 
   const position = {
-    x: project(next.x, limit.x),
-    y: project(next.y, limit.y),
+    x: constrainOffset(next.x, limit.x),
+    y: constrainOffset(next.y, limit.y),
   }
 
   return {
@@ -274,14 +287,26 @@ function translate(raw: Offset, delta: Offset, limit: Offset, extent?: number) {
  * @param points - Optional snap targets.
  * @returns A sampler with a combined rest flag.
  */
-function motion(
+function createReleaseMotion(
   view: View,
   velocity: Offset,
   limit: Offset,
   points?: { x?: readonly number[]; y?: readonly number[] },
 ) {
-  const horizontal = settle(view.x, velocity.x, limit.x, points?.x)
-  const vertical = settle(view.y, velocity.y, limit.y, points?.y)
+  const horizontal = createInertia(view.x, velocity.x, {
+    min: -limit.x,
+    max: limit.x,
+    ...(points?.x && {
+      snapPoints: points.x,
+    }),
+  })
+  const vertical = createInertia(view.y, velocity.y, {
+    min: -limit.y,
+    max: limit.y,
+    ...(points?.y && {
+      snapPoints: points.y,
+    }),
+  })
 
   return (elapsed: number) => {
     const x = horizontal(elapsed)
@@ -317,7 +342,7 @@ function createState() {
     scale: 1,
   }
   let raw: Offset | undefined = view
-  let active: ReturnType<typeof motion> | undefined
+  let active: ReturnType<typeof createReleaseMotion> | undefined
 
   function interrupt() {
     active = undefined
@@ -339,7 +364,7 @@ function createState() {
 
       return view
     },
-    play(sample: ReturnType<typeof motion>) {
+    play(sample: ReturnType<typeof createReleaseMotion>) {
       interrupt()
       active = sample
 

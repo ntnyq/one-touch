@@ -1,3 +1,4 @@
+import { invertMatrix, transformPoint } from './matrix.ts'
 import type { Matrix, Point } from './types.ts'
 
 /**
@@ -15,9 +16,25 @@ import type { Matrix, Point } from './types.ts'
  */
 export function createCanvasMapper(
   options: {
+    /**
+     * Left edge of the surface in viewport CSS pixels.
+     * @default 0
+     */
     left?: number
+    /**
+     * Top edge of the surface in viewport CSS pixels.
+     * @default 0
+     */
     top?: number
+    /**
+     * Positive number of backing pixels per CSS pixel.
+     * @default 1
+     */
     pixelRatio?: number
+    /**
+     * Invertible affine mapping from scene coordinates to backing pixels.
+     * @default [1, 0, 0, 1, 0, 0]
+     */
     matrix?: Matrix
   } = {},
 ) {
@@ -27,25 +44,16 @@ export function createCanvasMapper(
     pixelRatio = 1,
     matrix = [1, 0, 0, 1, 0, 0],
   } = options
-  const [a, b, c, d, e, f] = matrix
-  const det = a * d - b * c
 
-  if (
-    pixelRatio <= 0
-    || !det
-    || ![left, top, pixelRatio, det, e, f].every(Number.isFinite)
-  ) {
+  if (pixelRatio <= 0 || ![left, top, pixelRatio].every(Number.isFinite)) {
     throw new RangeError('Invalid canvas geometry')
   }
 
-  return (point: Point): Point => {
-    // Undo viewport placement and backing-store scaling before inverting the scene.
-    const x = (point.x - left) * pixelRatio - e
-    const y = (point.y - top) * pixelRatio - f
+  const inverse = invertMatrix(matrix)
 
-    return {
-      x: (d * x - c * y) / det,
-      y: (a * y - b * x) / det,
-    }
-  }
+  return (point: Point): Point =>
+    transformPoint(inverse, {
+      x: (point.x - left) * pixelRatio,
+      y: (point.y - top) * pixelRatio,
+    })
 }
