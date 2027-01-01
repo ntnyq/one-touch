@@ -5,7 +5,7 @@ import { createDOMDriver } from '@one-touch/test-utils/dom'
 import { createMiniProgramDriver } from '@one-touch/test-utils/miniprogram'
 import { definePlugin } from 'one-touch/plugin'
 import { createTap } from 'one-touch/recognizers'
-import { createElement, StrictMode, useState } from 'react'
+import { act, createElement, StrictMode, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { createRoot } from 'react-dom/client'
 import { assert, expect, it, vi } from 'vitest'
@@ -393,10 +393,7 @@ it('cancels active holds across StrictMode ref replacement and unmount', () => {
 
 it('disposes installed plugins when the first browser binding fails', () => {
   const clock = createTestClock()
-  const errors: unknown[] = []
-  const root = createRoot(document.createElement('div'), {
-    onUncaughtError: error => errors.push(error),
-  })
+  const root = createRoot(document.createElement('div'))
   const dispose = vi.fn<() => void>()
   const pending = vi.fn<() => void>()
   const probe = definePlugin({
@@ -424,9 +421,10 @@ it('disposes installed plugins when the first browser binding fails', () => {
     })
   }
 
-  flushSync(() => root.render(createElement(Surface)))
+  expect(() => act(() => root.render(createElement(Surface)))).toThrow(
+    'Unknown gesture event: panEnd',
+  )
   root.unmount()
-  expect(errors).toStrictEqual([new Error('Unknown gesture event: panEnd')])
   expect(dispose).toHaveBeenCalledOnce()
   expect(clock.getPendingCount()).toBe(0)
   clock.advance(10)

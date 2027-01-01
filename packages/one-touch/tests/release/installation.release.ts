@@ -35,9 +35,12 @@ function installArchives(cwd: string, nodeLinker = 'hoisted') {
       autoInstallPeers: false,
     }),
   )
+  // The plugin fixtures resolve TypeScript outside the workspace lockfile.
+  const cacheMode = nodeLinker === 'isolated' ? '--prefer-offline' : '--offline'
+
   execFileSync(
     'pnpm',
-    ['install', '--offline', '--ignore-scripts', '--no-frozen-lockfile'],
+    ['install', cacheMode, '--ignore-scripts', '--no-frozen-lockfile'],
     {
       cwd,
     },
