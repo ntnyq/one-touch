@@ -1,0 +1,71 @@
+name: Native performance
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'bench/native/**'
+      - 'examples/react-native/**'
+      - 'packages/integrations/react-native-reanimated/**'
+      - '.github/workflows/native-performance.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'bench/native/**'
+      - 'examples/react-native/**'
+      - 'packages/integrations/react-native-reanimated/**'
+      - '.github/workflows/native-performance.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26.15.1
+      - name: Exercise synthetic iOS and Android reports
+        run: |
+          mkdir -p .artifacts
+          node examples/react-native/lab.mts demo .artifacts/synthetic
+          GITHUB_STEP_SUMMARY=/dev/null node examples/react-native/lab.mts check .artifacts/synthetic .artifacts/synthetic/current > synthetic.json
+          status=0
+          GITHUB_STEP_SUMMARY=/dev/null node examples/react-native/lab.mts check .artifacts/synthetic .artifacts/synthetic/slower > regression.json || status=$?
+          test "$status" = 1
+      - uses: actions/checkout@v7
+        if: github.event_name == 'pull_request'
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: .artifacts/base
+          persist-credentials: false
+      - name: Compare submitted device reports
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          root=bench/native
+          if [ "$EVENT" = pull_request ]; then root=.artifacts/base/bench/native; fi
+          node examples/react-native/lab.mts trend bench/native > trend.json
+          node examples/react-native/lab.mts chart bench/native > trends.html
+          if [ "$EVENT" != workflow_dispatch ] && [ ! -d bench/native/current ]; then
+            echo 'No device candidates submitted. Validated history and synthetic checks only.' >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          node examples/react-native/lab.mts check "$root" bench/native/current > device-comparison.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: native-performance
+          path: |
+            synthetic.json
+            regression.json
+            device-comparison.json
+            trend.json
+            trends.html
+          if-no-files-found: warn

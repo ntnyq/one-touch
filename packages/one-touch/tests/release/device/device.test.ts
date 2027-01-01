@@ -1,32 +1,16 @@
 import { expect, it } from 'vitest'
-import { compareDevices } from './device.ts'
+import { compareDeviceLogs } from './device.ts'
+import { createDeviceSample } from './sample.ts'
 
-function runs(patch: object = {}) {
+function createDeviceLog(patch: object = {}) {
   return [30, 10, 20]
     .map(callbackP95Ms =>
-      JSON.stringify({
-        platform: 'ios',
-        model: 'test',
-        system: 'test',
-        version: 'test',
-        SDKVersion: 'test',
-        pixelRatio: 3,
-        start: 1,
-        end: 1,
-        move: 500,
-        tap: 0,
-        hold: 0,
-        cancel: 0,
-        hide: 0,
-        maxScroll: 0,
-        updates: 500,
-        completed: 500,
-        elapsedMs: 10000,
-        feedMs: 12,
-        updatesPerSecond: 50,
-        callbackP95Ms,
-        ...patch,
-      }),
+      JSON.stringify(
+        createDeviceSample({
+          callbackP95Ms,
+          ...patch,
+        }),
+      ),
     )
     .join('\n')
 }
@@ -35,11 +19,11 @@ it.each(['ios', 'android'])(
   'compares three runs on the same %s device',
   platform => {
     expect(
-      compareDevices(
-        runs({
+      compareDeviceLogs(
+        createDeviceLog({
           platform,
         }),
-        runs({
+        createDeviceLog({
           platform,
           callbackP95Ms: 18,
         }),
@@ -81,5 +65,7 @@ it.each([
     callbackP95Ms: null,
   },
 ])('rejects incompatible or interrupted samples %o', patch => {
-  expect(() => compareDevices(runs(), runs(patch))).toThrow(/\S/)
+  expect(() =>
+    compareDeviceLogs(createDeviceLog(), createDeviceLog(patch)),
+  ).toThrow(/\S/)
 })

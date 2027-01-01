@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict'
+import { assertRecord } from '../../../../../scripts/json.ts'
+import { DEVICE_PLATFORM } from './constants.ts'
 
 const fields = [
   'platform',
@@ -16,32 +18,24 @@ const metrics: string[] = [
   'callbackP95Ms',
 ]
 
-export function record(
-  sample: unknown,
-): asserts sample is Record<string, unknown> {
-  assert.ok(
-    sample !== null && typeof sample === 'object' && !Array.isArray(sample),
-    'Expected a device sample',
-  )
-}
-
-export function parse(line: string) {
+export function parseDeviceSample(line: string) {
   const sample: unknown = JSON.parse(line)
 
-  record(sample)
+  assertRecord(sample, 'Expected a device sample')
 
   return sample
 }
 
-export function readRuns(text: string) {
-  const samples = text.trim().split(/\r?\n/).map(parse)
+export function parseDeviceRuns(text: string) {
+  const samples = text.trim().split(/\r?\n/).map(parseDeviceSample)
 
   assert.equal(samples.length, 3, 'Expected three runs')
   const [first] = samples
 
   assert.ok(first)
   assert.ok(
-    first['platform'] === 'ios' || first['platform'] === 'android',
+    first['platform'] === DEVICE_PLATFORM.ios
+      || first['platform'] === DEVICE_PLATFORM.android,
     'Expected ios or android',
   )
 
@@ -108,13 +102,13 @@ export function readRuns(text: string) {
   }
 }
 
-export function compareDevices(before: string, after: string) {
-  return compareRuns(readRuns(before), readRuns(after))
+export function compareDeviceLogs(before: string, after: string) {
+  return compareRunMetrics(parseDeviceRuns(before), parseDeviceRuns(after))
 }
 
-export function compareRuns(
-  baseline: ReturnType<typeof readRuns>,
-  candidate: ReturnType<typeof readRuns>,
+export function compareRunMetrics(
+  baseline: ReturnType<typeof parseDeviceRuns>,
+  candidate: ReturnType<typeof parseDeviceRuns>,
 ) {
   assert.deepEqual(
     candidate.environment,
@@ -134,14 +128,14 @@ export function compareRuns(
   }
 
   const results = keys.map(metric => {
-    const median = (runs: typeof baseline) =>
+    const getMetricMedian = (runs: typeof baseline) =>
       Number(
         runs.samples
           .map(row => Number(row[metric]))
           .toSorted((a, b) => a - b)[1],
       )
-    const from = median(baseline)
-    const to = median(candidate)
+    const from = getMetricMedian(baseline)
+    const to = getMetricMedian(candidate)
 
     return {
       metric,

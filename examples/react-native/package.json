@@ -1,0 +1,25 @@
+{
+  "name": "@one-touch/native-example",
+  "private": true,
+  "type": "module",
+  "main": "index.ts",
+  "scripts": {
+    "bundle": "expo export --platform all --output-dir dist",
+    "start": "expo start"
+  },
+  "dependencies": {
+    "expo": "catalog:native",
+    "one-touch": "workspace:*",
+    "react": "catalog:native",
+    "react-native": "catalog:native",
+    "react-native-gesture-handler": "catalog:native",
+    "react-native-reanimated": "catalog:native",
+    "react-native-safe-area-context": "catalog:native",
+    "react-native-worklets": "catalog:native"
+  },
+  "devDependencies": {
+    "@babel/core": "catalog:native",
+    "@types/babel__core": "catalog:native",
+    "@types/react": "catalog:react19"
+  }
+}

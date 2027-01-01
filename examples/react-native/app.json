@@ -1,0 +1,10 @@
+{
+  "expo": {
+    "name": "OneTouch Native",
+    "slug": "one-touch-native",
+    "platforms": ["ios", "android"],
+    "orientation": "portrait",
+    "ios": { "bundleIdentifier": "dev.ntnyq.onetouch.demo" },
+    "android": { "package": "dev.ntnyq.onetouch.demo" }
+  }
+}

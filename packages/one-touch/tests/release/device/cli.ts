@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { mkdirSync, writeFileSync } from 'node:fs'
-import { collectInput, generateReport } from './deviceReport.ts'
-import { computeWechatBuildId } from './wechatBuildId.ts'
+import { computeWechatBuildId } from '../../../../../scripts/wechatBuildId.ts'
+import { collectSamplesFromCli, generateDeviceReport } from './report.ts'
 
 const root = 'verification/wechat'
 const output = '.artifacts/wechat'
@@ -9,14 +9,14 @@ const [action, ...args] = process.argv.slice(2)
 const build = computeWechatBuildId()
 
 if (action === 'collect') {
-  const destination = collectInput(root, args, build)
+  const destination = collectSamplesFromCli(root, args, build)
 
   console.log(`Saved ${destination}`)
 } else {
   assert.ok(action === 'check' || action === 'report')
 }
 
-const { markdown, ...report } = generateReport(root, build)
+const { markdown, ...report } = generateDeviceReport(root, build)
 
 mkdirSync(output, {
   recursive: true,

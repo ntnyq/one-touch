@@ -1,0 +1,8 @@
+{
+  "fps": 5,
+  "p95": 15,
+  "max": 25,
+  "slowPercent": 2,
+  "blockedFps": 10,
+  "changesPerSecond": 10
+}
