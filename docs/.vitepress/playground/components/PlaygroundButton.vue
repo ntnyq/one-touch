@@ -1,20 +1,21 @@
 <script setup lang="ts">
-defineProps<{
-  icon?: `i-${string}`
-}>()
-</script>
+import type { LucideIcon } from '@lucide/vue'
+import Button from '../ui/Button.vue'
 
+defineProps<{ icon?: LucideIcon }>()
+</script>
 <template>
-  <button
+  <Button
     type="button"
-    class="inline-flex items-center justify-center gap-1.5 min-h-11 min-w-11 rounded-2.5 font-semibold text-15px text-[var(--vp-c-brand-1)] enabled:hover:bg-[var(--vp-c-brand-soft)] disabled:opacity-45 disabled:cursor-default focus-visible:outline-solid focus-visible:outline-3 focus-visible:outline-offset--3"
+    tabindex="0"
+    class="text-[var(--vp-c-brand-1)]"
   >
-    <span
+    <component
+      :is="icon"
       v-if="icon"
-      :class="icon"
-      class="shrink-0"
+      :size="17"
       aria-hidden="true"
     />
     <slot />
-  </button>
+  </Button>
 </template>

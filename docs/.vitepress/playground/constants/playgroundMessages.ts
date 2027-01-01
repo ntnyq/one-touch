@@ -1,11 +1,113 @@
+import { EN_CONTROL_MESSAGES, ZH_CONTROL_MESSAGES } from './controlMessages'
+import {
+  EN_DIAGNOSTIC_MESSAGES,
+  ZH_DIAGNOSTIC_MESSAGES,
+} from './diagnosticMessages'
+import { EN_EDITOR_MESSAGES, ZH_EDITOR_MESSAGES } from './editorMessages'
+import { EN_INPUT_MESSAGES, ZH_INPUT_MESSAGES } from './inputMessages'
 /**
  * @file I18n messages
  */
+import {
+  EN_INSTRUMENT_MESSAGES,
+  ZH_INSTRUMENT_MESSAGES,
+} from './instrumentMessages'
+import { EN_LAB_MESSAGES, ZH_LAB_MESSAGES } from './labMessages'
+import {
+  EN_NAVIGATION_MESSAGES,
+  ZH_NAVIGATION_MESSAGES,
+} from './navigationMessages'
+import { EN_PLATFORM_MESSAGES, ZH_PLATFORM_MESSAGES } from './platformMessages'
+import {
+  EN_RECOGNITION_MESSAGES,
+  ZH_RECOGNITION_MESSAGES,
+} from './recognitionMessages'
+import { EN_SCENE_MESSAGES, ZH_SCENE_MESSAGES } from './sceneMessages'
+import { EN_SURFACE_MESSAGES, ZH_SURFACE_MESSAGES } from './surfaceMessages'
+import { EN_WORKSHOP_MESSAGES, ZH_WORKSHOP_MESSAGES } from './workshopMessages'
 
 /**
  * English labels and formatter signatures shared by every locale.
  */
 const EN_MESSAGES = {
+  ...EN_CONTROL_MESSAGES,
+  ...EN_PLATFORM_MESSAGES,
+  ...EN_EDITOR_MESSAGES,
+  ...EN_INPUT_MESSAGES,
+  ...EN_DIAGNOSTIC_MESSAGES,
+  ...EN_SURFACE_MESSAGES,
+  ...EN_INSTRUMENT_MESSAGES,
+  ...EN_LAB_MESSAGES,
+  ...EN_WORKSHOP_MESSAGES,
+  ...EN_SCENE_MESSAGES,
+  ...EN_RECOGNITION_MESSAGES,
+  ...EN_NAVIGATION_MESSAGES,
+  doubleTap: 'Double-tap to zoom',
+  doubleTapTip:
+    'Double-tap to zoom around the contact. Double-tap again to reset.',
+  pinchZoom: 'Pinch to zoom',
+  pinchZoomTip:
+    'Spread two fingers to zoom in or pinch to zoom out, from 1× to 4×.',
+  panImage: 'Drag to pan',
+  panImageTip: 'Drag the enlarged image to explore other areas.',
+  snapTitle: 'Release and snap',
+  importJson: 'Import JSON',
+  file: 'Choose JSON file',
+  introHint:
+    'Try the sample to see when two pan thresholds trigger different events.',
+  guide: 'Compare gestures',
+  recordStep: 'Record a gesture',
+  recordStepTip:
+    'Drag once or try the sample. Your settings are saved as the reference.',
+  diffStep: 'Find the first difference',
+  diffStepTip:
+    'Replay jumps to the first changed frame. Step backward or forward to inspect nearby frames.',
+  adjustStep: 'Adjust and compare',
+  adjustStepTip:
+    'Change the pan distance to see when the same movement triggers a pan.',
+  format: 'Recording format',
+  formatHint:
+    'Import a version 1 recording with a frames array or an exported reference JSON.',
+  again: 'Record again',
+  sampleName: 'Sample drag',
+  captured: 'Recorded gesture',
+  imported: 'Imported recording',
+  parameters: 'Recognizer settings',
+  panDistance: 'Pan distance',
+  holdDelay: 'Hold delay',
+  pinchRatio: 'Pinch ratio',
+  rotation: 'Rotation',
+  speed: 'Swipe speed',
+  plugins: 'Recognizers',
+  custom: 'Custom plugin',
+  adjust: 'Try changing the pan distance',
+  play: 'Play',
+  pause: 'Pause',
+  rate: 'Playback speed',
+  compare: 'Recognition differences',
+  data: 'View full data',
+  metric: 'Metric',
+  panState: 'Pan state',
+  events: 'Events',
+  started: 'Pan started',
+  moving: 'Panning',
+  ended: 'Pan ended',
+  pending: 'Below threshold',
+  idle: 'No pan event',
+  none: 'None',
+  horizontal: 'Horizontal',
+  vertical: 'Vertical',
+  scaled: 'Scaled to fit',
+  frameNumber: (n: number) => `Frame ${n}`,
+  frameCount: (n: number) => `${n} frames`,
+  tryPan(n: number) {
+    return `Set the distance to ${n} px and check whether the events match the reference.`
+  },
+  distanceHint(d: number, a: number, b: number) {
+    return `The drag of ${d} px reached ${a} px but remains below ${b} px.`
+  },
+
+  failureReason: (reason: string) => reason,
   playground: 'Playground',
   preview: 'Image preview',
   carousel: 'Carousel',
@@ -17,6 +119,16 @@ const EN_MESSAGES = {
     'Drag left or right to browse. A short, quick flick also changes slides.',
   drawerHint: 'Pull the handle up for details. Drag down to collapse.',
   swipeHint: 'Swipe a row left to reveal Delete. Swipe right to close it.',
+  previewKeys:
+    'Focus the image. Use + or − to zoom, arrows to pan and 0 to reset.',
+  carouselKeys:
+    'Use ← and → to browse, Home for the first image and End for the last.',
+  drawerKeys: 'On the drawer button, press ↑ to open or ↓ or Esc to close.',
+  swipeKeys: 'Use the actions button, then Tab to Delete. Esc closes the row.',
+  liveKeys:
+    'Hold Space to press, use arrows to drag and release Space to lift. Esc cancels.',
+  removed: (title: string) => `Deleted ${title}`,
+  restored: (title: string) => `Restored ${title}`,
   previewDetails:
     'onTransform updates scale and translation incrementally from 1× to 4×. Double-tap to zoom around the contact, then double-tap again to reset.',
   carouselDetails:
@@ -28,8 +140,25 @@ const EN_MESSAGES = {
   lake: 'Alpine lake',
   coast: 'Sunset beacon',
   night: 'Northern lights',
+  resetDone: (name: string) => `${name} reset`,
+  zoomPosition: 'Zoom and position',
+  slide: 'Current slide',
+  drawerDetailsLabel: 'Image details',
+  savedChanges: 'Saved image changes',
+  liveResult: 'Gesture result',
+  loadResult: 'Recording import',
+  loaded: (count: number) => `Recording loaded. Frames: ${count}.`,
+  activeContacts: (count: number) => `Active contacts: ${count}`,
+  lifted: 'Lifted',
+  changed: 'Changed field',
+  noEvents: 'No events at this frame',
+  thresholds: 'Gesture thresholds',
+  replay: 'Recording replay',
   reset: 'Reset',
   examples: 'Examples',
+  sceneKeys: 'Use ← and → to switch examples. Tab moves to the controls.',
+  cancelled: 'Gesture cancelled',
+  completed: 'Gesture finished',
   howItWorks: 'How it works',
   snap: 'Move at least a third of the distance or release at 0.5 px/ms or faster in the same direction. Cancellation restores the starting position.',
   recognizers: 'Recognizer options',
@@ -47,15 +176,23 @@ const EN_MESSAGES = {
   next: 'Next',
   remove: 'Delete',
   invalid: 'Check the recording format and trace length.',
+  winner: 'Winner',
+  live: 'Live gestures',
+  contactSurface: 'Simulate a contact',
+  liveHint: 'Tap, hold, drag or pinch here',
+  waiting: 'No event',
+  contacts: 'Contacts',
+  rejected: 'Failed',
   inspector: 'Trace inspector',
   instructions:
-    'Paste recording JSON or results from another build. Leave blank for the sample.',
+    'Paste a recording or results from another build. Leave blank for the sample.',
   load: 'Load',
   exportJson: 'Export JSON',
   saveTest: 'Save Vitest',
   paths: 'Contact paths',
   back: 'Back',
   frame: 'Frame',
+  currentFrame: 'Current frame',
   nextFrame: 'Next',
   policy: 'Recognizers, composition and custom plugin',
   rule: 'Rule',
@@ -74,9 +211,106 @@ const EN_MESSAGES = {
 }
 
 /**
+ * Keep unknown plugin messages intact.
+ */
+const FAILURE_REASONS = new Map([
+  ['Contact interrupted', '触点数量或标识发生变化，或输入被取消'],
+  ['Tap movement exceeded tolerance', '点击位移超出容差'],
+  ['Tap duration outside limits', '点击时长超出范围'],
+  ['Released before long press', '未达到长按时长就已松开'],
+  ['Long press movement exceeded tolerance', '长按位移超出容差'],
+  ['Pan threshold not reached', '拖动距离未达到阈值'],
+  ['Pan axis mismatch', '拖动轴向不符'],
+  ['Swipe duration exceeded limit', '滑动时间过长'],
+  ['Swipe duration too short', '滑动时间过短'],
+  ['Swipe distance below threshold', '滑动距离未达到阈值'],
+  ['Swipe speed below threshold', '滑动速度未达到阈值'],
+  ['Swipe axis mismatch', '滑动轴向不符'],
+  ['Swipe direction mismatch', '滑动方向不符'],
+  ['Swipe angle exceeded limit', '滑动角度超出范围'],
+  ['Travel interrupted', '单指移动中断'],
+  ['Lost competition', '其他识别器已赢得竞争'],
+  ['Prerequisite failed', '前置手势识别失败'],
+  ['Session ended before activation', '会话结束时尚未激活'],
+  ['Plugin disabled', '识别器已停用'],
+])
+
+/**
  * Simplified Chinese labels for the same controls and scenes.
  */
 const ZH_MESSAGES = {
+  ...ZH_CONTROL_MESSAGES,
+  ...ZH_PLATFORM_MESSAGES,
+  ...ZH_EDITOR_MESSAGES,
+  ...ZH_INPUT_MESSAGES,
+  ...ZH_DIAGNOSTIC_MESSAGES,
+  ...ZH_SURFACE_MESSAGES,
+  ...ZH_INSTRUMENT_MESSAGES,
+  ...ZH_LAB_MESSAGES,
+  ...ZH_WORKSHOP_MESSAGES,
+  ...ZH_SCENE_MESSAGES,
+  ...ZH_RECOGNITION_MESSAGES,
+  ...ZH_NAVIGATION_MESSAGES,
+  doubleTap: '双击缩放',
+  doubleTapTip: '双击图片，以点击位置为中心放大。再次双击恢复原始大小。',
+  pinchZoom: '双指捏合',
+  pinchZoomTip: '两指张开可放大，合拢可缩小。缩放范围为 1 到 4 倍。',
+  panImage: '拖动平移',
+  panImageTip: '放大后按住图片拖动，查看画面中的其他位置。',
+  snapTitle: '松手与吸附',
+  importJson: '导入 JSON',
+  file: '选择 JSON 文件',
+  introHint:
+    '试用拖动示例，看看同一段手势在两种拖动阈值下，分别从哪一帧开始触发拖动。',
+  guide: '如何对比手势',
+  recordStep: '录制一段手势',
+  recordStepTip: '拖动一次，或载入内置示例。录制时的参数会保存为基准。',
+  diffStep: '找到首次差异',
+  diffStepTip:
+    '回放时自动定位到识别结果首次不同的帧。用上一帧和下一帧查看前后变化。',
+  adjustStep: '调整参数再比较',
+  adjustStepTip: '调整拖动距离，观察同一段轨迹在新参数下何时触发拖动。',
+  format: '录制文件格式',
+  formatHint:
+    '支持包含 frames 数组的 version 1 录制文件，也可导入此前导出的对比结果。',
+  again: '重新录制',
+  sampleName: '拖动示例',
+  captured: '手势录制',
+  imported: '导入录制',
+  parameters: '识别参数',
+  panDistance: '拖动距离',
+  holdDelay: '长按时间',
+  pinchRatio: '缩放变化',
+  rotation: '旋转角度',
+  speed: '滑动速度',
+  plugins: '识别器',
+  custom: '自定义插件',
+  adjust: '试着调整拖动距离',
+  play: '播放',
+  pause: '暂停',
+  rate: '播放速度',
+  compare: '识别差异',
+  data: '查看完整数据',
+  metric: '对比项',
+  panState: '拖动状态',
+  events: '事件',
+  started: '已开始拖动',
+  moving: '拖动中',
+  ended: '拖动结束',
+  pending: '等待达到阈值',
+  idle: '无拖动事件',
+  none: '未触发',
+  horizontal: '水平位移',
+  vertical: '垂直位移',
+  scaled: '轨迹自适应显示',
+  frameNumber: (n: number) => `第 ${n} 帧`,
+  frameCount: (n: number) => `${n} 帧`,
+  tryPan: (n: number) => `将拖动距离调到 ${n} px，观察识别结果是否与基准一致。`,
+  distanceHint(d: number, a: number, b: number) {
+    return `拖动距离约 ${d} px，已达到 ${a} px，尚未达到 ${b} px。`
+  },
+
+  failureReason: (reason: string) => FAILURE_REASONS.get(reason) ?? reason,
   playground: '交互示例',
   preview: '图片预览',
   carousel: '轮播',
@@ -86,6 +320,13 @@ const ZH_MESSAGES = {
   carouselHint: '左右拖动切换图片，短距离快速滑动也能翻页。',
   drawerHint: '向上拖动底部把手展开详情，向下拖动收起。',
   swipeHint: '向左滑动一行，点击删除。向右滑动可收回按钮。',
+  previewKeys: '聚焦图片后，按 + 或 − 缩放，方向键平移，按 0 复原。',
+  carouselKeys: '按 ← 或 → 翻页，按 Home 或 End 跳到首张或末张。',
+  drawerKeys: '聚焦抽屉按钮后，按 ↑ 展开，按 ↓ 或 Esc 收起。',
+  swipeKeys: '展开操作后按 Tab 聚焦删除按钮，按 Esc 收起。',
+  liveKeys: '按住空格键模拟按下，按方向键拖动，松开空格键结束，按 Esc 取消。',
+  removed: (title: string) => `已删除${title}`,
+  restored: (title: string) => `已恢复${title}`,
   previewDetails:
     'onTransform 按变化量更新缩放和平移，缩放范围为 1 到 4 倍。双击以触点为中心放大，再次双击复原。',
   carouselDetails:
@@ -97,8 +338,25 @@ const ZH_MESSAGES = {
   lake: '雪山湖畔',
   coast: '落日灯塔',
   night: '极光小屋',
+  resetDone: (name: string) => `${name}已重置`,
+  zoomPosition: '缩放比例与位置',
+  slide: '当前图片',
+  drawerDetailsLabel: '图片详情',
+  savedChanges: '收藏变更',
+  liveResult: '手势识别结果',
+  loadResult: '录制载入结果',
+  loaded: (count: number) => `已载入录制，共 ${count} 帧。`,
+  activeContacts: (count: number) => `当前触点数 ${count}`,
+  lifted: '已抬起',
+  changed: '差异字段',
+  noEvents: '当前帧没有事件',
+  thresholds: '手势阈值',
+  replay: '录制回放',
   reset: '重置',
   examples: '交互示例',
+  sceneKeys: '按 ← 或 → 切换示例，按 Tab 进入操作区。',
+  cancelled: '手势已取消',
+  completed: '手势已结束',
   howItWorks: '实现说明',
   snap: '拖动达到行程的三分之一，或沿拖动方向以至少 0.5 px/ms 的速度松手，即可切换。取消时回到原位置。',
   recognizers: '识别器配置',
@@ -115,14 +373,22 @@ const ZH_MESSAGES = {
   next: '下一张',
   remove: '删除',
   invalid: '录制或对比文件无效，请检查格式和轨迹长度。',
+  winner: '竞争胜出',
+  live: '实时手势',
+  contactSurface: '模拟触点',
+  liveHint: '在此点击、长按、拖动或捏合',
+  waiting: '暂无事件',
+  contacts: '触点',
+  rejected: '识别失败',
   inspector: '轨迹调试',
-  instructions: '粘贴录制 JSON 或其他版本导出的结果，留空可载入示例。',
+  instructions: '可粘贴其他版本导出的结果，留空则载入示例。',
   load: '载入',
   exportJson: '导出结果',
   saveTest: '生成测试',
   paths: '触点轨迹',
   back: '上一帧',
   frame: '帧',
+  currentFrame: '当前帧',
   nextFrame: '下一帧',
   policy: '识别器、组合规则与自定义插件',
   rule: '组合规则',

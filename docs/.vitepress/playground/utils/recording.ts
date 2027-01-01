@@ -1,4 +1,7 @@
-import { compareRun } from '../../../../examples/vanilla/inspect.ts'
+import {
+  DEFAULT_ADDITIONAL_THRESHOLDS,
+  replayRecording,
+} from '../../../../examples/vanilla/inspect.ts'
 import {
   modes,
   pluginNames,
@@ -24,7 +27,7 @@ function isJsonObject(value: unknown): value is Record<string, unknown> {
  * Bound the work required by replay and SVG layout.
  * @param recording - Raw recording from the import field.
  */
-function validateRecordingSize(recording: unknown) {
+function validateRecordingLimits(recording: unknown) {
   if (
     !isJsonObject(recording)
     || !Array.isArray(recording['frames'])
@@ -106,9 +109,9 @@ function hasMatchingEventDetails(
  * @param recognizerSettings - Settings for one recognizer.
  * @param optionName - Numeric option to read.
  * @param fallback - Value used when an older recording omits the option.
- * @returns Numeric option for validation by compareRun.
+ * @returns Numeric option for validation by replayRecording.
  */
-function readNumericSetting(
+function readNumericRecognizerOption(
   recognizerSettings: unknown,
   optionName: string,
   fallback = Number.NaN,
@@ -126,6 +129,46 @@ function readNumericSetting(
   }
 
   return value
+}
+
+/**
+ * Replay a raw recording or the sample with the reference timing and pan limits.
+ * @param source - Serialized recording, defaulting to the sample.
+ * @returns Reference replay with the default thresholds.
+ */
+export function createBaselineReplay(source = SAMPLE_RECORDING_JSON) {
+  return replayRecording(
+    source,
+    BASELINE_PAN_THRESHOLD,
+    DEFAULT_LONG_PRESS_DELAY,
+  )
+}
+
+/**
+ * Use preset defaults for thresholds absent from older recording exports.
+ * @param settings - Recognizer settings from a replay.
+ * @returns Pinch, rotation and swipe thresholds.
+ */
+export function getAdditionalThresholds(settings: Record<string, unknown>) {
+  const defaults = DEFAULT_ADDITIONAL_THRESHOLDS
+
+  return {
+    pinch: readNumericRecognizerOption(
+      settings['pinch'],
+      'threshold',
+      defaults.pinch,
+    ),
+    rotate: readNumericRecognizerOption(
+      settings['rotate'],
+      'threshold',
+      defaults.rotate,
+    ),
+    swipe: readNumericRecognizerOption(
+      settings['swipe'],
+      'velocity',
+      defaults.swipe,
+    ),
+  }
 }
 
 /**
@@ -168,7 +211,7 @@ function isReplayPolicy(value: unknown): value is ReplayResult['policy'] {
 function restoreBaselineReplay(exportedReplay: Record<string, unknown>) {
   const { settings, build, events, details, recording, policy } = exportedReplay
 
-  validateRecordingSize(recording)
+  validateRecordingLimits(recording)
 
   if (typeof build !== 'string' || !isJsonObject(settings)) {
     throw new RangeError('Invalid reference')
@@ -178,14 +221,12 @@ function restoreBaselineReplay(exportedReplay: Record<string, unknown>) {
     throw new RangeError('Invalid policy')
   }
 
-  const baselineReplay = compareRun(
+  const baselineReplay = replayRecording(
     JSON.stringify(recording),
-    readNumericSetting(settings['pan'], 'threshold'),
-    readNumericSetting(settings['longPress'], 'delay'),
+    readNumericRecognizerOption(settings['pan'], 'threshold'),
+    readNumericRecognizerOption(settings['longPress'], 'delay'),
     {
-      pinch: readNumericSetting(settings['pinch'], 'threshold', 0.02),
-      rotate: readNumericSetting(settings['rotate'], 'threshold', 3),
-      swipe: readNumericSetting(settings['swipe'], 'velocity', 0.3),
+      ...getAdditionalThresholds(settings),
       policy,
     },
   )
@@ -228,14 +269,10 @@ export function parseRecordingInput(
     return restoreBaselineReplay(parsedInput)
   }
 
-  validateRecordingSize(parsedInput)
+  validateRecordingLimits(parsedInput)
 
   return {
-    baselineReplay: compareRun(
-      inputJson,
-      BASELINE_PAN_THRESHOLD,
-      DEFAULT_LONG_PRESS_DELAY,
-    ),
+    baselineReplay: createBaselineReplay(inputJson),
     hasBaselineDetails: true,
     baselineLabel: buildVersion,
   }

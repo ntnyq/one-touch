@@ -1,0 +1,17 @@
+@layer theme, base, components, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" source(none);
+@source '../playground';
+@source './*.vue';
+@source not inline('container');
+
+@theme inline {
+  --color-foreground: var(--vp-c-text-1);
+  --color-primary: var(--vp-c-brand-1);
+  --color-muted: var(--vp-c-divider);
+  --color-ring: var(--vp-c-brand-1);
+  --color-input: var(--vp-c-divider);
+  --color-background: var(--vp-c-bg);
+  --color-popover: var(--vp-c-bg);
+  --color-popover-foreground: var(--vp-c-text-1);
+}

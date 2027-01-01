@@ -3,6 +3,7 @@ import { defaultDocument, useEventListener } from '@vueuse/core'
 import type { GestureInstance } from 'one-touch'
 import { onBeforeUnmount, onMounted, useTemplateRef } from 'vue'
 import { mountSurface } from '../../../../examples/vanilla/playground.ts'
+import { bindLiveKeyboard } from '../utils/liveKeyboard'
 
 /**
  * One binding per mounted input area.
@@ -16,6 +17,10 @@ const props = defineProps<{
    * Native scrolling policy applied while bound.
    */
   action: string
+  /**
+   * Feed keyboard contacts to the same session as pointer input.
+   */
+  keyboard?: boolean
 }>()
 /**
  * Capture input on the stationary wrapper.
@@ -34,7 +39,20 @@ useEventListener(defaultDocument, 'visibilitychange', cancelGesture)
 
 onMounted(() => {
   if (surfaceRef.value) {
-    onBeforeUnmount(mountSurface(surfaceRef.value, props.gesture, props.action))
+    const dispose = mountSurface(surfaceRef.value, props.gesture, props.action)
+    let detach: (() => void) | undefined
+
+    onBeforeUnmount(() => {
+      try {
+        detach?.()
+      } finally {
+        dispose()
+      }
+    })
+
+    if (props.keyboard) {
+      detach = bindLiveKeyboard(surfaceRef.value, props.gesture)
+    }
   }
 })
 </script>

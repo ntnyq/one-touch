@@ -26,18 +26,21 @@ export const SAMPLE_RECORDING_JSON = JSON.stringify({
 export const RECOGNIZER_CONTROLS = [
   {
     key: 'pinch',
+    label: 'pinchRatio',
     max: 1,
     step: 0.01,
     unit: '×',
   },
   {
     key: 'rotate',
+    label: 'rotation',
     max: 90,
     step: 1,
     unit: '°',
   },
   {
     key: 'swipe',
+    label: 'speed',
     max: 3,
     step: 0.01,
     unit: 'px/ms',

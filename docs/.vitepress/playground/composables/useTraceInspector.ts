@@ -1,11 +1,30 @@
 import { computed } from 'vue'
-import { compareRun } from '../../../../examples/vanilla/inspect.ts'
+import { replayRecording } from '../../../../examples/vanilla/inspect.ts'
 import { useRecordingState } from './useRecordingState'
+
+/**
+ * Compare event fields independently of their top-level property order.
+ */
+function getChangedEventFields(
+  baseline: Record<string, unknown> = {},
+  current: Record<string, unknown> = {},
+) {
+  const fields = new Set([...Object.keys(baseline), ...Object.keys(current)])
+
+  for (const key of fields) {
+    if (JSON.stringify(baseline[key]) === JSON.stringify(current[key])) {
+      fields.delete(key)
+    }
+  }
+
+  return fields
+}
 
 export function useTraceInspector() {
   const recordingState = useRecordingState()
   const {
     baselineReplay,
+    frameIndex: selectedFrameIndex,
     panThreshold,
     longPressDelay,
     additionalThresholds,
@@ -14,34 +33,10 @@ export function useTraceInspector() {
   } = recordingState
 
   /**
-   * Compare each parameter separately, ignoring object property order at the top level.
-   * @param frameIndex - Recording frame index.
-   * @param eventIndex - Event index in dispatch order.
-   * @returns Changed parameter names.
-   */
-  function getChangedKeys(frameIndex: number, eventIndex: number) {
-    const baselineDetails =
-      baselineReplay.value.details[frameIndex]?.[eventIndex] ?? {}
-    const currentDetails =
-      currentReplay.value.details[frameIndex]?.[eventIndex] ?? {}
-
-    return [
-      ...new Set([
-        ...Object.keys(baselineDetails),
-        ...Object.keys(currentDetails),
-      ]),
-    ].filter(
-      key =>
-        JSON.stringify(baselineDetails[key])
-        !== JSON.stringify(currentDetails[key]),
-    )
-  }
-
-  /**
    * Replay only when input or settings change.
    */
   const currentReplay = computed(() =>
-    compareRun(
+    replayRecording(
       baselineReplay.value.recording,
       panThreshold.value,
       longPressDelay.value,
@@ -66,15 +61,35 @@ export function useTraceInspector() {
         || (hasBaselineDetails.value
           && events.some(
             (_, eventIndex) =>
-              getChangedKeys(frameIndex, eventIndex).length > 0,
+              getChangedEventFields(
+                baselineReplay.value.details[frameIndex]?.[eventIndex],
+                currentReplay.value.details[frameIndex]?.[eventIndex],
+              ).size > 0,
           )),
     ),
   )
 
+  const changedFieldsByEvent = computed(() => {
+    if (!hasBaselineDetails.value) {
+      return []
+    }
+
+    const index = selectedFrameIndex.value
+    const baseline = baselineReplay.value.details[index] ?? []
+    const current = currentReplay.value.details[index] ?? []
+
+    return Array.from(
+      {
+        length: Math.max(baseline.length, current.length),
+      },
+      (_, i) => getChangedEventFields(baseline[i], current[i]),
+    )
+  })
+
   return {
     ...recordingState,
     currentReplay,
-    getChangedKeys,
+    changedFieldsByEvent,
     frames,
     firstDiffFrameIndex,
   }

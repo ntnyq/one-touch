@@ -1,13 +1,12 @@
 import { ref, shallowRef } from 'vue'
-import { compareRun } from '../../../../examples/vanilla/inspect.ts'
-import { defaults } from '../../../../examples/vanilla/inspectPreset.ts'
+import { createDefaultPolicy } from '../../../../examples/vanilla/inspectPreset.ts'
 import { version } from '../../../../packages/one-touch/package.json'
+import { DEFAULT_LONG_PRESS_DELAY } from '../constants/traceInspector'
 import {
-  DEFAULT_LONG_PRESS_DELAY,
-  BASELINE_PAN_THRESHOLD,
-  SAMPLE_RECORDING_JSON,
-} from '../constants/traceInspector'
-import { parseRecordingInput } from '../utils/recording'
+  createBaselineReplay,
+  getAdditionalThresholds,
+  parseRecordingInput,
+} from '../utils/recording'
 
 export function useRecordingState() {
   /**
@@ -17,13 +16,7 @@ export function useRecordingState() {
   /**
    * Reference results remain fixed while thresholds change.
    */
-  const baselineReplay = shallowRef(
-    compareRun(
-      SAMPLE_RECORDING_JSON,
-      BASELINE_PAN_THRESHOLD,
-      DEFAULT_LONG_PRESS_DELAY,
-    ),
-  )
+  const baselineReplay = shallowRef(createBaselineReplay())
   /**
    * Display label for the reference implementation.
    */
@@ -35,12 +28,12 @@ export function useRecordingState() {
   /**
    * Frame shown in the trace and event comparison.
    */
-  const frameIndex = ref(2)
+  const frameIndex = ref(0)
   /**
    * Pan threshold in pixels.
    */
-  const panThreshold = ref(20)
-  const policy = ref(defaults())
+  const panThreshold = ref(baselineReplay.value.settings.pan.threshold)
+  const policy = ref(createDefaultPolicy())
   /**
    * Hold delay in milliseconds.
    */
@@ -48,35 +41,26 @@ export function useRecordingState() {
   /**
    * Pinch ratio, rotation degrees and swipe speed in pixels per millisecond.
    */
-  const additionalThresholds = ref({
-    pinch: 0.02,
-    rotate: 3,
-    swipe: 0.3,
-  })
+  const additionalThresholds = ref(
+    getAdditionalThresholds(baselineReplay.value.settings),
+  )
   /**
    * Older references include event names and times only.
    */
   const hasBaselineDetails = ref(true)
 
-  function loadRecording() {
+  /**
+   * Apply the imported baseline and its settings, preserving the current replay on invalid input.
+   */
+  function loadBaselineRecording() {
     try {
       const parsedRecording = parseRecordingInput(recordingInput.value, version)
       const loadedReplay = parsedRecording.baselineReplay
 
       hasBaselineDetails.value = parsedRecording.hasBaselineDetails
-      additionalThresholds.value = {
-        pinch: loadedReplay.settings.pinch.threshold,
-        rotate: loadedReplay.settings.rotate.threshold,
-        swipe: loadedReplay.settings.swipe.velocity,
-      }
-      policy.value = {
-        ...loadedReplay.policy,
-        disabled: [...loadedReplay.policy.disabled],
-      }
       baselineReplay.value = loadedReplay
       baselineLabel.value = parsedRecording.baselineLabel
-      panThreshold.value = loadedReplay.settings.pan.threshold
-      longPressDelay.value = loadedReplay.settings.longPress.delay
+      resetSettings()
       frameIndex.value = 0
       hasLoadError.value = false
     } catch {
@@ -84,7 +68,20 @@ export function useRecordingState() {
     }
   }
 
+  function resetSettings() {
+    const loadedReplay = baselineReplay.value
+
+    additionalThresholds.value = getAdditionalThresholds(loadedReplay.settings)
+    policy.value = {
+      ...loadedReplay.policy,
+      disabled: [...loadedReplay.policy.disabled],
+    }
+    panThreshold.value = loadedReplay.settings.pan.threshold
+    longPressDelay.value = loadedReplay.settings.longPress.delay
+  }
+
   return {
+    resetSettings,
     recordingInput,
     baselineReplay,
     baselineLabel,
@@ -95,6 +92,6 @@ export function useRecordingState() {
     longPressDelay,
     additionalThresholds,
     hasBaselineDetails,
-    loadRecording,
+    loadBaselineRecording,
   }
 }

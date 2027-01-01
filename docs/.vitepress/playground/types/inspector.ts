@@ -1,9 +1,9 @@
-import type { compareRun } from '../../../../examples/vanilla/inspect.ts'
+import type { replayRecording } from '../../../../examples/vanilla/inspect.ts'
 
 /**
  * Result of replaying a recording with one recognizer configuration.
  */
-export type ReplayResult = ReturnType<typeof compareRun>
+export type ReplayResult = ReturnType<typeof replayRecording>
 
 /**
  * Validated input frames used by the trace plot.

@@ -9,16 +9,22 @@ export function usePlaygroundI18n() {
     localeIndex.value === 'zh' ? 'zh' : 'root',
   )
 
+  /**
+   * Look up a label or message formatter in the active documentation locale.
+   * @param messageKey - Key shared by the English and Chinese messages.
+   * @returns The localized value for the requested key.
+   */
   function t<K extends PlaygroundMessageKey>(messageKey: K) {
     return PLAYGROUND_MESSAGES[messageLocale.value][messageKey]
   }
 
-  const packagesBasePath = computed(() =>
-    messageLocale.value === 'zh' ? '/zh/packages/' : '/packages/',
-  )
+  const localePath = computed(() => (messageLocale.value === 'zh' ? '/zh' : ''))
+  const packagesBasePath = computed(() => `${localePath.value}/packages/`)
+  const apiBasePath = computed(() => `${localePath.value}/api/`)
 
   return {
     t,
     packagesBasePath,
+    apiBasePath,
   }
 }

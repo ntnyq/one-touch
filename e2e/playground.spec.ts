@@ -1,26 +1,68 @@
 import { readFile } from 'node:fs/promises'
-import { runGenerated } from '../scripts/runGenerated.ts'
+import type { Locator } from '@playwright/test'
+import { runGeneratedGestureTests } from '../scripts/runGenerated.ts'
 import { expect, test } from './fixtures.ts'
+import { openPlayground, selectPlaygroundScene } from './helpers.ts'
+
+async function downloadText(trigger: Locator) {
+  const pending = trigger.page().waitForEvent('download')
+
+  await trigger.click()
+  const download = await pending
+
+  return readFile(await download.path(), 'utf8')
+}
+
+async function loadRecordingJson(inspector: Locator, value: string) {
+  if (!(await inspector.getByRole('textbox').isVisible())) {
+    await inspector
+      .getByText('Import JSON', {
+        exact: true,
+      })
+      .click()
+  }
+
+  await inspector
+    .getByRole('textbox', {
+      name: 'Recording JSON',
+    })
+    .fill(value)
+  await clickLoadRecording(inspector)
+}
+
+async function clickLoadRecording(inspector: Locator) {
+  await inspector
+    .getByText('Load', {
+      exact: true,
+    })
+    .click()
+}
 
 test.beforeEach(async ({ page }) => {
-  await page.goto('/guide/playground.html')
-  await expect(page.locator('.preview')).toHaveCSS('touch-action', 'none')
+  await openPlayground(page)
 })
 
 test('zooms around a double tap and resets on remount', async ({
   page,
-  drive,
+  createGestureDriver,
 }) => {
-  const driver = await drive(page.locator('.preview'))
+  const driver = await createGestureDriver(page.locator('.preview'))
   const output = page.locator('.tools output')
   const point = {
     x: 100,
     y: 100,
   }
 
+  // Keep the recognition timer aligned with the driver during browser round trips.
+  await page.clock.install({
+    time: new Date('2026-01-01T00:00:00Z'),
+  })
+  await page.clock.pauseAt(new Date('2026-01-01T00:01:00Z'))
   await driver.tap(point)
   await driver.advance(60)
+  await page.clock.runFor(60)
   await driver.tap(point)
+  await page.clock.resume()
   await expect(output).toHaveText('200%')
   await page
     .getByRole('button', {
@@ -33,18 +75,13 @@ test('zooms around a double tap and resets on remount', async ({
 
 test('changes the carousel by one slide and rolls back cancellation', async ({
   page,
-  drive,
+  createGestureDriver,
 }) => {
-  await page
-    .getByRole('button', {
-      name: 'Carousel',
-      exact: true,
-    })
-    .click()
+  await selectPlaygroundScene(page, 'Carousel')
   const slider = page.locator('.carousel')
 
   await expect(slider).toHaveCSS('touch-action', 'pan-y')
-  const driver = await drive(slider)
+  const driver = await createGestureDriver(slider)
   const output = page.locator('.tools output')
 
   await driver.drag({
@@ -79,6 +116,13 @@ test('steps through traces, imports previous results and downloads a regression'
 }) => {
   const inspector = page.locator('.inspect')
 
+  await selectPlaygroundScene(page, 'Recording replay')
+  await page
+    .getByText('Try a sample drag', {
+      exact: true,
+    })
+    .click()
+  await page.getByText('View full data').click()
   await expect(inspector.locator('.results article').first()).toContainText(
     'panStart',
   )
@@ -96,46 +140,22 @@ test('steps through traces, imports previous results and downloads a regression'
     })
     .click()
   await expect(inspector).toContainText('3 / 6')
-  const exported = page.waitForEvent('download')
+  const reference = await downloadText(inspector.getByText('Export JSON'))
 
-  await inspector.getByText('Export JSON').click()
-  const file = await (await exported).path()
-
-  await inspector
-    .getByPlaceholder('Recording JSON')
-    .fill(await readFile(file, 'utf8'))
-  await inspector
-    .getByText('Load', {
-      exact: true,
-    })
-    .click()
+  await loadRecordingJson(inspector, reference)
   await expect(inspector).toContainText('Identical events')
-  const reference = await readFile(file, 'utf8')
-
   expect(reference).toContain('"matrix"')
   expect(reference).toContain('"velocity"')
   const altered = reference.replace('"matrix":[1,', '"matrix":[2,')
 
-  await inspector.getByPlaceholder('Recording JSON').fill(altered)
-  await inspector
-    .getByText('Load', {
-      exact: true,
-    })
-    .click()
-  await expect(inspector.locator('.changed').first()).toContainText('matrix')
+  await loadRecordingJson(inspector, altered)
+  await expect(inspector.locator('.changed').first()).toContainText(
+    /Changed field\s*matrix/,
+  )
   await expect(inspector).toContainText('First difference at frame 1')
-  const generated = page.waitForEvent('download')
+  const generated = await downloadText(inspector.getByText('Save Vitest'))
 
-  await inspector.getByText('Save Vitest').click()
-  runGenerated([await readFile(await (await generated).path(), 'utf8')])
-  const load = async (value: string) => {
-    await inspector.getByPlaceholder('Recording JSON').fill(value)
-    await inspector
-      .getByText('Load', {
-        exact: true,
-      })
-      .click()
-  }
+  runGeneratedGestureTests([generated])
   const old: unknown = JSON.parse(reference)
 
   if (
@@ -149,9 +169,10 @@ test('steps through traces, imports previous results and downloads a regression'
 
   Reflect.deleteProperty(old, 'details')
   Reflect.deleteProperty(old, 'policy')
-  await load(JSON.stringify(old))
+  await loadRecordingJson(inspector, JSON.stringify(old))
   await expect(inspector).toContainText('Identical events')
-  await load(
+  await loadRecordingJson(
+    inspector,
     JSON.stringify({
       ...old,
       policy: {
@@ -160,32 +181,54 @@ test('steps through traces, imports previous results and downloads a regression'
     }),
   )
   await expect(inspector).toContainText('Check the recording format')
-  await load(reference)
+  await loadRecordingJson(inspector, reference)
   await expect(inspector).not.toContainText('Check the recording format')
-  const frame = {
-    type: 'start',
-    timeStamp: 0,
-    points: [
-      {
-        id: 1,
-        x: 0,
-        y: 0,
-      },
-    ],
-    changedPoints: [],
-  }
+})
 
-  await load(
-    JSON.stringify({
-      version: 1,
-      frames: Array.from(
-        {
-          length: 50001,
-        },
-        () => frame,
-      ),
-    }),
-  )
+test('rejects recordings above the frame limit', async ({ page }) => {
+  const inspector = page.locator('.inspect')
+
+  await selectPlaygroundScene(page, 'Recording replay')
+  await page.getByText('Import JSON').click()
+  // Build the large fixture in the page to avoid editing 4 MB of text in Firefox.
+  await inspector
+    .getByRole('textbox', {
+      name: 'Recording JSON',
+    })
+    .evaluate((input: HTMLInputElement) => {
+      const frame = {
+        type: 'start',
+        timeStamp: 0,
+        points: [
+          {
+            id: 1,
+            x: 0,
+            y: 0,
+          },
+        ],
+        changedPoints: [],
+      }
+
+      const value = JSON.stringify({
+        version: 1,
+        frames: Array.from(
+          {
+            length: 50001,
+          },
+          () => frame,
+        ),
+      })
+
+      Object.assign(input, {
+        value,
+      })
+      input.dispatchEvent(
+        new Event('input', {
+          bubbles: true,
+        }),
+      )
+    })
+  await clickLoadRecording(inspector)
   await expect(inspector).toContainText('Check the recording format')
 })
 
@@ -194,7 +237,23 @@ test('compares a custom recognizer against the preset and retains its policy', a
 }) => {
   const inspector = page.locator('.inspect')
 
-  await inspector.locator('summary').click()
+  await selectPlaygroundScene(page, 'Recording replay')
+  await page
+    .getByText('Try a sample drag', {
+      exact: true,
+    })
+    .click()
+  await page.getByText('View full data').click()
+
+  for (const title of ['Recognizers', 'Rule', 'Custom plugin']) {
+    await inspector
+      .locator('summary')
+      .filter({
+        hasText: title,
+      })
+      .click()
+  }
+
   await inspector
     .getByRole('checkbox', {
       name: 'travel',
@@ -218,15 +277,13 @@ test('compares a custom recognizer against the preset and retains its policy', a
     .selectOption('pan')
   await inspector.getByLabel('travel.distance').fill('5')
   await inspector
-    .getByText('Back', {
+    .getByRole('button', {
+      name: 'Back',
       exact: true,
     })
     .click()
   await expect(inspector.locator('article').last()).toContainText('travel')
-  const exported = page.waitForEvent('download')
-
-  await inspector.getByText('Export JSON').click()
-  const json = await readFile(await (await exported).path(), 'utf8')
+  const json = await downloadText(inspector.getByText('Export JSON'))
 
   await inspector
     .getByRole('checkbox', {
@@ -234,12 +291,7 @@ test('compares a custom recognizer against the preset and retains its policy', a
       exact: true,
     })
     .uncheck()
-  await inspector.getByPlaceholder('Recording JSON').fill(json)
-  await inspector
-    .getByText('Load', {
-      exact: true,
-    })
-    .click()
+  await loadRecordingJson(inspector, json)
   await expect(inspector).toContainText('Identical events')
   await expect(
     inspector.getByRole('checkbox', {
@@ -251,17 +303,13 @@ test('compares a custom recognizer against the preset and retains its policy', a
 
 test('rolls back an interrupted swipe and requires explicit deletion', async ({
   page,
-  drive,
+  createGestureDriver,
 }) => {
-  await page
-    .getByRole('button', {
-      name: 'Swipe to delete',
-    })
-    .click()
+  await selectPlaygroundScene(page, 'Swipe to delete')
   const rows = page.locator('.slide-row')
   const count = await rows.count()
   const row = rows.first()
-  const driver = await drive(row.locator('.row-content'))
+  const driver = await createGestureDriver(row.locator('.row-content'))
 
   await driver.press({
     x: 180,
@@ -312,17 +360,19 @@ test('uses the VitePress locale for scene controls and inspector messages', asyn
       name: '放大',
     }),
   ).toBeEnabled()
-  await lab
-    .getByRole('button', {
-      name: '滑动删除',
-    })
-    .click()
+  await selectPlaygroundScene(page, '滑动删除')
   await expect(
     lab.getByRole('button', {
       name: '操作 雪山湖畔',
     }),
   ).toBeVisible()
-  await lab.getByPlaceholder('录制 JSON').fill('{')
+  await selectPlaygroundScene(page, '录制回放')
+  await lab.getByText('导入 JSON').click()
+  await lab
+    .getByRole('textbox', {
+      name: '录制 JSON',
+    })
+    .fill('{')
   await lab
     .getByRole('button', {
       name: '载入',
@@ -333,14 +383,10 @@ test('uses the VitePress locale for scene controls and inspector messages', asyn
 
 test('cancels pending drags on blur and visibility changes', async ({
   page,
-  drive,
+  createGestureDriver,
 }) => {
-  await page
-    .getByRole('button', {
-      name: 'Carousel',
-    })
-    .click()
-  const driver = await drive(page.locator('.carousel'))
+  await selectPlaygroundScene(page, 'Carousel')
+  const driver = await createGestureDriver(page.locator('.carousel'))
   const stage = page.locator('.stage')
 
   for (const event of ['blur', 'visibilitychange']) {
@@ -362,4 +408,246 @@ test('cancels pending drags on blur and visibility changes', async ({
     await expect(page.locator('.tools output')).toContainText('1 /')
     await driver.cancel()
   }
+})
+
+test('shows live motion and failed recognizers', async ({
+  page,
+  createGestureDriver,
+}) => {
+  const panel = page.locator('.live')
+
+  await selectPlaygroundScene(page, 'Live gestures')
+  await page
+    .locator('.inspect summary')
+    .filter({
+      hasText: 'Rule',
+    })
+    .click()
+  await page
+    .getByLabel('Rule', {
+      exact: true,
+    })
+    .selectOption('race')
+  // Keep layout-induced mouse moves away from the synthetic touch pointer.
+  await page.mouse.move(0, 0)
+  const driver = await createGestureDriver(panel.locator('.live-surface'))
+
+  await driver.press({
+    x: 50,
+    y: 60,
+  })
+  await driver.move({
+    x: 150,
+    y: 60,
+  })
+  await expect(panel).toContainText('right')
+  await expect(panel).toContainText('Winner pan')
+  await expect(panel).toContainText('Lost competition')
+  await expect(
+    panel.locator('span').filter({
+      hasText: /^pan$/,
+    }),
+  ).toBeVisible()
+  await driver.release()
+  await driver.tap({
+    x: 50,
+    y: 60,
+  })
+  await expect(panel).toContainText('Pan threshold not reached')
+  await expect(panel).toContainText('Contacts 0')
+  await driver.advance(400)
+  await driver.press({
+    x: 40,
+    y: 50,
+  })
+  await driver.advance(600)
+  await expect(
+    panel.locator('span').filter({
+      hasText: /^longPress$/,
+    }),
+  ).toBeVisible()
+  await driver.release()
+})
+
+test('navigates scenes and controls the preview, carousel and drawer by keyboard', async ({
+  page,
+}) => {
+  await page.setViewportSize({
+    width: 1280,
+    height: 820,
+  })
+  const toolbar = page.locator('.touch-lab [role=toolbar]')
+  const preview = page.locator('.preview')
+  const output = page.locator('.tools output')
+
+  await toolbar.locator('[aria-pressed=true]').focus()
+  await page.keyboard.press('Tab')
+  await expect(preview).toBeFocused()
+  await page.keyboard.press('=')
+  await expect(output).toHaveText('150%')
+  await page.keyboard.press('ArrowRight')
+  await expect(preview.locator('img')).toHaveAttribute(
+    'style',
+    /translate\(32px/,
+  )
+  await page.keyboard.press('0')
+  await expect(output).toHaveText('100%')
+  await page.keyboard.press('Shift+Tab')
+  await page.keyboard.press('ArrowRight')
+  await expect(toolbar.locator('[aria-pressed=true]')).toHaveText('Carousel')
+  await page.keyboard.press('Tab')
+  await expect(page.locator('.carousel')).toBeFocused()
+  await page.keyboard.press('End')
+  await expect(output).toContainText('3 / 3')
+  await page.keyboard.press('ArrowRight')
+  await expect(output).toContainText('3 / 3')
+  await page.keyboard.press('Home')
+  await expect(output).toContainText('1 / 3')
+  await page.keyboard.press('Shift+Tab')
+  await page.keyboard.press('ArrowRight')
+  await page.keyboard.press('Tab')
+  const drawer = page.locator('[aria-controls=drawer-details]')
+
+  await expect(drawer).toBeFocused()
+  await page.keyboard.press('ArrowUp')
+  await expect(drawer).toHaveAttribute('aria-expanded', 'true')
+  await page.keyboard.press('Escape')
+  await expect(drawer).toHaveAttribute('aria-expanded', 'false')
+  await expect(drawer).toBeFocused()
+})
+
+test('restores focus when closing, deleting and undoing saved images', async ({
+  page,
+}) => {
+  await page.setViewportSize({
+    width: 1280,
+    height: 820,
+  })
+  await page.locator('.touch-lab [role=toolbar] [aria-pressed=true]').focus()
+  await page.keyboard.press('End')
+  await expect(page.locator('.capture-surface')).toBeVisible()
+  await page.keyboard.press('ArrowLeft')
+  await expect(page.locator('.live-surface')).toBeVisible()
+  await selectPlaygroundScene(page, 'Swipe to delete')
+  await page.locator('.touch-lab [role=toolbar] [aria-pressed=true]').focus()
+  const rows = page.locator('.slide-row')
+  const actions = rows.first().locator('[aria-expanded]')
+
+  await page.keyboard.press('Tab')
+  await expect(actions).toBeFocused()
+  await page.keyboard.press('Enter')
+  await page.keyboard.press('Tab')
+  await expect(rows.first().locator('.delete')).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(actions).toBeFocused()
+  await expect(actions).toHaveAttribute('aria-expanded', 'false')
+
+  for (const count of [2, 1, 0]) {
+    await expect(actions).toBeFocused()
+    await page.keyboard.press('Enter')
+    await page.keyboard.press('Tab')
+    await page.keyboard.press('Enter')
+    await expect(rows).toHaveCount(count)
+  }
+
+  await expect(page.locator('.stage header button')).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(actions).toBeFocused()
+  await expect(page.locator('.stage [role=status]')).toContainText(
+    'Restored Northern lights',
+  )
+})
+
+test('drives live contacts and loads recordings from the keyboard', async ({
+  page,
+}) => {
+  const surface = page.locator('.live-surface')
+  const panel = page.locator('.live')
+  const input = page.getByRole('textbox', {
+    name: 'Recording JSON',
+  })
+
+  await selectPlaygroundScene(page, 'Live gestures')
+  await surface.focus()
+  await page.keyboard.down('Space')
+  await page.keyboard.press('ArrowRight')
+  await expect(panel).toContainText('right')
+  await page.keyboard.up('Space')
+  await expect(panel).toContainText('Contacts 0')
+  await page.keyboard.down('Space')
+  await page.keyboard.press('Escape')
+  await page.keyboard.up('Space')
+  await expect(panel).toContainText('Gesture cancelled')
+  await page.keyboard.down('Space')
+  await page.locator('.directory-trigger').focus()
+  await page.keyboard.up('Space')
+  await expect(panel).toContainText('Contacts 0')
+  await selectPlaygroundScene(page, 'Recording replay')
+  await page.getByText('Import JSON').click()
+  await input.fill('{')
+  await input.press('Enter')
+  await expect(input).toHaveAttribute('aria-invalid', 'true')
+  await input.fill('')
+  await input.press('Enter')
+  await expect(input).toBeHidden()
+  await expect(
+    page.getByRole('slider', {
+      name: 'Frame',
+    }),
+  ).toHaveAttribute('aria-valuetext', /^1 \/ /)
+})
+
+test('captures a drag, replays it and resets edited thresholds', async ({
+  page,
+  createGestureDriver,
+}) => {
+  await selectPlaygroundScene(page, 'Recording replay')
+  const surface = page.locator('.capture-surface')
+  const driver = await createGestureDriver(surface)
+
+  await driver.press({
+    x: 42,
+    y: 50,
+  })
+  await driver.advance(100)
+  await driver.move({
+    x: 60,
+    y: 50,
+  })
+  await driver.advance(100)
+  await driver.release()
+  await expect(page.locator('.difference')).toContainText('Identical events')
+  const distance = page.getByRole('spinbutton', {
+    name: 'Pan distance',
+  })
+
+  await distance.fill('30')
+  await distance.press('Enter')
+  await page
+    .getByRole('button', {
+      name: 'First difference',
+    })
+    .click()
+  await expect(page.locator('.difference')).toContainText('18 px')
+  await page
+    .getByRole('button', {
+      name: 'Reset',
+      exact: true,
+    })
+    .click()
+  await expect(distance).toHaveValue('8')
+  await expect(page.locator('.difference')).toContainText('Identical events')
+  await page.getByLabel('Playback speed').selectOption('2')
+  await page
+    .getByRole('button', {
+      name: 'Play',
+      exact: true,
+    })
+    .click()
+  await expect(
+    page.getByRole('button', {
+      name: 'Next',
+      exact: true,
+    }),
+  ).toBeDisabled()
 })

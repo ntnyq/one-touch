@@ -1,7 +1,7 @@
 import { refAutoReset, useObjectUrl } from '@vueuse/core'
 import { nextTick } from 'vue'
 import type { ComputedRef } from 'vue'
-import { generateTest } from '../../../../examples/vanilla/inspect.ts'
+import { generateReplayTest } from '../../../../examples/vanilla/inspect.ts'
 import { version } from '../../../../packages/one-touch/package.json'
 import type { ReplayResult } from '../types/inspector'
 
@@ -15,7 +15,7 @@ export function useReplayDownload(replay: ComputedRef<ReplayResult>) {
    */
   async function downloadReplay(asTest: boolean) {
     const content = asTest
-      ? generateTest(replay.value)
+      ? generateReplayTest(replay.value)
       : JSON.stringify({
           ...replay.value,
           build: version,
