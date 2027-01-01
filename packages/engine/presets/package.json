@@ -1,0 +1,64 @@
+{
+  "name": "@one-touch/presets",
+  "version": "0.0.1",
+  "description": "Gesture presets for image previews, carousels, canvases, drawers, sorting, split panes, boards and image cropping",
+  "keywords": [
+    "gesture",
+    "gesture-recognition",
+    "one-touch",
+    "pan",
+    "pinch",
+    "rotate",
+    "swipe",
+    "tap",
+    "touch",
+    "typescript"
+  ],
+  "homepage": "https://one-touch.ntnyq.dev",
+  "bugs": {
+    "url": "https://github.com/ntnyq/one-touch/issues"
+  },
+  "license": "MIT",
+  "author": {
+    "name": "ntnyq",
+    "email": "ntnyq13@gmail.com"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ntnyq/one-touch.git",
+    "directory": "packages/engine/presets"
+  },
+  "files": [
+    "dist",
+    "README.zh-CN.md"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": "./src/index.ts",
+  "publishConfig": {
+    "main": "./dist/index.js",
+    "types": "./dist/index.d.ts",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "./package.json": "./package.json"
+    },
+    "access": "public"
+  },
+  "scripts": {
+    "build": "tsdown",
+    "dev": "tsdown --watch",
+    "prepack": "pnpm run build"
+  },
+  "dependencies": {
+    "@one-touch/core": "workspace:*",
+    "@one-touch/interactions": "workspace:*",
+    "@one-touch/manager": "workspace:*",
+    "@one-touch/math": "workspace:*",
+    "@one-touch/physics": "workspace:*",
+    "@one-touch/plugin": "workspace:*",
+    "@one-touch/recognizers": "workspace:*"
+  }
+}
