@@ -23,7 +23,7 @@ function loadTopic(path: string) {
     || english.length !== chinese.length
     || english.some(
       ({ name, anchor }, index) =>
-        name !== chinese[index]?.name || anchor !== chinese[index]?.anchor,
+        name !== chinese[index]?.name || anchor !== chinese[index].anchor,
     )
   ) {
     throw new Error(`API outlines differ or are empty in ${path}.md`)

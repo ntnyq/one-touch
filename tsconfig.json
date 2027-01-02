@@ -16,7 +16,7 @@
   },
   "include": [
     "**/*",
-    "docs/.vitepress/config.ts",
+    "docs/.vitepress/*.ts",
     "docs/.vitepress/playground/**/*.ts"
   ],
   "exclude": [

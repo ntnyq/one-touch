@@ -9,13 +9,16 @@ import assert from 'node:assert/strict'
 function readCodeBlock(section: string, label: string) {
   const block = section.split(`- **${label}**\n\n`)[1]
 
-  assert.ok(block, `Missing ${label} for ${section.split('\n')[0]}`)
+  assert.ok(
+    block !== undefined && block !== '',
+    `Missing ${label} for ${section.split('\n')[0]}`,
+  )
   const match = block.match(/^  ```(ts|vue)\n([\s\S]*?)\n  ```(?:\n|$)/)
 
   assert.ok(match, `Missing ${label} fence for ${section.split('\n')[0]}`)
   const [, language, code] = match
 
-  assert.ok(language && code)
+  assert.ok(language !== undefined && code !== undefined)
   assert.ok(code.trim(), `Empty ${label} for ${section.split('\n')[0]}`)
 
   return {
@@ -61,7 +64,7 @@ export function readApiEntries(source: string, locale: 'en' | 'zh') {
       assert.ok(anchor !== undefined, `Missing anchor for ${name}`)
       assert.ok(paths, `Missing import paths for ${name}`)
       assert.ok(
-        summary && !summary.startsWith('- '),
+        summary !== undefined && !/^(?:$|- )/.test(summary),
         `Missing summary for ${name}`,
       )
       assert.ok(file !== undefined, `Missing source link for ${name}`)

@@ -12,7 +12,7 @@ function readApiLinks(html: string, page: URL) {
   const links = []
 
   for (const [, href] of html.matchAll(/<a\b[^>]* href="([^"]*#[^"]+)"/g)) {
-    assert.ok(href)
+    assert.ok(href !== undefined)
     const url = new URL(href, page)
     const target = url.pathname.replace(/\.html$/, '')
 
