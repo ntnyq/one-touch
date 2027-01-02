@@ -131,6 +131,29 @@ it('rejects invalid captures before creating a session', async () => {
   for (const data of [
     {
       ...recording,
+      frames: [
+        {
+          ...start,
+          points: [null],
+        },
+      ],
+    },
+    {
+      ...recording,
+      frames: [
+        {
+          ...start,
+          changedPoints: [
+            {
+              ...point,
+              pen: null,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      ...recording,
       version: 2,
     },
     {
@@ -622,4 +645,17 @@ it('keeps diagnostics separate from decisions, event counts and timing boundarie
   ])
   manager.destroy()
   expect(live.getState().debug).toStrictEqual([])
+})
+
+it('destroys a partially replayed session when pacing exceeds the host timer range', async () => {
+  const gesture = createSession()
+  const destroy = vi.spyOn(gesture, 'destroy')
+
+  await expect(
+    replay(recording, () => gesture, {
+      speed: 1e-9,
+    }),
+  ).rejects.toThrow('Replay delay too large')
+  expect(destroy).toHaveBeenCalledOnce()
+  expect(gesture.getState()).toBeUndefined()
 })

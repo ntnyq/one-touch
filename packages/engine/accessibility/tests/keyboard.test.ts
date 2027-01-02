@@ -208,3 +208,55 @@ it('reaches off-grid limits and reverses without replaying excess movement', () 
   expect(edit.handle('ArrowDown', rect)?.value.y).toBe(12)
   expect(edit.handle('ArrowUp', rect)?.value.y).toBe(10)
 })
+
+it('handles boundary keys without refocusing the same cell or inventing a focus target', () => {
+  const focus = vi.fn<() => void>()
+  const grid = createFocusManager(3, 2, focus, [1])
+
+  expect(grid.handle('ArrowRight')).toBe(true)
+  expect(grid.handle('Home')).toBe(true)
+  expect(grid.index).toBe(0)
+  expect(createFocusManager(1, 1, focus, [0]).handle('ArrowDown')).toBe(false)
+  expect(focus).not.toHaveBeenCalled()
+})
+
+it('rejects stale focus indices while allowing the unfocused sentinel', () => {
+  const next = createKeyboardNavigation(3, 2)
+
+  expect(next(-1, 'ArrowRight')).toBe(-1)
+  expect(next(-1, 'Home')).toBe(0)
+
+  for (const index of [-2, 1.5, 3]) {
+    expect(() => next(index, 'Home')).toThrow('Invalid focus index')
+  }
+})
+
+it('reverses both trailing edges immediately after hitting the maximum size', () => {
+  const resize = createKeyboardResize(4, {
+    edges: {
+      right: true,
+      bottom: true,
+    },
+    maxSize: {
+      width: 15,
+      height: 15,
+    },
+  })
+
+  resize.handle('Enter', rect)
+
+  for (const key of ['ArrowRight', 'ArrowDown', 'ArrowRight', 'ArrowDown']) {
+    resize.handle(key, rect)
+  }
+
+  expect(resize.handle('ArrowLeft', rect)?.value).toStrictEqual({
+    ...rect,
+    width: 11,
+    height: 15,
+  })
+  expect(resize.handle('ArrowUp', rect)?.value).toStrictEqual({
+    ...rect,
+    width: 11,
+    height: 11,
+  })
+})

@@ -99,3 +99,72 @@ it('uses touch snapshots on targets without pointer support', () => {
   unbind()
   gesture.destroy()
 })
+
+it('rejects a document without a window before dispatch', () => {
+  const el = document.createElement('div')
+
+  expect(() =>
+    createDOMDriver({
+      ownerDocument: {
+        defaultView: null,
+      },
+      dispatchEvent: el.dispatchEvent.bind(el),
+    }),
+  ).toThrow('Missing DOM window')
+})
+
+it('uses the host Event constructor when pointer handlers exist without PointerEvent', () => {
+  const events: Event[] = []
+  const surface = {
+    onpointerdown: null,
+    ownerDocument: {
+      defaultView: {
+        Event,
+      },
+    },
+    dispatchEvent(event: Event) {
+      events.push(event)
+
+      return true
+    },
+  }
+  const driver = createDOMDriver(surface)
+
+  driver.press({
+    id: 3,
+    x: 10,
+    pressure: 0.25,
+  })
+  driver.advance(12)
+  driver.move({
+    id: 3,
+    x: 18,
+  })
+  driver.release(3)
+  expect(events).toMatchObject([
+    {
+      type: 'pointerdown',
+      pointerId: 3,
+      clientX: 10,
+      pressure: 0.25,
+      buttons: 1,
+      timeStamp: 0,
+    },
+    {
+      type: 'pointermove',
+      pointerId: 3,
+      clientX: 18,
+      button: -1,
+      timeStamp: 12,
+    },
+    {
+      type: 'pointerup',
+      pointerId: 3,
+      clientX: 18,
+      buttons: 0,
+      pressure: 0,
+      timeStamp: 12,
+    },
+  ])
+  driver.destroy()
+})

@@ -1,7 +1,9 @@
+// @vitest-environment happy-dom
+/// <reference lib="dom" />
 import { expect, it, vi } from 'vitest'
 import { createPlaywrightDriver } from '../src/playwright.ts'
 
-function createPlaywrightFixture() {
+function createPlaywrightFixture(browserName = 'chromium') {
   const session = {
     send: vi.fn<() => Promise<void>>(async () => {}),
     detach: vi.fn<() => Promise<void>>(async () => {}),
@@ -11,7 +13,7 @@ function createPlaywrightFixture() {
       return {
         browserType() {
           return {
-            name: () => 'chromium',
+            name: () => browserName,
           }
         },
       }
@@ -24,10 +26,12 @@ function createPlaywrightFixture() {
     isClosed: vi.fn<() => boolean>(() => false),
   }
   const element = {
-    boundingBox: vi.fn<() => Promise<{ x: number; y: number }>>(async () => ({
-      x: 20,
-      y: 30,
-    })),
+    boundingBox: vi.fn<() => Promise<{ x: number; y: number } | null>>(
+      async () => ({
+        x: 20,
+        y: 30,
+      }),
+    ),
     dispose: vi.fn<() => Promise<void>>(async () => {}),
     evaluate: vi.fn<() => Promise<boolean>>(async () => true),
   }
@@ -174,5 +178,279 @@ it('rejects overlong operations before dispatch or changes to held contacts', as
   await driver.press()
   await expect(driver.advance(duration)).rejects.toThrow(RangeError)
   expect(driver.points).toHaveLength(1)
+  await driver.destroy()
+})
+
+it('rejects non-Chromium CDP input before probing touch support', async () => {
+  const { connect, page, context } = createPlaywrightFixture('webkit')
+
+  await expect(connect()).rejects.toThrow('CDP requires Chromium')
+  expect(page.evaluate).not.toHaveBeenCalled()
+  expect(context.newCDPSession).not.toHaveBeenCalled()
+})
+
+it('keeps the page reserved until the last CDP contact lifts', async () => {
+  const { connect, context, session } = createPlaywrightFixture()
+  const first = await connect()
+  const other = createPlaywrightFixture().session
+
+  context.newCDPSession.mockResolvedValueOnce(other)
+  const second = await connect()
+
+  await first.press([
+    {
+      id: 1,
+      x: 5,
+      pressure: 0.4,
+    },
+    {
+      id: 2,
+      x: 20,
+    },
+  ])
+  await expect(second.press()).rejects.toThrow('Concurrent CDP input')
+  await first.release(1)
+  expect(session.send).toHaveBeenLastCalledWith('Input.dispatchTouchEvent', {
+    type: 'touchEnd',
+    touchPoints: [
+      {
+        id: 1,
+        x: 25,
+        y: 30,
+        force: 0.4,
+      },
+    ],
+  })
+  await expect(second.press()).rejects.toThrow('Concurrent CDP input')
+  expect(other.send).not.toHaveBeenCalled()
+  await first.release(2)
+  await second.press()
+  expect(other.send).toHaveBeenCalledOnce()
+  await first.destroy()
+  await second.destroy()
+})
+
+it('disposes an invisible target and allows retry after it becomes visible', async () => {
+  const { connect, element, session } = createPlaywrightFixture()
+  const driver = await connect()
+
+  element.boundingBox.mockResolvedValueOnce(null)
+  await expect(driver.press()).rejects.toThrow('Target not visible')
+  expect(element.dispose).toHaveBeenCalledOnce()
+  expect(session.send).not.toHaveBeenCalled()
+  await driver.press()
+  expect(driver.points).toHaveLength(1)
+  await driver.destroy()
+})
+
+it('rejects overlapping actions and destruction without disturbing a pending press', async () => {
+  const { connect } = createPlaywrightFixture()
+  const driver = await connect()
+  const press = driver.press()
+
+  await Promise.all([
+    expect(driver.release()).rejects.toThrow('Concurrent input'),
+    expect(driver.destroy()).rejects.toThrow('Concurrent input'),
+    press,
+  ])
+  expect(driver.points).toHaveLength(1)
+  await driver.destroy()
+})
+
+function createSyntheticLocator(node: Element) {
+  const { locator, element } = createPlaywrightFixture()
+
+  return {
+    ...locator,
+    async elementHandle() {
+      return {
+        ...element,
+        async evaluate<T, Args extends unknown[]>(
+          fn: (target: unknown, ...args: Args) => T,
+          ...args: Args
+        ) {
+          return fn(node, ...args)
+        },
+      }
+    },
+  }
+}
+
+it('dispatches only changed pointers with element offsets and release pressure', async () => {
+  const node = document.body.appendChild(document.createElement('div'))
+  const events: Event[] = []
+
+  for (const name of [
+    'pointerdown',
+    'pointermove',
+    'pointerup',
+    'pointercancel',
+  ]) {
+    node.addEventListener(name, event => events.push(event))
+  }
+
+  const driver = await createPlaywrightDriver(createSyntheticLocator(node))
+
+  try {
+    await driver.press([
+      {
+        id: 1,
+        x: 5,
+      },
+      {
+        id: 2,
+        y: 8,
+      },
+    ])
+    await driver.move({
+      id: 2,
+      x: 10,
+      pressure: 0.3,
+    })
+    await driver.release(1)
+    await driver.reset()
+    expect(events).toMatchObject([
+      {
+        type: 'pointerdown',
+        pointerId: 1,
+        clientX: 25,
+        clientY: 30,
+        pressure: 0.5,
+        buttons: 1,
+        timeStamp: 0,
+      },
+      {
+        type: 'pointerdown',
+        pointerId: 2,
+        clientY: 38,
+      },
+      {
+        type: 'pointermove',
+        pointerId: 2,
+        clientX: 30,
+        pressure: 0.3,
+        button: -1,
+      },
+      {
+        type: 'pointerup',
+        pointerId: 1,
+        buttons: 0,
+        pressure: 0,
+      },
+      {
+        type: 'pointercancel',
+        pointerId: 2,
+        buttons: 0,
+        pressure: 0,
+      },
+    ])
+  } finally {
+    node.remove()
+    await driver.destroy()
+  }
+})
+
+it('keeps remaining and lifted touches separate in viewport coordinates', async () => {
+  const node = document.body.appendChild(
+    document.createElementNS('urn:test', 'surface'),
+  )
+  const events: Event[] = []
+
+  node.addEventListener('touchend', event => events.push(event))
+  const locator = createSyntheticLocator(node)
+  const scroll = vi.spyOn(locator, 'scrollIntoViewIfNeeded')
+  const driver = await createPlaywrightDriver(locator, {
+    coordinates: 'viewport',
+  })
+
+  try {
+    await driver.press([
+      {
+        id: 1,
+        x: 5,
+      },
+      {
+        id: 2,
+        y: 8,
+        pressure: 0.4,
+      },
+    ])
+    await driver.release(1)
+    expect(scroll).not.toHaveBeenCalled()
+    expect(events).toMatchObject([
+      {
+        touches: [
+          {
+            identifier: 2,
+            clientX: 0,
+            clientY: 8,
+            force: 0.4,
+          },
+        ],
+        changedTouches: [
+          {
+            identifier: 1,
+            clientX: 5,
+            clientY: 0,
+          },
+        ],
+      },
+    ])
+  } finally {
+    await driver.destroy()
+    node.remove()
+  }
+})
+
+it('starts the hold after target resolution and keeps advance free of input events', async () => {
+  vi.useFakeTimers()
+
+  try {
+    const { connect, session, element } = createPlaywrightFixture()
+
+    element.boundingBox.mockImplementationOnce(async () => {
+      await new Promise<void>(resolve => {
+        setTimeout(resolve, 40)
+      })
+
+      return {
+        x: 0,
+        y: 0,
+      }
+    })
+    const driver = await connect()
+    const tap = driver.tap({
+      duration: 20,
+    })
+
+    await vi.advanceTimersByTimeAsync(59)
+    expect(session.send).toHaveBeenCalledOnce()
+    await vi.advanceTimersByTimeAsync(1)
+    await tap
+    expect(session.send).toHaveBeenCalledTimes(2)
+    const advance = driver.advance(25)
+
+    await vi.advanceTimersByTimeAsync(24)
+    await expect(driver.press()).rejects.toThrow('Concurrent input')
+    await vi.advanceTimersByTimeAsync(1)
+    await advance
+    expect(session.send).toHaveBeenCalledTimes(2)
+    await driver.destroy()
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+it('rejects empty contact batches without releasing an active pointer', async () => {
+  const { connect, session } = createPlaywrightFixture()
+  const driver = await connect()
+
+  await expect(driver.press([])).rejects.toThrow('Empty contact list')
+  await driver.press()
+  await expect(driver.move([])).rejects.toThrow('Empty contact list')
+  await expect(driver.release([])).rejects.toThrow('Empty contact list')
+  expect(driver.points).toHaveLength(1)
+  expect(session.send).toHaveBeenCalledOnce()
+  await driver.release()
   await driver.destroy()
 })

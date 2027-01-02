@@ -176,6 +176,8 @@ export function mount(
     events,
     instance,
     hide: () => component.pageLifetimes.hide.call(host),
+    show: () => component.pageLifetimes.show.call(host),
+    resize: () => component.pageLifetimes.resize.call(host),
     detach: () => lifetimes.detached.call(host),
     refresh: () => Object.values(observers)[0]?.call(host),
   }

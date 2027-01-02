@@ -165,3 +165,79 @@ it('resolves auto, resets only on changed settings and blocks disabled contacts'
   send('touchend', 60, [], [point(30)])
   expect(data.view.x).toBe(30)
 })
+
+it('drops late WXS notifications from a hidden, replaced or detached surface', () => {
+  const { host, data, methods, events, hide, show, detach } = mount(
+    'pan',
+    'wxs',
+  )
+  const view = {
+    ...data.view,
+    x: 75,
+  }
+
+  function deliver(id: number) {
+    methods.reportDecision.call(host, {
+      id,
+      decision: {
+        type: 'activate',
+        reason: 'distance',
+      },
+    })
+    methods.forwardHandoff.call(host, {
+      id,
+      handoff: {
+        axis: 'x',
+        delta: 10,
+        reason: 'edge',
+      },
+    })
+    methods.previewTransform.call(host, {
+      ...view,
+      id,
+      cancelled: false,
+    })
+    methods.releaseTransform.call(host, {
+      id,
+      view,
+    })
+    methods.settleTransform.call(host, {
+      id,
+      view,
+    })
+    methods.commitSwipe.call(host, {
+      id,
+      swipe: {
+        center: pointXY,
+        movement: pointXY,
+        velocity: pointXY,
+        direction: 'right',
+      },
+    })
+  }
+
+  const pointXY = {
+    x: 1,
+    y: 0,
+  }
+  const previous = data.revision
+
+  hide()
+  deliver(data.revision)
+  show()
+  deliver(previous)
+  expect(events).not.toHaveBeenCalled()
+  expect(data.view.x).toBe(0)
+  methods.releaseTransform.call(host, {
+    id: data.revision,
+    view,
+  })
+  expect(events).toHaveBeenCalledOnce()
+  detach()
+  deliver(data.revision)
+  methods.setTransform.call(host, {
+    x: 90,
+  })
+  expect(data.view.x).toBe(0)
+  expect(events).toHaveBeenCalledOnce()
+})

@@ -79,3 +79,51 @@ it('tracks motion, arbitration and failure frames without raw events', () => {
   expect(state.decisions.length).toBeGreaterThan(0)
   gesture.destroy()
 })
+
+it('reports direction on simultaneous samples without dividing by zero', () => {
+  const live = createLiveDebugger()
+  const gesture = createGesture({
+    ...live,
+  })
+
+  function send(
+    type: 'start' | 'move',
+    timeStamp: number,
+    x: number,
+    y: number,
+  ) {
+    const point = {
+      id: 1,
+      x,
+      y,
+    }
+
+    gesture.feed({
+      type,
+      timeStamp,
+      points: [point],
+      changedPoints: [point],
+    })
+
+    return live.getState().sample
+  }
+
+  send('start', 0, 0, 0)
+  expect(send('move', 0, -4, 4)).toMatchObject({
+    direction: 'left',
+    speed: 0,
+  })
+  expect(send('move', 5, -4, -6)).toMatchObject({
+    direction: 'up',
+    speed: 2,
+  })
+  expect(send('move', 10, -4, 9)).toMatchObject({
+    direction: 'down',
+    speed: 3,
+  })
+  expect(send('move', 15, -4, 9)).toMatchObject({
+    direction: 'none',
+    speed: 0,
+  })
+  gesture.destroy()
+})

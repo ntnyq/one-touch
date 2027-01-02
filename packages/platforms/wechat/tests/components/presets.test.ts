@@ -251,3 +251,55 @@ it('hands off outward gestures only from the non-circular carousel edge', () => 
     delta: 50,
   })
 })
+
+it('pages backward while the preview component is not mounted', () => {
+  const { host, swipe, photo } = gallery()
+
+  host.data.index = 1
+  Object.assign(host, {
+    selectComponent: () => undefined,
+  })
+  swipe(60)
+  expect(host.data.index).toBe(0)
+  expect(host.triggerEvent).toHaveBeenCalledExactlyOnceWith('change', {
+    current: 0,
+  })
+  photo.detach()
+})
+
+it('restores default sheet heights when the parent clears all usable stops', () => {
+  const host = panel()
+  const sheet = createBottomSheet()
+
+  sheet.lifetimes.attached.call(host)
+  host.data.snapPoints = [0, -1, Number.NaN]
+  host.data.initialIndex = Number.NaN
+  host.data.closeOnSwipe = false
+  sheet.observers['snapPoints, initialIndex, closeOnSwipe'].call(host)
+  expect(host.data.heights).toStrictEqual([120, 360])
+  expect(host.data.index).toBe(0)
+  expect(host.data.offsets).toHaveLength(host.data.heights.length)
+  expect(host.data.offsets[0]).toBe(0)
+  expect(host.triggerEvent).not.toHaveBeenCalled()
+})
+
+it('resets an open cell on invalid width and skips automatic closure when disabled', () => {
+  const host = panel()
+  const cell = createSwipeCell()
+  const animate = vi.spyOn(host.selectComponent(), 'animateTo')
+
+  Object.assign(host.data, {
+    open: true,
+    disabled: true,
+    rightWidth: 0,
+  })
+  cell.methods.tapCell.call(host)
+  expect(animate).not.toHaveBeenCalled()
+  cell.observers.rightWidth.call(host)
+  expect(host.data.open).toBe(false)
+  expect(host.data.offsets).toStrictEqual([
+    -cell.properties.rightWidth.value,
+    0,
+  ])
+  expect(host.triggerEvent).not.toHaveBeenCalled()
+})

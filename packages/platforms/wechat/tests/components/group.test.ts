@@ -63,10 +63,15 @@ function fixture() {
         },
       ])
     },
-    replay: () => group.methods.replay.call(host, frames),
-    run(member: ReturnType<typeof add>['member']) {
+    replay: (input = frames) => group.methods.replay.call(host, input),
+    frames,
+    run(member: ReturnType<typeof add>['member'], afterMove?: () => void) {
       for (const frame of frames) {
         group.methods.routeTouch.call(host, member, frame)
+
+        if (frame.type === 'touchmove') {
+          afterMove?.()
+        }
       }
     },
   }
@@ -226,4 +231,125 @@ it('cancels an active peer when the input source unmounts', () => {
   relation.unlinked.call(host, source)
   expect(peer.getState().active).toBe(false)
   expect(b.data.view.x).toBe(0)
+})
+
+it('reconsiders failed members between gestures in a single replay', () => {
+  const { add, replay, frames } = fixture()
+  const left = add('left', true)
+  const right = add('right', true)
+
+  left.child.data.direction = 'left'
+  right.child.data.direction = 'right'
+  const reverse = frames.map(frame => ({
+    ...frame,
+    timeStamp: frame.timeStamp + 100,
+    touches: frame.touches.map(p => point(-p.clientX)),
+    changedTouches: frame.changedTouches.map(p => point(-p.clientX)),
+  }))
+  const trace = replay([...frames, ...reverse])
+
+  expect(trace[2]?.accepted).toStrictEqual(['right'])
+  expect(trace[3]?.accepted).toStrictEqual([])
+  expect(trace.at(-1)?.accepted).toStrictEqual(['left'])
+  expect(trace.at(-1)?.views['left']?.x).toBe(-40)
+})
+
+it('cancels transferred motion when the owner leaves the group mid-drag', () => {
+  const group = fixture()
+  const { add } = group
+  const owner = add('photo')
+  const peer = add('carousel', true)
+
+  Object.assign(owner.child.data, {
+    handoff: true,
+    maxX: 15,
+    priority: 2,
+  })
+  Object.assign(peer.child.data, {
+    waitFor: ['photo'],
+    axis: 'x',
+  })
+  group.run(peer.member, () => {
+    expect(peer.member.getState().active).toBe(true)
+    expect(peer.member.getTransform().x).toBe(25)
+    owner.remove()
+  })
+  expect(peer.member.getState().active).toBe(false)
+  expect(peer.member.getTransform().x).toBe(0)
+})
+
+it('routes JS touches to the current group and resumes local input after unlinking', () => {
+  const { host, data, send, events, refresh, detach } = mount('pan', 'js')
+  const routed: string[] = []
+  const relations = [
+    {
+      routeTouch(source: unknown, event: { type: string }) {
+        expect(source).toBe(host)
+        routed.push(event.type)
+      },
+    },
+  ]
+
+  Object.assign(host, {
+    getRelationNodes: () => relations,
+  })
+  data.gestureId = 'photo'
+  refresh()
+  send('touchstart', 0, [point(0)])
+  send('touchend', 20, [], [point(30)])
+  expect(routed).toStrictEqual(['touchstart', 'touchend'])
+  expect(events).not.toHaveBeenCalled()
+  expect(data.view.x).toBe(0)
+  relations.pop()
+  send('touchstart', 30, [point(0)])
+  send('touchend', 50, [], [point(30)])
+  expect(data.view.x).toBe(30)
+  detach()
+})
+
+it('cancels the active peer after the source revision changes and rejects other sources mid-stream', () => {
+  const group = createGestureGroup(engine.exports)
+  const host = {}
+  const source = mount('transform', 'js')
+  const peer = mount('pan', 'js')
+  const first = Object.assign(source.host, source.methods)
+  const second = Object.assign(peer.host, peer.methods)
+
+  source.data.gestureId = 'photo'
+  peer.data.gestureId = 'list'
+  peer.data.priority = 2
+  const relation = group.relations['./transform']
+
+  relation.linked.call(host, first)
+  relation.linked.call(host, second)
+
+  function route(
+    member: typeof first,
+    type: string,
+    timeStamp: number,
+    x: number,
+  ) {
+    group.methods.routeTouch.call(host, member, {
+      type,
+      timeStamp,
+      touches: [point(x)],
+      changedTouches: [point(x)],
+    })
+  }
+
+  route(first, 'touchstart', 0, 0)
+  route(first, 'touchmove', 10, 30)
+  expect(second.getState().active).toBe(true)
+  route(second, 'touchmove', 15, 90)
+  expect(second.getTransform().x).toBe(30)
+  first.reset()
+  route(first, 'touchmove', 20, 50)
+  expect(second.getState().active).toBe(false)
+  expect(second.getTransform().x).toBe(0)
+  route(second, 'touchstart', 30, 0)
+  route(second, 'touchmove', 40, 20)
+  expect(second.getTransform().x).toBe(20)
+  group.lifetimes.detached.call(host)
+  source.detach()
+  peer.detach()
 })

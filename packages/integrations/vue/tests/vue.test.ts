@@ -847,3 +847,59 @@ it('keeps a plugin named target independent of reactive element changes', async 
   expect(explicit.gesture.extensions.target).toBe(explicitTarget)
   scope.stop()
 })
+
+it('disposes an optionless composable with an active callback ref', () => {
+  const scope = effectScope()
+  const binding = scope.run(() => useGesture())
+
+  assert.isDefined(binding)
+  const el = document.createElement('div')
+  const driver = createDOMDriver(el)
+  const tap = vi.fn<() => void>()
+
+  binding.gesture.subscribe('tap', tap)
+  binding.ref(el)
+  driver.tap()
+  driver.press()
+  expect(binding.gesture.getState()).toBeDefined()
+  scope.stop()
+  driver.release()
+  driver.tap()
+  expect(binding.gesture.getState()).toBeUndefined()
+  expect(tap).toHaveBeenCalledOnce()
+  driver.destroy()
+})
+
+it('removes directive callbacks and restores touch action when the value becomes undefined', async () => {
+  const onTap = vi.fn<() => void>()
+  const options = shallowRef<UseGestureOptions | undefined>({
+    touchAction: 'none',
+    onTap,
+  })
+  const app = createApp({
+    render() {
+      return withDirectives(
+        h('button', {
+          style: {
+            touchAction: 'pan-y',
+          },
+        }),
+        [[vGesture, options.value]],
+      )
+    },
+  })
+  const container = document.createElement('div')
+
+  app.mount(container)
+  const button = container.querySelector('button')
+
+  assert.isNotNull(button)
+  tapElement(button)
+  expect(button.style.touchAction).toBe('none')
+  options.value = undefined
+  await nextTick()
+  expect(button.style.touchAction).toBe('pan-y')
+  tapElement(button)
+  expect(onTap).toHaveBeenCalledOnce()
+  app.unmount()
+})

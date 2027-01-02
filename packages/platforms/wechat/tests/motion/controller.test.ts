@@ -212,3 +212,104 @@ it.each(['js', 'wxs'] as const)(
     expect(events.mock.calls.map(([name]) => name)).not.toContain('settle')
   },
 )
+
+it('ignores stale WXS contact and settle callbacks during a replacement command', () => {
+  const { host, methods, data, events, detach } = mount('transform', 'wxs')
+
+  methods.animateTo.call(host, {
+    x: 80,
+  })
+  const id = data.revision
+
+  methods.animateTo.call(host, {
+    x: 120,
+  })
+  const view = {
+    ...data.view,
+    x: 80,
+  }
+
+  methods.syncMotion.call(host, {
+    id,
+    start: true,
+    active: true,
+    view,
+    plan: null,
+  })
+  methods.settleTransform.call(host, {
+    id,
+    view,
+  })
+  expect(methods.getState.call(host)).toMatchObject({
+    active: false,
+    animating: true,
+  })
+  expect(events).not.toHaveBeenCalled()
+  vi.runAllTimers()
+  expect(events).toHaveBeenCalledExactlyOnceWith(
+    'settle',
+    expect.objectContaining({
+      x: 120,
+    }),
+  )
+  detach()
+})
+
+it('keeps repeated enable and disable calls idempotent and ignores hidden commands', () => {
+  const { host, methods, data, events, hide, detach } = mount('transform', 'js')
+
+  methods.animateTo.call(host, {
+    x: 80,
+  })
+  const revision = data.revision
+
+  methods.enable.call(host)
+  expect(data.revision).toBe(revision)
+  expect(methods.getState.call(host).animating).toBe(true)
+  methods.disable.call(host)
+  const paused = data.revision
+
+  methods.disable.call(host)
+  expect(data.revision).toBe(paused)
+  methods.enable.call(host)
+  hide()
+  methods.animateTo.call(
+    host,
+    {
+      x: 100,
+    },
+    {
+      duration: 0,
+    },
+  )
+  detach()
+  methods.animateTo.call(host, {
+    x: 120,
+  })
+  expect(vi.getTimerCount()).toBe(0)
+  expect(events).not.toHaveBeenCalled()
+  expect(data.view.x).toBe(0)
+})
+
+it('abandons a pending animation if a touch starts before setData completes', () => {
+  const { host, methods, send, data, events, detach } = mount('pan', 'js')
+  const setData = vi.spyOn(host, 'setData').mockImplementationOnce(patch => {
+    Object.assign(data, patch)
+  })
+
+  methods.animateTo.call(host, {
+    x: 100,
+  })
+  const complete = setData.mock.calls[0]?.[1]
+
+  expect(complete).toBeTypeOf('function')
+  expect(methods.getState.call(host).animating).toBe(true)
+  send('touchstart', 0, [point(0)])
+  complete?.()
+  expect(vi.getTimerCount()).toBe(0)
+  send('touchend', 20, [], [point(30)])
+  vi.runAllTimers()
+  expect(data.view.x).toBe(30)
+  expect(events.mock.calls.map(([name]) => name)).toStrictEqual(['panend'])
+  detach()
+})

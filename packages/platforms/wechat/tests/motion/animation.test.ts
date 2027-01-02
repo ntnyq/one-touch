@@ -127,7 +127,8 @@ it('discards stale velocity and stops JS timers on hide, detach and disable', ()
   expect(vi.getTimerCount()).toBe(0)
 })
 
-function createSkyline() {
+function createSkyline(deferStyle = false) {
+  let attach: (info: { styleId: number }) => void
   let update: () => Record<string, string>
   let finish: (ok: boolean) => void
   const clear = vi.fn<(selector: string, ids: number[]) => void>()
@@ -141,7 +142,7 @@ function createSkyline() {
     timing(_to, options, callback) {
       finish = callback
 
-      return options.duration / 2
+      return options.duration * options.easing(0.5)
     },
     runOnJS: callback => callback,
     cancelAnimation,
@@ -151,9 +152,13 @@ function createSkyline() {
     clear,
     style(_selector, updater, _options, callback) {
       update = updater
-      callback({
-        styleId: 0,
-      })
+      attach = callback
+
+      if (!deferStyle) {
+        callback({
+          styleId: 0,
+        })
+      }
     },
   })
 
@@ -163,8 +168,13 @@ function createSkyline() {
     surface,
     clear,
     cancelAnimation,
+    attachStyle(styleId: number) {
+      return attach({
+        styleId,
+      })
+    },
     style: () => update()['transform'],
-    finish: () => finish(true),
+    finish: (completed = true) => finish(completed),
   }
 }
 
@@ -448,4 +458,113 @@ it('compares detached samples and real writes across JS, WXS and simulated Skyli
     setData: 1,
     bridgeCalls: 0,
   })
+})
+
+it('clears a Skyline style registered after the surface detached', () => {
+  const skyline = createSkyline(true)
+  const { surface, clear } = skyline
+
+  surface.detach()
+  expect(clear).not.toHaveBeenCalled()
+  skyline.attachStyle(42)
+  expect(clear).toHaveBeenCalledExactlyOnceWith('.ot-motion', [42])
+})
+
+it('keeps a committed Skyline translation after a drag without a release plan', () => {
+  const { surface, style } = createSkyline()
+
+  surface.data.snapX = []
+  drag(surface, 35)
+  expect(style()).toBe('translate(35px,0px) rotate(0deg) scale(1)')
+  expect(surface.data.view.x).toBe(35)
+  expect(surface.events.mock.calls.map(([name]) => name)).toStrictEqual([
+    'pan',
+    'panend',
+  ])
+  surface.detach()
+})
+
+it.each([
+  ['activate', ['activate']],
+  ['handoff', ['activate', 'handoff']],
+] as const)(
+  'discards the obsolete drag frame when a %s listener replaces the session',
+  (signal, expected) => {
+    const { data, events, send, methods, host, detach } = mount(
+      'pan',
+      'js',
+      'webview',
+      true,
+    )
+
+    Object.assign(data, {
+      axis: 'x',
+      maxX: 20,
+      handoff: true,
+      minDistance: 5,
+    })
+
+    const listeners = new Map<string, () => void>([
+      [
+        signal,
+        () =>
+          methods.setTransform.call(host, {
+            x: 7,
+          }),
+      ],
+    ])
+
+    events.mockImplementation(name => listeners.get(name)?.())
+    send('touchstart', 0, [point(0)])
+    send('touchmove', 20, [point(50)])
+    expect(events.mock.calls.map(([name]) => name)).toStrictEqual(expected)
+    expect(data.preview).toBeNull()
+    expect(methods.getTransform.call(host).x).toBe(7)
+    expect(methods.getState.call(host).active).toBe(false)
+    detach()
+  },
+)
+
+it('ignores an unfinished Skyline callback and releases the animation on detach', () => {
+  const { surface, finish, cancelAnimation, clear } = createSkyline()
+
+  drag(surface, 40)
+  finish(false)
+  expect(surface.data.view.x).toBe(0)
+  expect(surface.events.mock.lastCall?.[0]).toBe('panend')
+  surface.detach()
+  finish(true)
+  expect(cancelAnimation).toHaveBeenCalledOnce()
+  expect(clear).toHaveBeenCalledOnce()
+  expect(surface.events.mock.lastCall?.[0]).toBe('panend')
+})
+
+it('ignores a pending setData completion after a page hides and resumes', () => {
+  const { host, methods, hide, show, events, data, detach } = mount('pan', 'js')
+  const writes = vi.spyOn(host, 'setData').mockImplementationOnce(patch => {
+    Object.assign(data, patch)
+  })
+
+  methods.animateTo.call(
+    host,
+    {
+      x: 80,
+    },
+    {
+      duration: 0,
+    },
+  )
+  const complete = writes.mock.calls[0]?.[1]
+
+  expect(complete).toBeTypeOf('function')
+  hide()
+  show()
+  methods.setTransform.call(host, {
+    x: 25,
+  })
+  complete?.()
+  expect(data.view.x).toBe(25)
+  expect(events).not.toHaveBeenCalled()
+  expect(vi.getTimerCount()).toBe(0)
+  detach()
 })

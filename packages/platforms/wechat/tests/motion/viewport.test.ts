@@ -152,3 +152,49 @@ it('discards obsolete layout queries and recenters after resize', () => {
   queue[3]?.([viewport])
   expect(data.viewport?.width).toBe(800)
 })
+
+it('remeasures on show and ignores resize responses from the previous page session', () => {
+  const { host, data, refresh, hide, show, resize, detach } = mount(
+    'transform',
+    'js',
+  )
+  const queue: ((rects: (typeof viewport)[]) => void)[] = []
+
+  Object.assign(host, {
+    createSelectorQuery() {
+      return {
+        select() {
+          return {
+            boundingClientRect() {},
+          }
+        },
+        exec: (done: (typeof queue)[number]) => queue.push(done),
+      }
+    },
+  })
+  data.doubleTapScale = 2
+  refresh()
+  queue.shift()?.([viewport])
+  expect(data.slotStyle).toBe('')
+  resize()
+  hide()
+  resize()
+  show()
+  show()
+  expect(queue).toHaveLength(2)
+  queue[1]?.([
+    {
+      ...viewport,
+      width: 360,
+    },
+  ])
+  queue[0]?.([
+    {
+      ...viewport,
+      width: 180,
+    },
+  ])
+  expect(data.viewport?.width).toBe(360)
+  expect(data.visible).toBe(true)
+  detach()
+})

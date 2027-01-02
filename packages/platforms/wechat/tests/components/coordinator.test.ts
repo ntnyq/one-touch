@@ -58,14 +58,14 @@ function fixture(strategy = 'bidirectional') {
 
   component.lifetimes.ready.call(host)
 
-  function measure(height = 600) {
+  function measure(height = 600, width = 240) {
     queue.shift()?.([
       {
         width: 240,
         height: 300,
       },
       {
-        width: 240,
+        width,
         height,
       },
     ])
@@ -97,11 +97,11 @@ function fixture(strategy = 'bidirectional') {
     })
   }
 
-  function sync(scrollTop: number) {
+  function sync(scrollTop: number, scrollLeft = 0) {
     return methods.syncScroll.call(host, {
       detail: {
         scrollTop,
-        scrollLeft: 0,
+        scrollLeft,
       },
     })
   }
@@ -114,6 +114,16 @@ function fixture(strategy = 'bidirectional') {
     consume,
     receive: (detail: Handoff) => methods.consume.call(host, detail),
     sync,
+    interrupt: () => methods.interrupt.call(host),
+    observe: () => Object.values(component.observers)[0]?.call(host),
+    move(...touches: ReturnType<typeof point>[]) {
+      return methods.move.call(host, {
+        type: 'touchmove',
+        timeStamp: 10,
+        touches,
+        changedTouches: touches,
+      })
+    },
     refresh: () => methods.refresh.call(host),
     hide: () => component.pageLifetimes.hide.call(host),
     show: () => component.pageLifetimes.show.call(host),
@@ -348,4 +358,177 @@ it('suppresses handoff events in none mode while returning the residual', () => 
   child.measure(300)
   expect(child.consume(-32)).toBe(-32)
   expect(child.events.mock.calls.map(([name]) => name)).not.toContain('handoff')
+})
+
+it('invalidates older measurements only when observed settings change', () => {
+  const { data, measure, observe, events, hide, show } = fixture()
+
+  data.extents = [20]
+  observe()
+  observe()
+  measure(350)
+  expect(events).not.toHaveBeenCalled()
+  measure(500)
+  expect(events).toHaveBeenCalledWith('change', {
+    layers: [0],
+    position: 0,
+    offset: 0,
+  })
+  hide()
+  data.extents = [30, 40]
+  observe()
+  show()
+  measure()
+  expect(events).toHaveBeenLastCalledWith('change', {
+    layers: [0, 0],
+    position: 0,
+    offset: 0,
+  })
+})
+
+it('ignores stale native positions during drag, after hide and after detach', () => {
+  const { measure, data, send, sync, interrupt, hide, show, detach } =
+    fixture('child-first')
+
+  measure()
+  send('start', 0, 0)
+  send('move', 20, -30)
+  sync(90)
+  expect(data.position).toBe(30)
+  interrupt()
+  send('end', 30, -60)
+  sync(Number.NaN)
+  expect(data.position).toBe(30)
+  sync(80)
+  expect(data.position).toBe(80)
+  hide()
+  sync(100)
+  show()
+  measure()
+  detach()
+  sync(120)
+  expect(data.position).toBe(80)
+})
+
+it.each(
+  [[point(0, -40, 2)], [point(0, -40), point(0, -50, 2)]].map(touches => ({
+    touches,
+  })),
+)(
+  'abandons a drag on contact replacement or multitouch ($touches.length contacts)',
+  ({ touches }) => {
+    const coordinator = fixture('child-first')
+    const { measure, data, send, sync } = coordinator
+
+    measure()
+    send('start', 0, 0)
+    coordinator.move(...touches)
+    send('end', 20, -80)
+    expect(data.position).toBe(0)
+    send('start', 30, 0)
+    send('end', 40, -2)
+    sync(45)
+    expect(data.position).toBe(45)
+  },
+)
+
+it('measures horizontal overflow and synchronizes only scrollLeft', () => {
+  const { data, measure, send, sync, observe } = fixture('child-first')
+
+  data.axis = 'x'
+  observe()
+  measure()
+  measure(600, 340)
+  sync(80, 45)
+  expect(data.position).toBe(45)
+  send('start', 0, 0)
+  send('end', 40, -5, -75)
+  expect(data.position).toBe(100)
+  expect(data.offset).toBe(20)
+})
+
+it('stops a release interrupted by its own change listener before starting inertia', () => {
+  vi.useFakeTimers()
+  const { data, measure, send, events, interrupt } = fixture('child-first')
+
+  data.inertia = true
+  measure()
+  send('start', 0, 0)
+  events.mockImplementationOnce(interrupt)
+  send('end', 40, -40)
+  expect(data.position).toBe(40)
+  expect(vi.getTimerCount()).toBe(0)
+})
+
+it('applies configured deceleration and stops rescheduling after a synchronous interruption', () => {
+  vi.useFakeTimers()
+  const { data, measure, send, events, interrupt } = fixture('child-first')
+
+  Object.assign(data, {
+    inertia: true,
+    inertiaOptions: {
+      deceleration: Math.exp(-0.01),
+    },
+  })
+  measure()
+  send('start', 0, 0)
+  send('end', 40, -40)
+  events.mockImplementationOnce(interrupt)
+  vi.advanceTimersByTime(16)
+  expect(data.position).toBeCloseTo(40 + (1 - Math.exp(-0.16)) / 0.01)
+  expect(vi.getTimerCount()).toBe(0)
+})
+
+it.each([
+  [20, 0],
+  [40, 80],
+  [80, 80],
+])(
+  'snaps an outer offset of %i to %i without moving the list',
+  (distance, expected) => {
+    vi.useFakeTimers()
+    const { data, measure, send } = fixture()
+
+    data.snap = true
+    measure()
+    send('start', 0, 0)
+    send('end', 100, -distance)
+    vi.runAllTimers()
+    expect(data.offset).toBe(expected)
+    expect(data.position).toBe(0)
+  },
+)
+
+it('ignores repeated page notifications and touch events after scroll coordinator teardown', () => {
+  vi.useFakeTimers()
+  const {
+    data,
+    events,
+    measure,
+    show,
+    hide,
+    send,
+    detach,
+    interrupt,
+    refresh,
+  } = fixture()
+
+  data.inertia = true
+  measure()
+  send('start', 0, 0)
+  send('end', 40, -40)
+  show()
+  expect(vi.getTimerCount()).toBe(1)
+  detach()
+  events.mockClear()
+  hide()
+  show()
+  refresh()
+  send('start', 50, 0)
+  send('move', 60, -30)
+  send('end', 70, -50)
+  interrupt()
+  detach()
+  expect(vi.getTimerCount()).toBe(0)
+  expect(events).not.toHaveBeenCalled()
 })

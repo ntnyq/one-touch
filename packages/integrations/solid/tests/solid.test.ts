@@ -57,3 +57,27 @@ it('updates a live gesture and cleans up each Solid owner', () => {
   driver.destroy()
   expect(calls).toStrictEqual(['new', 'again'])
 })
+
+it('releases an optionless binding when its owner is disposed during a press', () => {
+  const el = document.createElement('div')
+  const driver = createDOMDriver(el)
+  const { gesture, dispose } = createRoot(stop => {
+    const binding = createGesture()
+
+    binding.ref(el)
+
+    return {
+      gesture: binding.gesture,
+      dispose: stop,
+    }
+  })
+
+  driver.press()
+  expect(gesture.getState()).toBeDefined()
+  dispose()
+  driver.release()
+  driver.press()
+  expect(gesture.getState()).toBeUndefined()
+  expect(gesture.getPlugins()).toBeUndefined()
+  driver.destroy()
+})

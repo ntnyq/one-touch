@@ -326,3 +326,95 @@ it('bounds writes and bridge traffic for sixty moves with a delayed view callbac
     bridgeCalls: 5,
   })
 })
+
+it.each([
+  ['stop', 60],
+  ['cancel', 20],
+] as const)(
+  'replays %s halfway through an animation without a stale settle',
+  (name, x) => {
+    const { methods, host, data, events, detach } = mount('pan', 'js')
+    const samples = methods.replayScenario.call(host, [
+      {
+        type: 'command',
+        name: 'setTransform',
+        view: {
+          x: 20,
+        },
+      },
+      {
+        type: 'command',
+        name: 'animateTo',
+        view: {
+          x: 100,
+        },
+        options: {
+          duration: 100,
+        },
+      },
+      {
+        type: 'wait',
+        duration: 50,
+      },
+      {
+        type: 'command',
+        name,
+      },
+      {
+        type: 'wait',
+        duration: 100,
+      },
+    ])
+
+    expect(samples.at(-1)?.views).toMatchObject({
+      self: {
+        x,
+      },
+    })
+    expect(samples.map(sample => sample.type)).not.toContain('settle')
+    expect(data.view.x).toBe(0)
+    expect(events).not.toHaveBeenCalled()
+    detach()
+  },
+)
+
+it.each([0, 0.5, Infinity, Number.NaN])(
+  'rejects the invalid replay interval %s before sampling',
+  frameInterval => {
+    const { methods, host, detach } = mount('pan', 'js')
+
+    expect(() =>
+      methods.replayScenario.call(host, [drag], {
+        frameInterval,
+      }),
+    ).toThrow('Invalid scenario interval')
+    detach()
+  },
+)
+
+it('excludes a delayed setData acknowledgement from a replacement profile', () => {
+  const { host, methods, send, data, detach } = mount('pan', 'js')
+  const writes = vi.spyOn(host, 'setData').mockImplementationOnce(patch => {
+    Object.assign(data, patch)
+  })
+
+  methods.startProfile.call(host)
+  send('touchstart', 0, [point(0)])
+  send('touchmove', 20, [point(30)])
+  const complete = writes.mock.calls[0]?.[1]
+
+  expect(complete).toBeTypeOf('function')
+  methods.stopProfile.call(host)
+  methods.startProfile.call(host)
+  complete?.()
+  expect(methods.stopProfile.call(host)).toMatchObject({
+    setData: 0,
+    setDataMs: {
+      count: 0,
+    },
+    inputToViewMs: {
+      count: 0,
+    },
+  })
+  detach()
+})

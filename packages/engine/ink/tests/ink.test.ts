@@ -279,3 +279,51 @@ it('keeps the full brush width when retracing a line', () => {
     }),
   ).toBe(true)
 })
+
+it('preserves the widest stationary sample when pressure rises before moving', () => {
+  const narrow = {
+    ...first,
+    width: 2,
+  }
+  const wide = {
+    ...first,
+    width: 8,
+  }
+  const end = {
+    ...last,
+    width: 2,
+  }
+
+  expect(getStrokeOutline([narrow, wide, narrow, end])).toStrictEqual(
+    getStrokeOutline([wide, end]),
+  )
+})
+
+it('keeps a shallow leftward bend local when its heading crosses the angle boundary', () => {
+  const bend = (
+    [
+      [20, 0],
+      [10, -1],
+      [0, 0],
+    ] as const
+  ).map(([x, y], time) => ({
+    x,
+    y,
+    time,
+    width: 4,
+  }))
+  const rotated = bend.map(p => ({
+    ...p,
+    x: -p.x,
+    y: -p.y,
+  }))
+  const outline = getStrokeOutline(bend)
+  const opposite = getStrokeOutline(rotated)
+
+  expect(outline).toHaveLength(opposite.length)
+
+  for (const [index, vertex] of outline.entries()) {
+    expect(opposite[index]?.x).toBeCloseTo(-vertex.x)
+    expect(opposite[index]?.y).toBeCloseTo(-vertex.y)
+  }
+})

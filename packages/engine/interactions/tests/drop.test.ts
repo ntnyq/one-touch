@@ -127,3 +127,56 @@ it.each([0, -1, 1.1, NaN])('rejects overlap %s', overlap => {
     }),
   ).toThrow(RangeError)
 })
+
+it.each([
+  [0, 100],
+  [100, 0],
+])(
+  'leaves a target that collapses to %i by %i before release',
+  (width, height) => {
+    const getBounds = vi.fn<() => typeof rect>(() => rect)
+    const onLeave = vi.fn<() => void>()
+    const onDrop = vi.fn<() => void>()
+    const zone = createDropzone({
+      getRect: getBounds,
+      onLeave,
+      onDrop,
+    })
+
+    zone.refresh()
+    expect(getBounds).not.toHaveBeenCalled()
+    zone.update('card', pointer, rect)
+    getBounds.mockReturnValue({
+      ...rect,
+      width,
+      height,
+    })
+    expect(zone.drop()).toBe(false)
+    expect(onLeave).toHaveBeenCalledOnce()
+    expect(onDrop).not.toHaveBeenCalled()
+    zone.destroy()
+  },
+)
+
+it('discards a candidate when measuring it cancels the drag', () => {
+  const zone = createDropzone<string>()
+  const onEnter = vi.fn<() => void>()
+  const measure = vi.fn<() => typeof rect>(() => rect)
+
+  zone.register({
+    getRect: measure,
+    onEnter,
+  })
+  measure.mockImplementationOnce(() => {
+    zone.cancel()
+
+    return rect
+  })
+  zone.update('first', pointer, rect)
+  expect(onEnter).not.toHaveBeenCalled()
+  expect(zone.drop()).toBe(false)
+  zone.update('next', pointer, rect)
+  expect(onEnter).toHaveBeenCalledOnce()
+  expect(zone.drop()).toBe(true)
+  zone.destroy()
+})

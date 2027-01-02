@@ -199,3 +199,66 @@ it('exposes independent controls for bare attributes and detaches removed elemen
   a.destroy()
   b.destroy()
 })
+
+it('releases a default host binding destroyed during a press', () => {
+  class Surface {
+    readonly binding = injectGesture()
+  }
+
+  Component({
+    template: '',
+  })(Surface)
+  const fixture = TestBed.createComponent(Surface)
+  const host: unknown = fixture.nativeElement
+
+  assert(host instanceof HTMLElement)
+  const { gesture } = fixture.componentInstance.binding
+
+  fixture.detectChanges()
+  const driver = createDOMDriver(host)
+
+  driver.press()
+  expect(gesture.getState()).toBeDefined()
+  fixture.destroy()
+  driver.release()
+  driver.press()
+  expect(gesture.getState()).toBeUndefined()
+  expect(gesture.getPlugins()).toBeUndefined()
+  driver.destroy()
+})
+
+it('retains the directive output when its input is cleared', () => {
+  const onTap = vi.fn<() => void>()
+
+  class Surface {
+    readonly options = signal<{ onTap: () => void } | null>({
+      onTap,
+    })
+    readonly output = vi.fn<() => void>()
+  }
+
+  Component({
+    imports: [OneTouchDirective],
+    template:
+      '<button [oneTouch]="options()" (oneTouchTap)="output()"></button>',
+  })(Surface)
+  const fixture = TestBed.createComponent(Surface)
+
+  fixture.detectChanges()
+  const host: unknown = fixture.nativeElement
+
+  assert(host instanceof HTMLElement)
+  const button = host.querySelector('button')
+
+  assert(button)
+  const driver = createDOMDriver(button)
+
+  driver.tap()
+  fixture.componentInstance.options.set(null)
+  fixture.detectChanges()
+  driver.tap()
+  expect(onTap).toHaveBeenCalledOnce()
+  expect(fixture.componentInstance.output).toHaveBeenCalledTimes(2)
+  fixture.destroy()
+  driver.destroy()
+})

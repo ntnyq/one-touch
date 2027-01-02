@@ -105,3 +105,20 @@ it('retains DOM input, timing and subscriptions when a replacement cannot bind',
   expect(el.style.touchAction).not.toBe('pan-y')
   driver.destroy()
 })
+
+it('starts without action parameters and releases its host when destroyed mid-press', () => {
+  const el = document.createElement('div')
+  const action = gesture(el)
+  const driver = createDOMDriver(el)
+  const tap = vi.fn<() => void>()
+
+  action.gesture.subscribe('tap', tap)
+  driver.tap()
+  driver.press()
+  action.destroy()
+  driver.release()
+  driver.tap()
+  expect(tap).toHaveBeenCalledOnce()
+  expect(action.gesture.getState()).toBeUndefined()
+  driver.destroy()
+})

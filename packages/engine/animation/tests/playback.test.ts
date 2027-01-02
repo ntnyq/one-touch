@@ -202,3 +202,52 @@ it.each([-1, NaN, Infinity])('rejects invalid timing %s', value => {
 it('rejects fractional passes', () => {
   expect(() => repeat(delay(0), 1.5)).toThrow(RangeError)
 })
+
+it('rejects incomplete host scheduling and still accepts a custom frame scheduler', () => {
+  const scheduler = createFrames()
+  const request = vi.fn<(tick: (time: number) => void) => number>(() => 0)
+
+  vi.stubGlobal('requestAnimationFrame', request)
+  vi.stubGlobal('cancelAnimationFrame', undefined)
+
+  try {
+    const player = createAnimationController(delay(10))
+
+    expect(() => player.play()).toThrow('Provide a frame scheduler')
+    expect(player.getStatus()).toBe('cancelled')
+    expect(request).not.toHaveBeenCalled()
+    const fallback = createAnimationController(delay(10), {
+      scheduler,
+    })
+
+    fallback.play()
+    scheduler.tick(0)
+    scheduler.tick(10)
+    expect(fallback.getStatus()).toBe('completed')
+  } finally {
+    vi.unstubAllGlobals()
+  }
+})
+
+it('honors a pause during a frame and preserves completion if the callback throws', () => {
+  const scheduler = createFrames()
+  const onUpdate = vi.fn<() => void>()
+  const error = new Error('completion')
+  const player = animate(sample, {
+    scheduler,
+    onUpdate,
+    onComplete() {
+      throw error
+    },
+  })
+
+  onUpdate.mockImplementationOnce(() => player.pause())
+  scheduler.tick(0)
+  expect(player.getStatus()).toBe('paused')
+  expect(scheduler.frames.size).toBe(0)
+  player.resume()
+  scheduler.tick(50)
+  expect(() => scheduler.tick(70)).toThrow(error)
+  expect(player.getStatus()).toBe('completed')
+  expect(scheduler.frames.size).toBe(0)
+})

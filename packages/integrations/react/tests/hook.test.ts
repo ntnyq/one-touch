@@ -430,3 +430,36 @@ it('disposes installed plugins when the first browser binding fails', () => {
   clock.advance(10)
   expect(pending).not.toHaveBeenCalled()
 })
+
+it('detaches an optionless hook when its host unmounts during a press', () => {
+  const container = document.createElement('div')
+  const root = createRoot(container)
+  const bindings: GestureBinding[] = []
+
+  function Surface() {
+    const binding = useGesture()
+
+    bindings.push(binding)
+
+    return createElement('button', {
+      ref: binding.ref,
+    })
+  }
+
+  flushSync(() => root.render(createElement(Surface)))
+  const binding = bindings.at(-1)
+  const button = container.querySelector('button')
+
+  assert.isDefined(binding)
+  assert.isNotNull(button)
+  const driver = createDOMDriver(button)
+
+  driver.press()
+  expect(binding.gesture.getState()).toBeDefined()
+  root.unmount()
+  driver.release()
+  driver.press()
+  expect(binding.gesture.getState()).toBeUndefined()
+  expect(binding.gesture.getPlugins()).toBeUndefined()
+  driver.destroy()
+})
