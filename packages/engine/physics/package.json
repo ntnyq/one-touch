@@ -1,6 +1,6 @@
 {
   "name": "@one-touch/physics",
-  "version": "0.0.2",
+  "version": "0.0.3",
   "description": "Bounds, snapping, inertia and spring motion for touch gestures",
   "keywords": [
     "gesture",

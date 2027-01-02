@@ -1,6 +1,6 @@
 {
   "name": "@one-touch/constraints",
-  "version": "0.0.2",
+  "version": "0.0.3",
   "description": "Composable position, size, path and snapping constraints",
   "keywords": [
     "gesture",

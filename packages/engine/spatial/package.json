@@ -1,6 +1,6 @@
 {
   "name": "@one-touch/spatial",
-  "version": "0.0.2",
+  "version": "0.0.3",
   "description": "Index rectangles for point, area and nearest queries",
   "keywords": [
     "gesture",

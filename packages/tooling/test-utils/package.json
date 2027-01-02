@@ -1,6 +1,6 @@
 {
   "name": "@one-touch/test-utils",
-  "version": "0.0.2",
+  "version": "0.0.3",
   "description": "Deterministic gesture, DOM and mini program input drivers",
   "keywords": [
     "gesture",

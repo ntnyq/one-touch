@@ -1,6 +1,6 @@
 {
   "name": "@one-touch/path",
-  "version": "0.0.2",
+  "version": "0.0.3",
   "description": "Polyline geometry, simplification, smoothing and distance sampling",
   "keywords": [
     "gesture",

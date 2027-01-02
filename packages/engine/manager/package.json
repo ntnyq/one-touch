@@ -1,6 +1,6 @@
 {
   "name": "@one-touch/manager",
-  "version": "0.0.2",
+  "version": "0.0.3",
   "description": "Gesture plugin registration, composition and event dispatch",
   "keywords": [
     "event-dispatch",

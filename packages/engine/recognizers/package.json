@@ -1,6 +1,6 @@
 {
   "name": "@one-touch/recognizers",
-  "version": "0.0.2",
+  "version": "0.0.3",
   "description": "Built-in single-touch and multi-touch gesture recognizers",
   "keywords": [
     "gesture",

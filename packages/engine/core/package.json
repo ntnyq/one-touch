@@ -1,6 +1,6 @@
 {
   "name": "@one-touch/core",
-  "version": "0.0.2",
+  "version": "0.0.3",
   "description": "Touch input normalization, contact tracking and sessions",
   "keywords": [
     "gesture",

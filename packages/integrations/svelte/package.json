@@ -1,6 +1,6 @@
 {
   "name": "@one-touch/svelte",
-  "version": "0.0.2",
+  "version": "0.0.3",
   "description": "Svelte actions for one-touch gestures",
   "keywords": [
     "gesture",

@@ -1,6 +1,6 @@
 {
   "name": "@one-touch/dom",
-  "version": "0.0.2",
+  "version": "0.0.3",
   "description": "Pointer and touch event bindings for the web",
   "keywords": [
     "browser",

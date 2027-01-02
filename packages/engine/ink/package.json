@@ -1,6 +1,6 @@
 {
   "name": "@one-touch/ink",
-  "version": "0.0.2",
+  "version": "0.0.3",
   "description": "Generate and replay pressure-sensitive strokes",
   "keywords": [
     "gesture",
