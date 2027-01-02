@@ -141,7 +141,11 @@ it.each([
   'replays the generated %s page through its template bindings',
   (host, extension) => {
     const template = readBuiltPlatformFile(`${host}/index.${extension}`)
-    const movements: unknown[] = []
+    const timers = new Set<() => void>()
+    const results: string[] = []
+    const setData = ({ result }: { result: string }) => results.push(result)
+
+    expect(template).toContain('{{result}}')
 
     expect(JSON.parse(readBuiltPlatformFile(`${host}/app.json`))).toStrictEqual(
       {
@@ -156,10 +160,13 @@ it.each([
     expect(registerApp).toHaveBeenCalledOnce()
 
     runInNewContext(readBuiltPlatformFile(`${host}/index.js`), {
-      setTimeout,
-      clearTimeout,
-      console: {
-        log: (value: unknown) => movements.push(value),
+      setTimeout(callback: () => void) {
+        timers.add(callback)
+
+        return callback
+      },
+      clearTimeout(callback: () => void) {
+        timers.delete(callback)
       },
       Page(config: typeof page) {
         for (const phase of ['start', 'move', 'end', 'cancel']) {
@@ -168,8 +175,12 @@ it.each([
           expect(template).toContain(`${attribute}="${phase}"`)
         }
 
-        const first = {}
-        const second = {}
+        const first = {
+          setData,
+        }
+        const second = {
+          setData,
+        }
 
         config.onLoad.call(first)
         config.onLoad.call(second)
@@ -180,12 +191,7 @@ it.each([
           config.move.call(first, createPageTouchEvent(30, 55)),
         ).toBeUndefined()
         config.move.call(second, createPageTouchEvent(30, 55))
-        expect(movements).toMatchObject([
-          {
-            x: 35,
-            y: 0,
-          },
-        ])
+        expect(results).toStrictEqual(['Pan (35, 0)'])
         config.cancel.call(second, {
           ...createPageTouchEvent(40, 55),
           touches: [],
@@ -202,12 +208,36 @@ it.each([
         ).toBe(true)
         config.onUnload.call(first)
         config.onUnload.call(second)
+        expect(timers.size).toBe(0)
+        config.onLoad.call(second)
+        config.start.call(second, createPageTouchEvent(100, 20))
+        config.onHide.call(second)
+        expect(timers.size).toBe(0)
+        config.start.call(second, createPageTouchEvent(150, 20))
+        expect(timers.size).toBe(1)
+
+        for (const run of timers) {
+          timers.delete(run)
+          run()
+        }
+
+        config.end.call(second, {
+          ...createPageTouchEvent(750, 20),
+          touches: [],
+        })
+        config.onUnload.call(second)
+        expect(timers.size).toBe(0)
         expect(
           config.start.call(first, createPageTouchEvent(90, 5)),
         ).toBeUndefined()
       },
     })
-    expect(movements).toHaveLength(1)
+    expect(results).toStrictEqual([
+      'Pan (35, 0)',
+      'Cancelled',
+      'Tap',
+      'Long press',
+    ])
   },
 )
 

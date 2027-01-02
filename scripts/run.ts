@@ -185,6 +185,9 @@ async function runDocsAndTestStages() {
   if (task === 'test') {
     await runWorkspaceCommand('vitest', ['run'])
     await testPackedPackagesAndHosts()
+  } else if (task === 'test:e2e') {
+    // Standalone browser runs have no packed fixtures in the isolated workspace.
+    await runWorkspaceCommand(process.execPath, ['examples/buildWechat.ts'])
   }
 
   await runWorkspaceCommand('pnpm', [

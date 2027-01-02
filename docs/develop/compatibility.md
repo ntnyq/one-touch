@@ -45,6 +45,46 @@ The H5 page binds DOM input directly. Chromium, Firefox and WebKit checks cover 
 
 The same simulator verified Skyline startup, long press and drag snapping. After a horizontal drag of 75 px, the component emitted `settle` at `x = 80`, `y = 0`.
 
+## Shared gestures and platform checks {#press-surface}
+
+Run `pnpm run example:h5` and find Press and scroll below the transform area. Mini programs use the [Alipay and Douyin templates](#alipay-axml). Both hosts create one instance per surface with the same recognizers and manage their own binding and cleanup.
+
+<<< ../../examples/shared/pressSurface.ts
+
+### Web binding
+
+<<< ../../examples/h5/press.ts
+
+Hiding the document cancels a pending hold. A fresh press can trigger a hold after visibility returns. On `pagehide`, call the returned object's `cancel()` for a cached page and `destroy()` on exit. The upper transform area handles all drags. The lower press area allows vertical scrolling and browser zoom. Menu suppression applies only to the press area.
+
+### Automated checks and device runs
+
+| Environment         | Local checks                                                                                                                                                                                        | Pending on iOS and Android devices                                                                                                                                |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| WeChat WebView page | Chromium, Firefox and WebKit exercise synthetic pen input, holds, horizontal drags, cancelable `contextmenu`, page hide and teardown on the built page. Chromium CDP also checks vertical scrolling | Load the business domain. Press with a stylus on the upper surface and check pressure, tilt and twist. Check the system menu inside and outside the lower surface |
+| React Native        | Hermes builds passed for iOS and Android. Simulated input covers interruption before activation, release, background cancellation, duplicate cancellation and the next tap                          | Open `pnpm run example:native` in an Expo development client. Hold, scroll and background the app on Tap, hold or scroll vertically in the scrolling list         |
+| Alipay and Douyin   | Node.js runs the generated scripts and checks template bindings, instance isolation, holds, cancellation, hide and remount                                                                          | Preview each app on a device. Drag sideways, scroll up, background during a press and tap after returning                                                         |
+
+A separate Activity on a Pixel 10 emulator (Android 17, API 37, system WebView 145.0.7632.218) loaded the packed HTML and script from local assets. ADB stylus down and up produced `pen` events with pressure 1 and 0. An 850 ms hold displayed `Long press` once. The `contextmenu` event had `defaultPrevented` set inside the press area and cleared outside. A horizontal drag kept the page in place. An upward swipe triggered `pointercancel` and changed `scrollY` from 209.5 to 383.2 CSS px. The next tap succeeded.
+
+A tap displays `Tap`. Hold still for 500 ms. Web and mini programs display `Long press` and keep the result on release. React Native displays `Holding`, then `Released` on lift or `Cancelled` on interruption. Swipe up before 500 ms and check that the page scrolls. Wait 600 ms after release and check for unintended taps or late holds. Tap again after returning. Record the device, OS, host and runtime versions, build ID, steps, expected and observed results. Mark pen input untested if no stylus is available.
+
+Run `pnpm run test` for packed consumers, the generated WebView page and browser interactions. For simulated hosts and preview logic alone, run the following command.
+
+```sh
+pnpm run test:unit --run examples/platforms/bridge.test.ts packages/integrations/react-native/tests/native.test.ts examples/vanilla/playground.test.ts
+```
+
+### Hold release and interruption {#hold-phases}
+
+Use `onLongPress` for a single action such as opening a menu. To preview while held, commit on release or roll back on interruption, subscribe to the start, end and cancel events of [createLongPressPan()](../api/recognizers-press.md#create-long-press-pan). Early release or interruption emits none of these events. After activation, movement is allowed and another contact cancels the hold. Call `gesture.cancel()` on hide. Reset and destruction are silent. These events cover both interactions, so the default long press remains a single notification.
+
+<<< ../../examples/react-native/TouchSurface.tsx
+
+### Image preview {#preview-bounds}
+
+In the [image preview](../guide/playground.md?scene=preview), pinch off center to 2×, move both fingers, lift one and keep dragging. Add another finger and zoom to 4× without a jump. Pan to an edge and shrink the window. The image should still fill the surface at the same scale. Translation limits use the inner surface width and height, each multiplied by `(scale - 1) / 2`.
+
 ## Reproduce in WeChat DevTools
 
 From the repository root, supply a separate test AppID for each project. DevTools automation requires valid IDs. The build writes the configuration under the ignored local `dist` folder and preserves existing configuration when the variables are omitted.
@@ -97,7 +137,7 @@ These results cover the WeChat mini program target. Check other build targets, s
 
 Import `page` below and call `Page(page)` in Alipay and Douyin page scripts. The Mpx sample uses WeChat template syntax. Each page owns its session. Forward milliseconds, active touches and changed touches as described in the [event contract](../packages/miniprogram.md).
 
-Run `pnpm run example:platforms` and import `examples/platforms/dist/alipay` and `examples/platforms/dist/douyin` into the respective developer tools. Drag on the page and check the cumulative displacement in the console.
+Run `pnpm run example:platforms` and import `examples/platforms/dist/alipay` and `examples/platforms/dist/douyin` into the respective developer tools. Drag horizontally in the green area and check the cumulative displacement on screen.
 
 ### Alipay AXML
 
@@ -210,7 +250,7 @@ Run `pnpm run example:wechat` and open the WXS comparison on the home page. The 
 
 ## Kuaishou, Baidu and uni-app x
 
-Run `pnpm run example:platforms`. Import `kuaishou` and `baidu` under `examples/platforms/dist/` into the respective developer tools and check console movement during a drag. Both reuse `page.ts` and `createTouchHandlers`. Open `uni-app-x` in HBuilderX, configure an application ID and run on a device. The first page runs UTS recognition directly. Select WebView demo for the bridge example. Its native surface sends phase, timestamp and both contact lists with IDs and client coordinates to a local WebView displaying recognition results. Hide cancels input and unload destroys the session. Check contact replacement and reopening.
+Run `pnpm run example:platforms`. Import `kuaishou` and `baidu` under `examples/platforms/dist/` into the respective developer tools and check the on-screen displacement during a drag. Both reuse `page.ts` and `createTouchHandlers`. Open `uni-app-x` in HBuilderX, configure an application ID and run on a device. The first page runs UTS recognition directly. Select WebView demo for the bridge example. Its native surface sends phase, timestamp and both contact lists with IDs and client coordinates to a local WebView displaying recognition results. Hide cancels input and unload destroys the session. Check contact replacement and reopening.
 
 Check code generation for `pages/input.uts` and `pages/native.uts` independently. The full application still needs an HBuilderX build and a native run.
 

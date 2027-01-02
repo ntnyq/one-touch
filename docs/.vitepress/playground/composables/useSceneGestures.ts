@@ -1,3 +1,4 @@
+import { useResizeObserver } from '@vueuse/core'
 import { ref } from 'vue'
 import type { ShallowRef } from 'vue'
 import {
@@ -29,12 +30,26 @@ export function useSceneGestures(
   const previewController =
     scene === 'preview'
       ? createPreview(
-          () => stageRef.value?.getBoundingClientRect() ?? new DOMRect(),
+          // The stage border lies outside the image's clipping rectangle.
+          () =>
+            stageRef.value?.querySelector('.preview')?.getBoundingClientRect()
+            ?? new DOMRect(),
           transform => {
             previewTransform.value = transform
           },
         )
       : undefined
+
+  if (previewController) {
+    // A narrower stage can expose empty space at the previous pan limit.
+    useResizeObserver(stageRef, () => {
+      if (previewTransform.value.scale > 1) {
+        previewController.commit()
+        previewController.resize(previewTransform.value.scale)
+      }
+    })
+  }
+
   /**
    * Horizontal paging and vertical drawer snapping share the same drag policy.
    */

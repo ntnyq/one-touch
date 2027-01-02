@@ -7,6 +7,8 @@ pnpm install
 pnpm run example:native
 ```
 
+Use Tap, hold or scroll vertically in the scrolling panel to check native touch handling. Tap for Tap, hold for 500 ms for Holding and lift for Released. Background the app during an active hold and check for Cancelled on return. A quick swipe should scroll without a hold. The surface unmounts during performance runs.
+
 Drag and release the tile. It snaps horizontally and coasts vertically. Pinch and rotate together, interrupt a spring with another drag, then press Reset. The counter advances once per successful pan through `scheduleOnRN`. On a device, also check that cancellation restores the activation value and rapid navigation stops view updates.
 
 Export both Hermes bundles with

@@ -22,6 +22,7 @@ import {
 } from './series.ts'
 import type { Batch, Plan } from './series.ts'
 import { styles } from './styles.ts'
+import { TouchSurface } from './TouchSurface.tsx'
 
 function Options({
   label,
@@ -397,6 +398,7 @@ export function Dashboard({
       {references.size > 0 && (
         <Text>Reference profiles · {references.size}</Text>
       )}
+      {!hidden && <TouchSurface />}
       <Settings start={start} />
       {!hidden && result && (
         <Results

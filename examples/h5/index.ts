@@ -3,14 +3,17 @@ import { createGestureProfiler } from 'one-touch/devtools'
 import { bindGesture, bindTrackpad } from 'one-touch/dom'
 import { createCanvasMapper } from 'one-touch/math'
 import { bindSurfaceMapping } from './bindSurfaceMapping.ts'
+import { mountPressSurface } from './press.ts'
 
+const press = document.querySelector<HTMLElement>('#press')
 const surface = document.querySelector<HTMLElement>('#surface')
 const output = document.querySelector('output')
 
-if (!surface || !output) {
+if (!press || !surface || !output) {
   throw new Error('Missing gesture surface or output')
 }
 
+const pressSurface = mountPressSurface(press)
 const profile = createGestureProfiler({
   now: () => performance.now(),
   sharedTimeOrigin: true,
@@ -129,8 +132,10 @@ const stopTrackpad = bindTrackpad(
 
 window.addEventListener('pagehide', event => {
   if (event.persisted) {
+    pressSurface.cancel()
     gesture.cancel()
   } else {
+    pressSurface.destroy()
     unbindMapping()
     record.removeEventListener('click', toggleRecording)
     clearDownload()

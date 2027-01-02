@@ -21,6 +21,15 @@
         border-radius: 1rem;
         user-select: none;
       }
+      #press {
+        display: grid;
+        min-height: 7rem;
+        place-items: center;
+        background: #e2f7f3;
+        border-radius: 1rem;
+        user-select: none;
+        -webkit-touch-callout: none;
+      }
       output {
         font: 1rem monospace;
       }
@@ -55,6 +64,17 @@
     <p id="stats" role="status">
       Record local touch coordinates and timings on this device.
     </p>
+    <h2>Press and scroll</h2>
+    <p>Tap, hold or drag sideways. Swipe up to scroll the page.</p>
+    <div id="press" role="status">Ready</div>
+    <h3>Check the result</h3>
+    <ul>
+      <li>Hold still for half a second. Releasing should keep “Long press”.</li>
+      <li>Drag sideways to read your displacement in CSS pixels.</li>
+      <li>
+        Swipe up immediately. The page should scroll without a tap or hold.
+      </li>
+    </ul>
     <nav>
       <p><a href="./webgl.html">WebGL demo</a></p>
       <p><a href="./interactions.html">Drag interactions</a></p>

@@ -655,3 +655,55 @@ test('captures a drag, replays it and resets edited thresholds', async ({
     }),
   ).toBeDisabled()
 })
+
+test('keeps the preview covered when the stage shrinks after a pinch and one-finger pan', async ({
+  page,
+  createGestureDriver,
+}) => {
+  const surface = page.locator('.preview')
+  const driver = await createGestureDriver(surface)
+  const output = page.locator('.tools output')
+
+  await driver.press([
+    {
+      id: 1,
+      x: 80,
+      y: 110,
+    },
+    {
+      id: 2,
+      x: 140,
+      y: 110,
+    },
+  ])
+  await driver.move({
+    id: 2,
+    x: 200,
+    y: 110,
+  })
+  await expect(output).toHaveText('200%')
+  await driver.release(2)
+  await driver.move({
+    id: 1,
+    x: 300,
+    y: 110,
+  })
+  await driver.advance(200)
+  await driver.release()
+  const leftEdgeError = () =>
+    surface.evaluate(el => {
+      const image = el.querySelector('img')!
+
+      return Math.abs(
+        image.getBoundingClientRect().left - el.getBoundingClientRect().left,
+      )
+    })
+
+  await expect.poll(leftEdgeError).toBeLessThan(0.5)
+  await page.setViewportSize({
+    width: 320,
+    height: 760,
+  })
+  await expect.poll(leftEdgeError).toBeLessThan(0.5)
+  await expect(output).toHaveText('200%')
+})

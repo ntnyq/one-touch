@@ -12,6 +12,8 @@ pnpm run test:e2e
 
 `pnpm run test:e2e` builds the packages and VitePress pages in a temporary workspace. The server uses a free port on `127.0.0.1` to serve the H5 example and the build output. Run `pnpm run test:e2e --ui` for interactive debugging. For failed tests, look in `.artifacts/playwright/` under the workspace printed at startup for Playwright traces.
 
+Run `pnpm run test:e2e e2e/webview.spec.ts` for the WeChat WebView page. Standalone runs use the workspace build. The full `pnpm run test` uses the page built from packed packages. Browsers check synthetic pen events, holds, context menu handling and horizontal drags. Chromium CDP also checks vertical scrolling. Verify the system menu and a physical stylus in WeChat on a device.
+
 | Project                                                       | Input method                                                                                 | Coverage                                                                                                                    |
 | ------------------------------------------------------------- | -------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
 | `chromium-synthetic`, `firefox-synthetic`, `webkit-synthetic` | Dispatch synthetic events directly to the target element                                     | Coordinates, single taps, double taps, long presses, multi-touch gestures, cancellation, page lifecycle and component state |

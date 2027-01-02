@@ -45,6 +45,46 @@ H5 页面直接绑定 DOM 输入。Chromium、Firefox 和 WebKit 已验证生成
 
 同一模拟器已验证 Skyline 页面启动、长按和拖动吸附。横向拖动 75 px 后，组件触发 `settle` 并停在 `x = 80`、`y = 0`。
 
+## 共享手势与平台验收 {#press-surface}
+
+运行 `pnpm run example:h5`，打开页面下方的 Press and scroll。小程序使用[支付宝与抖音模板](#支付宝-axml)。两端共用以下识别逻辑，每个区域创建独立实例，宿主分别处理事件绑定和清理。
+
+<<< ../../../examples/shared/pressSurface.ts
+
+### Web 绑定
+
+<<< ../../../examples/h5/press.ts
+
+文档隐藏时，DOM 绑定会取消待触发的长按。恢复可见后，下一次按压可重新触发长按。在 `pagehide` 中，进入页面缓存时调用返回对象的 `cancel()`，退出时调用 `destroy()`。上方的多指变换区独占拖动，下方按压区允许纵向滚动和浏览器缩放。菜单限制只应用于按压区。
+
+### 自动验证与真机复测
+
+| 环境              | 本地验证                                                                                                                            | iOS 和 Android 真机待测                                                                                                |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| 微信 WebView 页面 | Chromium、Firefox、WebKit 在构建产物上验证合成笔输入、长按、横拖、可取消的 `contextmenu`、页面隐藏与解绑。Chromium CDP 另测纵向滚动 | 从业务域名加载页面。用触控笔在上方区域按下，核对压力、倾角和旋转角。下方区域长按后检查系统菜单，再在区域外检查默认菜单 |
+| React Native      | iOS 和 Android Hermes 构建通过。模拟触摸验证激活前取消、抬手、后台取消、重复取消和下一次点击                                        | 用 Expo 开发客户端打开 `pnpm run example:native`，在滚动列表中的 Tap, hold or scroll vertically 区域长按、上滑和切后台 |
+| 支付宝、抖音      | 在 Node.js 中运行生成的页面脚本，校验模板事件名、独立实例、长按、取消、隐藏和重新挂载                                               | 分别扫码预览，在手势区横拖、上滑、按住切后台，再返回页面点击                                                           |
+
+另在 Pixel 10 模拟器（Android 17、API 37、系统 WebView 145.0.7632.218）中，用独立 Activity 从本地资源加载发布包生成的 HTML 和脚本。ADB 注入触控笔按下和抬起，页面收到 `pen`，压力依次为 1 和 0。按住 850 ms 只显示一次 `Long press`，按压区内外的 `contextmenu.defaultPrevented` 分别为 `true` 和 `false`。横拖时页面保持原位，纵向上滑触发 `pointercancel`，`scrollY` 从 209.5 增至 383.2 CSS px，随后点击正常。
+
+点击显示 `Tap`。静止按住 500 ms，Web 和小程序显示 `Long press`，松手后保留结果。React Native 显示 `Holding`，松手变为 `Released`，激活后中断变为 `Cancelled`。在 500 ms 前上滑，页面应滚动，松手后等待 600 ms，检查有无误点击或延迟长按。返回页面后再次点击应正常响应。每次记录设备型号、系统、宿主和基础库版本、构建标识、操作、预期与实际结果。缺少触控笔时将该项记为未测。
+
+运行 `pnpm run test` 验证发布包、生成的 WebView 页面和浏览器交互。仅验证模拟宿主与图片预览逻辑时运行以下命令。
+
+```sh
+pnpm run test:unit --run examples/platforms/bridge.test.ts packages/integrations/react-native/tests/native.test.ts examples/vanilla/playground.test.ts
+```
+
+### 长按结束与取消 {#hold-phases}
+
+打开菜单等一次性操作使用 `onLongPress`。按住预览、松手提交、中断回滚使用 [createLongPressPan()](../api/recognizers-press.md#create-long-press-pan)，可以只监听开始、结束和取消。激活前抬手或中断不派发这三个事件。激活后允许移动，额外触点会取消。页面隐藏时显式调用 `gesture.cancel()`，`reset()` 和 `destroy()` 静默清理。现有事件已覆盖这两类交互，本轮保留默认长按的一次性语义。
+
+<<< ../../../examples/react-native/TouchSurface.tsx
+
+### 图片预览 {#preview-bounds}
+
+在[图片预览](../guide/playground.md?scene=preview)中偏离中心捏合至 2 倍，移动双指中心，抬起一指后继续拖动，再落下另一指放大至 4 倍。换指时画面应连续。拖到边缘后缩小窗口，应保持倍率且图片覆盖预览区。边界按内层手势区计算，水平和垂直位移的绝对值上限分别为宽度和高度乘以 `(scale - 1) / 2`。
+
 ## 微信开发者工具复现步骤
 
 在仓库根目录配置小程序和小游戏各自的测试号，执行下列命令。开发者工具自动化接口要求有效的 AppID。构建脚本将配置写在本地忽略的 `dist` 目录中，未提供环境变量时保留已有配置。
@@ -97,7 +137,7 @@ uni-app 的 DCloud 依赖统一使用 `3.0.0-5030920261208003`。两个 Taro 项
 
 支付宝和抖音的页面脚本导入下方的 `page`，调用 `Page(page)`。Mpx 示例使用微信模板语法。每个页面实例独立保存会话。事件需包含毫秒时间戳、活动触点及变化触点，详见[事件字段](../packages/miniprogram.md)。
 
-运行 `pnpm run example:platforms` 后，将 `examples/platforms/dist/alipay` 和 `examples/platforms/dist/douyin` 分别导入支付宝和抖音开发者工具。拖动页面并检查控制台输出的累计位移。
+运行 `pnpm run example:platforms` 后，将 `examples/platforms/dist/alipay` 和 `examples/platforms/dist/douyin` 分别导入支付宝和抖音开发者工具。在浅绿色区域横拖，检查页面显示的累计位移。
 
 ### 支付宝 AXML
 
@@ -210,7 +250,7 @@ pnpm run device:collect candidate android-candidate.jsonl
 
 ## 快手、百度与 uni-app x
 
-运行 `pnpm run example:platforms`。将 `examples/platforms/dist/` 中的 `kuaishou`、`baidu` 分别导入对应开发者工具，拖动时检查控制台位移。两端复用 `page.ts` 和 `createTouchHandlers`。使用 HBuilderX 打开 `uni-app-x`，配置应用标识后运行到设备。首页直接在 UTS 中识别手势。点击 WebView demo 进入原有示例，上方原生区域采集触点，下方本地 WebView 显示识别结果。UTS 仅传递阶段、时间戳和两组触点的编号与视口坐标。隐藏时取消，卸载时销毁。检查多指换指和重新进入页面。
+运行 `pnpm run example:platforms`。将 `examples/platforms/dist/` 中的 `kuaishou`、`baidu` 分别导入对应开发者工具，拖动时检查页面显示的位移。两端复用 `page.ts` 和 `createTouchHandlers`。使用 HBuilderX 打开 `uni-app-x`，配置应用标识后运行到设备。首页直接在 UTS 中识别手势。点击 WebView demo 进入原有示例，上方原生区域采集触点，下方本地 WebView 显示识别结果。UTS 仅传递阶段、时间戳和两组触点的编号与视口坐标。隐藏时取消，卸载时销毁。检查多指换指和重新进入页面。
 
 单独验证 `pages/input.uts` 和 `pages/native.uts` 的代码生成。完整应用仍需 HBuilderX 编译和原生运行。
 

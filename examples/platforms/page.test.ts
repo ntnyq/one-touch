@@ -28,9 +28,11 @@ it.each([
 
     const first = {
       ...page,
+      setData() {},
     }
     const second = {
       ...page,
+      setData() {},
     }
     const touch = {
       identifier: 0,

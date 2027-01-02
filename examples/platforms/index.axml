@@ -1,3 +1,6 @@
-<view onTouchStart="start" onTouchMove="move" onTouchEnd="end" onTouchCancel="cancel">
-  Drag here
+<view style="min-height:160vh;padding:16px">
+  <view>Tap, hold or drag. Swipe up to scroll.</view>
+  <view style="height:180px;background:#e2f7f3" onTouchStart="start" onTouchMove="move" onTouchEnd="end" onTouchCancel="cancel">
+    {{result}}
+  </view>
 </view>

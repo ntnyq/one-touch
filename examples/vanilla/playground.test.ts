@@ -267,3 +267,47 @@ it('destroys the gesture even when removing a surface listener fails', () => {
   expect(dispose).toThrow(error)
   expect(destroy).toHaveBeenCalledOnce()
 })
+
+function previewPoint(id: number, x: number, y: number) {
+  return {
+    id,
+    x,
+    y,
+  }
+}
+
+it('keeps the moving pivot through a lift, a drag and a second pinch', () => {
+  const { driver, render } = createPreviewDriver()
+
+  driver.press([previewPoint(1, 110, 60), previewPoint(2, 150, 60)])
+  driver.move([previewPoint(1, 100, 65), previewPoint(2, 180, 65)])
+  expect(render).toHaveBeenLastCalledWith({
+    scale: 2,
+    x: -10,
+    y: 15,
+  })
+  driver.release(2)
+  driver.move(previewPoint(1, 112, 70))
+  expect(render).toHaveBeenLastCalledWith({
+    scale: 2,
+    x: 2,
+    y: 20,
+  })
+  driver.press(previewPoint(3, 152, 70))
+  driver.move([previewPoint(1, 92, 70), previewPoint(3, 172, 70)])
+  expect(render).toHaveBeenLastCalledWith({
+    scale: 4,
+    x: -18,
+    y: 40,
+  })
+  driver.release(1)
+  driver.move(previewPoint(3, 700, -300))
+  expect(render).toHaveBeenLastCalledWith({
+    scale: 4,
+    x: 300,
+    y: -150,
+  })
+  driver.cancel()
+  expect(render).toHaveBeenLastCalledWith(initialView)
+  driver.destroy()
+})

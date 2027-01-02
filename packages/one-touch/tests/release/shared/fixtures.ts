@@ -46,6 +46,8 @@ export function copyExampleSources() {
   for (const file of [
     ...entries,
     'h5/bindSurfaceMapping.ts',
+    'h5/press.ts',
+    'shared/pressSurface.ts',
     'platforms/game.ts',
     'shared/formatTransformMatrix.ts',
     'shared/useGestureSurface.ts',

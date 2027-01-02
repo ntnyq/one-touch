@@ -7,6 +7,8 @@ pnpm install
 pnpm run example:native
 ```
 
+在下方滚动列表的 Tap, hold or scroll vertically 区域测试原生触摸绑定。轻点显示 Tap，按住 500 ms 显示 Holding，松开显示 Released。长按激活后切后台，返回时应显示 Cancelled。快速上滑应滚动列表且不触发长按。性能采样期间该区域自动卸载。
+
 拖动方块后释放，观察横向吸附和纵向惯性。双指同时捏合与旋转，再次拖动以中断回弹，点击 Reset 复位。每次平移成功结束后，`scheduleOnRN` 通知 JavaScript 将计数加一。真机上还需检查取消时是否恢复激活值，以及离开页面后是否停止更新视图。
 
 使用以下命令导出 iOS 和 Android 的 Hermes 产物。

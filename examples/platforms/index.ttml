@@ -1,3 +1,6 @@
-<view bindtouchstart="start" bindtouchmove="move" bindtouchend="end" bindtouchcancel="cancel">
-  Drag here
+<view style="min-height:160vh;padding:16px">
+  <view>Tap, hold or drag. Swipe up to scroll.</view>
+  <view style="height:180px;background:#e2f7f3" bindtouchstart="start" bindtouchmove="move" bindtouchend="end" bindtouchcancel="cancel">
+    {{result}}
+  </view>
 </view>
