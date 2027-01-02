@@ -5,7 +5,8 @@
     "strict": true,
     "exactOptionalPropertyTypes": true,
     "noEmit": true,
-    "types": []
+    "types": ["node"],
+    "resolveJsonModule": true
   },
-  "include": ["consumer.ts"]
+  "include": ["*.ts"]
 }

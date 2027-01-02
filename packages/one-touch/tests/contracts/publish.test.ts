@@ -41,15 +41,22 @@ for (const {
           dev: 'tsdown --watch',
         }
   const config =
-    name === aggregate.name
+    name === 'create'
       ? {
-          exports: entry,
-        }
-      : {
-          publishConfig: {
-            exports: entry,
+          bin: {
+            'create-one-touch': './dist/cli.js',
           },
+          files: expect.arrayContaining(['templates/plugin']) as unknown,
         }
+      : name === aggregate.name
+        ? {
+            exports: entry,
+          }
+        : {
+            publishConfig: {
+              exports: entry,
+            },
+          }
 
   it(`publishes ${name} with compiled entry points`, () => {
     expect(pkg).not.toHaveProperty('private', true)

@@ -34,7 +34,18 @@ function assertExportList(
 
 const contracts = new Map(Object.entries(api))
 
-for (const { folder: name, name: entry } of getWorkspacePackageEntries()) {
+const libraries = getWorkspacePackageEntries().filter(
+  ({ folder }) => folder !== 'create',
+)
+
+it.each(['docs/packages/create.md', 'docs/zh/packages/create.md'])(
+  'documents the executable in %s',
+  path => {
+    expect(readFileSync(path, 'utf8')).toContain('pnpm create @one-touch')
+  },
+)
+
+for (const { folder: name, name: entry } of libraries) {
   for (const prefix of ['docs', 'docs/zh']) {
     const path = `${prefix}/packages/${name}.md`
 

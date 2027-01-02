@@ -90,6 +90,7 @@ export function mount(surface: HTMLElement) {
 | [`@one-touch/solid`](https://one-touch.ntnyq.dev/packages/solid)                                     | Bind gestures to SolidJS elements with reactive options.                      |
 | [`@one-touch/svelte`](https://one-touch.ntnyq.dev/packages/svelte)                                   | Bind gestures to Svelte elements with actions.                                |
 | [`@one-touch/devtools`](https://one-touch.ntnyq.dev/packages/devtools)                               | Record, replay, debug and profile gesture sessions.                           |
+| [`@one-touch/create`](https://one-touch.ntnyq.dev/packages/create)                                   | Create a OneTouch plugin project with TypeScript and Vitest.                  |
 | [`@one-touch/test-utils`](https://one-touch.ntnyq.dev/packages/test-utils)                           | Simulate touch input in unit and browser tests.                               |
 
 [Quick start](https://one-touch.ntnyq.dev/guide/quick-start) · [API reference](https://one-touch.ntnyq.dev/guide/api) · [Agent skill](https://one-touch.ntnyq.dev/guide/quick-start#agent-skill)

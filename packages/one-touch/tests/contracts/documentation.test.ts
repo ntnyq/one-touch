@@ -48,6 +48,9 @@ for (const [name, directory] of [['root', '.'], ...packagePaths] as const) {
       ? 'guide/playground'
       : `packages/${name}`
 
+  const command =
+    name === 'create' ? 'pnpm create @one-touch' : '```sh\npnpm add '
+
   it(`keeps bilingual README examples and navigation in sync for ${name}`, () => {
     const english = readReadme(`${directory}/README.md`)
     const chinese = readReadme(`${directory}/README.zh-CN.md`)
@@ -61,7 +64,7 @@ for (const [name, directory] of [['root', '.'], ...packagePaths] as const) {
     expect(chinese).toMatch(/^## 安装$[\s\S]*^## 用法$/m)
     expect(english.split('\n## ').at(-1)).toMatch(/^License\n/)
     expect(chinese.split('\n## ').at(-1)).toMatch(/^许可证\n/)
-    expect(english).toContain('```sh\npnpm add ')
+    expect(english).toContain(command)
     expect(english.match(blocks)).toStrictEqual(chinese.match(blocks))
   })
 }

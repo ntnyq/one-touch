@@ -60,37 +60,38 @@ export function mount(surface: HTMLElement) {
 
 ## 包列表
 
-| 包名                                                                                                    | 用途                                                 |
-| ------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
-| [`one-touch`](https://one-touch.ntnyq.dev/zh/packages/one-touch)                                        | 预设手势和框架入口                                   |
-| [`@one-touch/core`](https://one-touch.ntnyq.dev/zh/packages/core)                                       | 跟踪触点并生成输入帧，可独立于手势识别器使用。       |
-| [`@one-touch/math`](https://one-touch.ntnyq.dev/zh/packages/math)                                       | 计算距离、角度、中心点和仿射变换。                   |
-| [`@one-touch/manager`](https://one-touch.ntnyq.dev/zh/packages/manager)                                 | 注册识别器并协调手势竞争。                           |
-| [`@one-touch/plugin`](https://one-touch.ntnyq.dev/zh/packages/plugin)                                   | 定义自定义手势插件和识别器。                         |
-| [`@one-touch/recognizers`](https://one-touch.ntnyq.dev/zh/packages/recognizers)                         | 使用预设手势或按需选择识别器。                       |
-| [`@one-touch/interactions`](https://one-touch.ntnyq.dev/zh/packages/interactions)                       | 调整尺寸、边缘滚动与拖放目标。                       |
-| [`@one-touch/animation`](https://one-touch.ntnyq.dev/zh/packages/animation)                             | 调度运动采样，控制动画播放。                         |
-| [`@one-touch/constraints`](https://one-touch.ntnyq.dev/zh/packages/constraints)                         | 组合位置、尺寸与吸附约束。                           |
-| [`@one-touch/accessibility`](https://one-touch.ntnyq.dev/zh/packages/accessibility)                     | 键盘操作、焦点管理、状态播报与减少动态效果。         |
-| [`@one-touch/scroll`](https://one-touch.ntnyq.dev/zh/packages/scroll)                                   | 分配嵌套滚动位移并传递惯性。                         |
-| [`@one-touch/ink`](https://one-touch.ntnyq.dev/zh/packages/ink)                                         | 生成压感笔迹、检测橡皮擦命中并回放。                 |
-| [`@one-touch/spatial`](https://one-touch.ntnyq.dev/zh/packages/spatial)                                 | 按点、区域或距离查询矩形。                           |
-| [`@one-touch/path`](https://one-touch.ntnyq.dev/zh/packages/path)                                       | 在局部坐标系中测量、采样和处理折线轨迹。             |
-| [`@one-touch/presets`](https://one-touch.ntnyq.dev/zh/packages/presets)                                 | 图片、轮播、画布、抽屉、排序、分栏、看板与裁剪预设。 |
-| [`@one-touch/physics`](https://one-touch.ntnyq.dev/zh/packages/physics)                                 | 模拟松手后的惯性运动、弹簧回弹和吸附。               |
-| [`@one-touch/dom`](https://one-touch.ntnyq.dev/zh/packages/dom)                                         | 将手势绑定到 DOM 元素并控制原生滚动。                |
-| [`@one-touch/miniprogram`](https://one-touch.ntnyq.dev/zh/packages/miniprogram)                         | 处理小程序和小游戏的触摸事件。                       |
-| [`@one-touch/wechat`](https://one-touch.ntnyq.dev/zh/packages/wechat)                                   | 微信原生手势组件、Behavior 和 WXS 变换。             |
-| [`@one-touch/bindings`](https://one-touch.ntnyq.dev/zh/packages/bindings)                               | 在框架适配器之间复用手势生命周期管理逻辑。           |
-| [`@one-touch/react`](https://one-touch.ntnyq.dev/zh/packages/react)                                     | 通过 Hook 管理 React 组件中的手势会话。              |
-| [`@one-touch/react-native`](https://one-touch.ntnyq.dev/zh/packages/react-native)                       | 在 React Native 视图中处理多点触摸手势。             |
-| [`@one-touch/react-native-reanimated`](https://one-touch.ntnyq.dev/zh/packages/react-native-reanimated) | 在 React Native UI 线程处理平移、捏合与旋转。        |
-| [`@one-touch/vue`](https://one-touch.ntnyq.dev/zh/packages/vue)                                         | 通过组合式函数或指令在 Vue 中绑定手势。              |
-| [`@one-touch/angular`](https://one-touch.ntnyq.dev/zh/packages/angular)                                 | 在 Angular 中绑定手势并响应配置变化。                |
-| [`@one-touch/solid`](https://one-touch.ntnyq.dev/zh/packages/solid)                                     | 在 SolidJS 中绑定手势并响应配置变化。                |
-| [`@one-touch/svelte`](https://one-touch.ntnyq.dev/zh/packages/svelte)                                   | 通过 Svelte 动作将手势绑定到元素。                   |
-| [`@one-touch/devtools`](https://one-touch.ntnyq.dev/zh/packages/devtools)                               | 录制和回放手势，调试识别过程并分析耗时。             |
-| [`@one-touch/test-utils`](https://one-touch.ntnyq.dev/zh/packages/test-utils)                           | 在单元测试和浏览器测试中模拟触摸输入。               |
+| 包名                                                                                                    | 用途                                                     |
+| ------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| [`one-touch`](https://one-touch.ntnyq.dev/zh/packages/one-touch)                                        | 预设手势和框架入口                                       |
+| [`@one-touch/core`](https://one-touch.ntnyq.dev/zh/packages/core)                                       | 跟踪触点并生成输入帧，可独立于手势识别器使用。           |
+| [`@one-touch/math`](https://one-touch.ntnyq.dev/zh/packages/math)                                       | 计算距离、角度、中心点和仿射变换。                       |
+| [`@one-touch/manager`](https://one-touch.ntnyq.dev/zh/packages/manager)                                 | 注册识别器并协调手势竞争。                               |
+| [`@one-touch/plugin`](https://one-touch.ntnyq.dev/zh/packages/plugin)                                   | 定义自定义手势插件和识别器。                             |
+| [`@one-touch/recognizers`](https://one-touch.ntnyq.dev/zh/packages/recognizers)                         | 使用预设手势或按需选择识别器。                           |
+| [`@one-touch/interactions`](https://one-touch.ntnyq.dev/zh/packages/interactions)                       | 调整尺寸、边缘滚动与拖放目标。                           |
+| [`@one-touch/animation`](https://one-touch.ntnyq.dev/zh/packages/animation)                             | 调度运动采样，控制动画播放。                             |
+| [`@one-touch/constraints`](https://one-touch.ntnyq.dev/zh/packages/constraints)                         | 组合位置、尺寸与吸附约束。                               |
+| [`@one-touch/accessibility`](https://one-touch.ntnyq.dev/zh/packages/accessibility)                     | 键盘操作、焦点管理、状态播报与减少动态效果。             |
+| [`@one-touch/scroll`](https://one-touch.ntnyq.dev/zh/packages/scroll)                                   | 分配嵌套滚动位移并传递惯性。                             |
+| [`@one-touch/ink`](https://one-touch.ntnyq.dev/zh/packages/ink)                                         | 生成压感笔迹、检测橡皮擦命中并回放。                     |
+| [`@one-touch/spatial`](https://one-touch.ntnyq.dev/zh/packages/spatial)                                 | 按点、区域或距离查询矩形。                               |
+| [`@one-touch/path`](https://one-touch.ntnyq.dev/zh/packages/path)                                       | 在局部坐标系中测量、采样和处理折线轨迹。                 |
+| [`@one-touch/presets`](https://one-touch.ntnyq.dev/zh/packages/presets)                                 | 图片、轮播、画布、抽屉、排序、分栏、看板与裁剪预设。     |
+| [`@one-touch/physics`](https://one-touch.ntnyq.dev/zh/packages/physics)                                 | 模拟松手后的惯性运动、弹簧回弹和吸附。                   |
+| [`@one-touch/dom`](https://one-touch.ntnyq.dev/zh/packages/dom)                                         | 将手势绑定到 DOM 元素并控制原生滚动。                    |
+| [`@one-touch/miniprogram`](https://one-touch.ntnyq.dev/zh/packages/miniprogram)                         | 处理小程序和小游戏的触摸事件。                           |
+| [`@one-touch/wechat`](https://one-touch.ntnyq.dev/zh/packages/wechat)                                   | 微信原生手势组件、Behavior 和 WXS 变换。                 |
+| [`@one-touch/bindings`](https://one-touch.ntnyq.dev/zh/packages/bindings)                               | 在框架适配器之间复用手势生命周期管理逻辑。               |
+| [`@one-touch/react`](https://one-touch.ntnyq.dev/zh/packages/react)                                     | 通过 Hook 管理 React 组件中的手势会话。                  |
+| [`@one-touch/react-native`](https://one-touch.ntnyq.dev/zh/packages/react-native)                       | 在 React Native 视图中处理多点触摸手势。                 |
+| [`@one-touch/react-native-reanimated`](https://one-touch.ntnyq.dev/zh/packages/react-native-reanimated) | 在 React Native UI 线程处理平移、捏合与旋转。            |
+| [`@one-touch/vue`](https://one-touch.ntnyq.dev/zh/packages/vue)                                         | 通过组合式函数或指令在 Vue 中绑定手势。                  |
+| [`@one-touch/angular`](https://one-touch.ntnyq.dev/zh/packages/angular)                                 | 在 Angular 中绑定手势并响应配置变化。                    |
+| [`@one-touch/solid`](https://one-touch.ntnyq.dev/zh/packages/solid)                                     | 在 SolidJS 中绑定手势并响应配置变化。                    |
+| [`@one-touch/svelte`](https://one-touch.ntnyq.dev/zh/packages/svelte)                                   | 通过 Svelte 动作将手势绑定到元素。                       |
+| [`@one-touch/devtools`](https://one-touch.ntnyq.dev/zh/packages/devtools)                               | 录制和回放手势，调试识别过程并分析耗时。                 |
+| [`@one-touch/create`](https://one-touch.ntnyq.dev/zh/packages/create)                                   | 创建带有 TypeScript 和 Vitest 测试的 OneTouch 插件项目。 |
+| [`@one-touch/test-utils`](https://one-touch.ntnyq.dev/zh/packages/test-utils)                           | 在单元测试和浏览器测试中模拟触摸输入。                   |
 
 [快速开始](https://one-touch.ntnyq.dev/zh/guide/quick-start) · [API 参考](https://one-touch.ntnyq.dev/zh/guide/api) · [编程助手技能](https://one-touch.ntnyq.dev/zh/guide/quick-start#agent-skill)
 

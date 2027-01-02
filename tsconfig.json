@@ -25,7 +25,7 @@
     "examples/platforms/wechatGame.ts",
     "examples/taro-react",
     "skills/one-touch/examples",
-    "templates/press-counter",
+    "packages/tooling/create/templates/plugin",
     "**/dist",
     "**/__snapshots__",
     "**/node_modules"

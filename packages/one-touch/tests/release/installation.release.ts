@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import {
   copyFileSync,
@@ -5,13 +6,15 @@ import {
   mkdirSync,
   existsSync,
   readdirSync,
+  readFileSync,
   statSync,
   writeFileSync,
 } from 'node:fs'
-import { basename, join, resolve } from 'node:path'
+import { join, resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { expect, test } from 'vitest'
 import { getArchiveFileName } from '../../../../scripts/archives.ts'
-import template from '../../../../templates/press-counter/package.json' with { type: 'json' }
+import { readJsonRecord, assertRecord } from '../../../../scripts/json.ts'
 import { createTemporaryDirectory } from '../../../../tests/shared/temporaryDirectory.ts'
 import manifest from '../../package.json' with { type: 'json' }
 import { archives, root } from './shared/fixtures.ts'
@@ -262,10 +265,53 @@ test('builds the external plugin and checks its tarball in an independent consum
   const consumer = join(path, 'consumer')
 
   try {
-    cpSync('templates/press-counter', author, {
-      recursive: true,
-      filter: source => !['node_modules', 'dist'].includes(basename(source)),
-    })
+    const cli = join(root, 'node_modules/@one-touch/create/dist/cli.js')
+
+    execFileSync(
+      process.execPath,
+      [
+        '--import',
+        pathToFileURL(resolve('tests/shared/mockRegistry.ts')).href,
+        cli,
+        author,
+        '--template',
+        'plugin',
+      ],
+      {
+        env: {
+          ...process.env,
+          npm_config_registry: 'https://error.invalid/',
+        },
+      },
+    )
+    const template = readJsonRecord(join(author, 'package.json'))
+    const { name, version, scripts, devDependencies, peerDependencies } =
+      template
+
+    assertRecord(devDependencies)
+    assertRecord(peerDependencies)
+    assertRecord(scripts)
+    assert.ok(typeof name === 'string')
+    assert.ok(typeof version === 'string')
+    expect(name).toBe('author')
+
+    for (const key of ['@one-touch/manager', '@one-touch/plugin']) {
+      expect(devDependencies[key]).toBe(manifest.version)
+      expect(peerDependencies[key]).toBe(manifest.version)
+    }
+
+    expect(devDependencies['@one-touch/test-utils']).toBe(manifest.version)
+
+    for (const key of ['@types/node', 'typescript', 'vite', 'vitest']) {
+      const tool = readJsonRecord(join('node_modules', key, 'package.json'))
+
+      assert.ok(typeof tool['version'] === 'string')
+      expect(devDependencies[key]).toBe(`^${tool['version']}`)
+    }
+
+    expect(readFileSync(join(author, 'README.md'), 'utf8')).toContain(
+      `@one-touch/plugin@${manifest.version}`,
+    )
     mkdirSync(consumer)
     installArchives(author, 'isolated')
     runPackageCommand(author, 'run', 'build')
@@ -280,7 +326,7 @@ test('builds the external plugin and checks its tarball in an independent consum
     )
     runPackageCommand(author, 'test')
     runPackageCommand(author, 'pack', '--pack-destination', consumer)
-    const archive = getArchiveFileName(template.name, template.version)
+    const archive = getArchiveFileName(name, version)
 
     cpSync(join(author, 'tests'), join(consumer, 'tests'), {
       recursive: true,
@@ -291,17 +337,17 @@ test('builds the external plugin and checks its tarball in an independent consum
         private: true,
         type: 'module',
         scripts: {
-          test: template.scripts.test,
-          typecheck: template.scripts.typecheck,
+          test: scripts['test'],
+          typecheck: scripts['typecheck'],
         },
         dependencies: {
-          ...template.devDependencies,
-          [template.name]: `file:./${archive}`,
+          ...devDependencies,
+          [name]: `file:./${archive}`,
         },
       }),
     )
     installArchives(consumer, 'isolated')
-    const installed = join(consumer, 'node_modules', template.name)
+    const installed = join(consumer, 'node_modules', name)
 
     expect(existsSync(join(installed, 'src'))).toBe(false)
     expect(existsSync(join(installed, 'tests'))).toBe(false)

@@ -42,7 +42,6 @@ function verifyPackageArchive({
 
   assert.equal(source.name, name)
   assert.equal(source.version, version, name)
-  assert.ok(Object.hasOwn(api, name), name)
   const pkg = readReleaseManifest(target)
   const { exports, paths } = getExportPaths(pkg.exports)
 
@@ -50,12 +49,24 @@ function verifyPackageArchive({
   assert.equal(pkg.version, version)
   assert.equal(pkg.publishConfig['access'], 'public')
   assert.equal(exports['./package.json'], './package.json')
-  assert.equal(pkg.main, './dist/index.js')
-  assert.equal(pkg.types, './dist/index.d.ts')
 
   for (const file of ['README.md', 'README.zh-CN.md', 'LICENSE']) {
     assert.ok(existsSync(join(target, file)), `${name}/${file}`)
   }
+
+  if (name === '@one-touch/create') {
+    assert.deepEqual(paths, [])
+    assert.deepEqual(readJsonRecord(join(target, 'package.json'))['bin'], {
+      'create-one-touch': './dist/cli.js',
+    })
+    assert.ok(existsSync(join(target, 'dist/cli.js')))
+
+    return
+  }
+
+  assert.ok(Object.hasOwn(api, name), name)
+  assert.equal(pkg.main, './dist/index.js')
+  assert.equal(pkg.types, './dist/index.d.ts')
 
   if (name === '@one-touch/miniprogram') {
     for (const file of ['native.uts', 'transform.wxs']) {

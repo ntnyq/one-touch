@@ -1,23 +1,7 @@
-import assert from 'node:assert/strict'
-import test from 'node:test'
 import { definePlugin } from '@one-touch/plugin'
 import { createPluginTester } from '@one-touch/test-utils'
-import {
-  bonus,
-  counter,
-  pulse,
-  SUPPORTED_PROTOCOLS,
-} from 'one-touch-press-counter'
-import manifest from 'one-touch-press-counter/package.json' with { type: 'json' }
-import { testProtocol } from './protocol.mjs'
-
-testProtocol({
-  protocols: SUPPORTED_PROTOCOLS,
-  version: manifest.version,
-  provider: pulse,
-  consumer: counter,
-  optional: bonus,
-})
+import { bonus, counter, pulse } from 'one-touch-press-counter'
+import { expect, test } from 'vitest'
 
 test('resolves fractional delays and cancels short presses', () => {
   const tester = createPluginTester(pulse, {
@@ -31,11 +15,11 @@ test('resolves fractional delays and cancels short presses', () => {
   tester.assertEvents([])
   tester.assertExtension('pulse', state => state.pending())
   tester.release()
-  assert.equal(tester.clock.getPendingCount(), 0)
+  expect(tester.clock.getPendingCount()).toBe(0)
   tester.press()
   tester.advance(5)
   tester.assertEvents(['pulseReady'])
-  assert.equal(tester.assertEvent('pulseReady'), 5)
+  expect(tester.assertEvent('pulseReady')).toBe(5)
   tester.assertExtension('pulse', state => !state.pending())
   tester.destroy()
 })
@@ -46,7 +30,7 @@ test('counts one event per delivery and resets the instance extension', () => {
   tester.press()
   tester.advance(100)
   tester.assertEvents(['pulseReady', 'counted'])
-  assert.deepEqual(tester.assertEvent('counted'), {
+  expect(tester.assertEvent('counted')).toStrictEqual({
     count: 2,
     delayMs: 100,
   })
@@ -58,7 +42,7 @@ test('counts one event per delivery and resets the instance extension', () => {
 
 test('rolls back failed setup and only delivers to the new subscription after replacement', () => {
   const failure = new Error('failed setup')
-  const released = []
+  const released: number[] = []
   let installation = 0
   const probe = definePlugin({
     name: 'probe',
@@ -69,7 +53,7 @@ test('rolls back failed setup and only delivers to the new subscription after re
       onDispose(() => released.push(id))
 
       if (id === 2) {
-        schedule(1, () => assert.fail('rolled-back timer ran'))
+        schedule(1, () => expect.fail('rolled-back timer ran'))
 
         throw failure
       }
@@ -88,51 +72,48 @@ test('rolls back failed setup and only delivers to the new subscription after re
   }
 
   tester.press()
-  assert.throws(
-    () => tester.gesture.updateOptions(patch),
-    error => error === failure,
+  expect(() => tester.gesture.updateOptions(patch)).toThrow(
+    expect.toSatisfy((error: unknown) => error === failure),
   )
-  assert.deepEqual(released, [2])
-  assert.equal(tester.clock.getPendingCount(), 1)
+  expect(released).toStrictEqual([2])
+  expect(tester.clock.getPendingCount()).toBe(1)
   tester.advance(100)
-  assert.equal(previous.read(), 1)
+  expect(previous.read()).toBe(1)
   tester.release()
   tester.gesture.updateOptions(patch)
   const retained = previous.read()
 
-  assert.notEqual(tester.gesture.extensions.counter, previous)
+  expect(tester.gesture.extensions.counter).not.toBe(previous)
   tester.press()
   tester.advance(10)
   tester.assertEventCount('counted', 2)
   tester.assertExtension('counter', state => state.read() === 1)
-  assert.equal(previous.read(), retained)
+  expect(previous.read()).toBe(retained)
   tester.destroy()
-  assert.deepEqual(released, [2, 1, 3])
+  expect(released).toStrictEqual([2, 1, 3])
 })
 
 test('rejects invalid delays and clears the pending extension on every exit', () => {
   for (const delayMs of [-1, Number.NaN, Infinity]) {
-    assert.throws(
-      () =>
-        createPluginTester(pulse, {
-          pulse: {
-            delayMs,
-          },
-        }),
-      RangeError,
-    )
+    expect(() =>
+      createPluginTester(pulse, {
+        pulse: {
+          delayMs,
+        },
+      }),
+    ).toThrow(RangeError)
   }
 
   const tester = createPluginTester(pulse)
   const state = tester.gesture.extensions.pulse
 
   tester.press()
-  assert.equal(state.pending(), true)
+  expect(state.pending()).toBe(true)
   tester.reset()
-  assert.equal(state.pending(), false)
+  expect(state.pending()).toBe(false)
   tester.press()
   tester.gesture.destroy()
-  assert.equal(state.pending(), false)
+  expect(state.pending()).toBe(false)
   tester.destroy()
 })
 
@@ -145,9 +126,9 @@ test('only counts a press if its first contact survives the delay', () => {
     tester.press({ id: 2 })
     tester.advance(10)
     tester.release(lifted)
-    assert.equal(tester.gesture.extensions.pulse.pending(), lifted === 2)
+    expect(tester.gesture.extensions.pulse.pending()).toBe(lifted === 2)
     tester.advance(40)
-    assert.equal(tester.gesture.extensions.counter.read(), lifted === 2 ? 1 : 0)
+    expect(tester.gesture.extensions.counter.read()).toBe(lifted === 2 ? 1 : 0)
     tester.release(lifted === 2 ? 1 : 2)
   }
   tester.destroy()

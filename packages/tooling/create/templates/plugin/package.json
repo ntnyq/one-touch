@@ -18,17 +18,20 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "prepack": "pnpm run build",
-    "test": "node tests/example.mjs && node --test tests/*.test.mjs",
+    "test": "vitest run",
     "typecheck": "tsc -p tests/tsconfig.json && tsc -p tests/tsconfig.json --module ESNext --moduleResolution Bundler"
   },
   "devDependencies": {
-    "@one-touch/manager": "0.0.1",
-    "@one-touch/plugin": "0.0.1",
-    "@one-touch/test-utils": "0.0.1",
-    "typescript": "7.1.2"
+    "@one-touch/manager": "__ONE_TOUCH_VERSION__",
+    "@one-touch/plugin": "__ONE_TOUCH_VERSION__",
+    "@one-touch/test-utils": "__ONE_TOUCH_VERSION__",
+    "@types/node": "__REGISTRY_VERSION__",
+    "typescript": "__REGISTRY_VERSION__",
+    "vite": "__REGISTRY_VERSION__",
+    "vitest": "__REGISTRY_VERSION__"
   },
   "peerDependencies": {
-    "@one-touch/manager": "0.0.1",
-    "@one-touch/plugin": "0.0.1"
+    "@one-touch/manager": "__ONE_TOUCH_VERSION__",
+    "@one-touch/plugin": "__ONE_TOUCH_VERSION__"
   }
 }

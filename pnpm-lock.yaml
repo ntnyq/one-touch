@@ -1213,6 +1213,8 @@ importers:
         specifier: workspace:*
         version: link:../../engine/recognizers
 
+  packages/tooling/create: {}
+
   packages/tooling/devtools:
     dependencies:
       '@one-touch/core':

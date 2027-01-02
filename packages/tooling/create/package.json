@@ -1,0 +1,45 @@
+{
+  "name": "@one-touch/create",
+  "version": "0.0.3",
+  "description": "Create a OneTouch plugin project",
+  "keywords": [
+    "cli",
+    "one-touch",
+    "plugin"
+  ],
+  "homepage": "https://one-touch.ntnyq.dev",
+  "bugs": {
+    "url": "https://github.com/ntnyq/one-touch/issues"
+  },
+  "license": "MIT",
+  "author": {
+    "name": "ntnyq",
+    "email": "ntnyq13@gmail.com"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ntnyq/one-touch.git",
+    "directory": "packages/tooling/create"
+  },
+  "bin": {
+    "create-one-touch": "./dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "README.zh-CN.md",
+    "templates/plugin"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "tsdown",
+    "dev": "tsdown --watch",
+    "prepack": "pnpm run build"
+  }
+}

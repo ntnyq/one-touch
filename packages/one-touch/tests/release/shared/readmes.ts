@@ -37,6 +37,11 @@ export function prepareExampleTypeChecks() {
       const source = readFileSync(join(directory, readme), 'utf8')
       const snippets = [...source.matchAll(/^```(tsx?|vue)\n([\s\S]*?)^```/gm)]
 
+      if (folder === 'create') {
+        assert.match(source, /pnpm create @one-touch/)
+        continue
+      }
+
       assert.ok(snippets.length > 0, folder + readme)
 
       for (const [index, match] of snippets.entries()) {

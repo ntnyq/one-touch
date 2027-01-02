@@ -40,6 +40,7 @@ const descriptions: Record<string, string> = {
   dom: 'Web 指针和触控事件绑定',
   miniprogram: '小程序触控事件处理',
   wechat: '微信小程序原生手势组件与 WXS 变换',
+  create: '创建 OneTouch 插件项目',
   devtools: '录制、回放和检查触控手势',
   'test-utils': '模拟手势、DOM 和小程序输入的测试工具',
 }

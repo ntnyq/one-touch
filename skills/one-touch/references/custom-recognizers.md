@@ -2,7 +2,7 @@
 
 ## Publish a standalone plugin
 
-Copy `templates/press-counter` out of the OneTouch workspace. Pin tested manager and plugin peers, declare supported protocol numbers separately and use `events: []` for extension-only providers. Reuse `tests/protocol.mjs` and run the type checks against the installed tarball under NodeNext and Bundler. In the OneTouch checkout run `pnpm run test:packages -t "external plugin"` to verify the template and the independent consumer.
+Run `pnpm create @one-touch my-plugin --template plugin`, then install dependencies and build the generated project before running Vitest. Pin tested manager and plugin peers, declare supported protocol numbers separately and use `events: []` for extension-only providers. Reuse `tests/protocol.test.ts` and run the type checks against the installed tarball under NodeNext and Bundler. In the OneTouch checkout run `pnpm run test:packages -t "external plugin"` to verify the template and the independent consumer.
 
 ## Local plugin types
 

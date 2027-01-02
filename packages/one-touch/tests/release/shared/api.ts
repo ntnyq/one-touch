@@ -37,6 +37,13 @@ export const api = Object.fromEntries(
       `${name} snapshot pairs`,
     )
 
+    // Executables have snapshots but no importable API.
+    if (name === '@one-touch/create') {
+      assert.deepEqual(runtime, ['cli.snapshot.js'])
+
+      return []
+    }
+
     return runtime.map(file => {
       const stem = file.slice(0, -'.snapshot.js'.length)
       const subpath = stem.replace(

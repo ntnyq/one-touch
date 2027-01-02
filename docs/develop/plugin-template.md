@@ -1,48 +1,40 @@
 # Third-party plugin template
 
-Copy [`templates/press-counter`](https://github.com/ntnyq/one-touch/tree/main/templates/press-counter) outside the workspace. The ESM package uses public imports only. It needs no workspace aliases, global event declarations or shared TypeScript configuration.
-
-## Run the example
-
-Run this command at the repository root. The release test packs OneTouch, installs the archives in a temporary author project, builds the plugin and installs its tarball in a separate consumer. Both projects run the same type checks, example and seven protocol tests.
+The [CLI](../packages/create.md) generates a press counter by default.
 
 ```sh
-pnpm run test:packages -t "external plugin"
-```
-
-For standalone development, run the commands below in the copied directory. Your registry must provide the versions listed below. To test unpublished builds, run `pnpm run release:pack` at the repository root and use `overrides` in the independent project's `pnpm-workspace.yaml` to point direct and transitive OneTouch dependencies at their `file:` archives in `.artifacts/tarballs/`.
-
-```sh
+pnpm create @one-touch my-plugin --template plugin
+cd my-plugin
 pnpm install
 pnpm run build
 pnpm run typecheck
 pnpm test
-pnpm pack
 ```
 
-`tests/example.mjs` prints `2 25`. The delay rounds up from 24.5 to 25 ms and the bonus provider makes this press worth two points.
+`tests/example.test.ts` checks the score and delay with Vitest. The delay rounds up from 24.5 to 25 ms and the bonus provider makes this press worth two points.
 
-```js
-import assert from 'node:assert/strict'
+```ts
 import { createPluginTester } from '@one-touch/test-utils'
-import { bonus, counter, pulse } from 'one-touch-press-counter'
+import { bonus, counter, pulse } from 'my-plugin'
+import { expect, test } from 'vitest'
 
-const tester = createPluginTester([pulse, bonus, counter], {
-  pulse: {
-    delayMs: 24.5,
-  },
+test('rounds the delay up and applies bonus points', () => {
+  const tester = createPluginTester([pulse, bonus, counter], {
+    pulse: {
+      delayMs: 24.5,
+    },
+  })
+
+  tester.press()
+  tester.advance(25)
+  tester.assertEvents(['pulseReady', 'counted'])
+  const { count, delayMs } = tester.assertEvent('counted')
+
+  expect(tester.gesture.extensions.counter.read()).toBe(count)
+  expect(count).toBe(2)
+  expect(delayMs).toBe(25)
+  tester.destroy()
 })
-
-tester.press()
-tester.advance(25)
-tester.assertEvents(['pulseReady', 'counted'])
-const { count, delayMs } = tester.assertEvent('counted')
-
-assert.equal(tester.gesture.extensions.counter.read(), count)
-assert.equal(count, 2)
-assert.equal(delayMs, 25)
-console.log(count, delayMs)
-tester.destroy()
 ```
 
 ## Entry points and declarations
@@ -55,16 +47,11 @@ tester.destroy()
 
 ## Compatibility record
 
-| Plugin                                                | Manager                    | Plugin SDK                | Test utilities                | Protocol | Result                                                        |
-| ----------------------------------------------------- | -------------------------- | ------------------------- | ----------------------------- | -------- | ------------------------------------------------------------- |
-| `one-touch-press-counter@0.1.0`                       | `@one-touch/manager@0.0.1` | `@one-touch/plugin@0.0.1` | `@one-touch/test-utils@0.0.1` | 1        | Standalone and combined installs, NodeNext and Bundler passed |
-| Simulated invalid registration from the same template | 0.0.1                      | 0.0.1                     | 0.0.1                         | 2        | Rejected before any `setup`                                   |
-
-The template declares the host manager and plugin SDK in `peerDependencies`. It pins development packages and TypeScript 7.1.2 in `devDependencies`. The protocol number is independent of npm versions. `SUPPORTED_PROTOCOLS` explicitly lists tested protocols. Module initialization checks the SDK's `PLUGIN_PROTOCOL`, and the manager validates each registration's `protocol`. Verify each new combination and update the table before widening a compatibility claim.
+The template declares the host manager and plugin SDK in `peerDependencies`. OneTouch dependencies match the CLI version. The CLI queries the npm registry for the latest releases of `@types/node`, `typescript`, `vite` and `vitest` and writes caret ranges such as `^1.2.3` to `devDependencies`. If a lookup fails, the CLI uses the same range format with the version installed at build time for that tool. Commit the lockfile to reuse those versions. The protocol number is independent of npm versions. `SUPPORTED_PROTOCOLS` explicitly lists tested protocols. Module initialization checks the SDK's `PLUGIN_PROTOCOL`, and the manager validates each registration's `protocol`. Verify each new combination and update the table before widening a compatibility claim.
 
 ## Debugging and release checks
 
 1. Inspect `meta.version` and `protocol` in `manager.getPlugins()`, verify order with `getDependencyGraph()` and check the delay in `getPluginOptions('pulse').resolved`. Pass both `trace` and `lifecycleNow` for timing diagnostics.
-2. Reuse `testProtocol` in `tests/protocol.mjs`. The default checks assume a provider that starts one timer on press and a consumer with one required and one optional provider. Adapt `checkTimerCleanup` to your plugin. `counter.test.mjs` also checks payloads, rollback after failed setup, replacement and isolation of old subscriptions.
+2. Adapt `tests/protocol.test.ts`. The default checks assume a provider that starts one timer on press and a consumer with one required and one optional provider. `counter.test.ts` also checks payloads, rollback after failed setup, replacement and isolation of old subscriptions.
 3. When renaming the package, update test self-imports and the manifest import. Keep `PLUGIN_VERSION` in sync with the package version. Inspect the `pnpm pack` file list for the entry point, all internal ESM modules, declarations and both READMEs.
-4. Install the plugin archive, host dependencies, test utilities and TypeScript in an empty project. Copy `tests/` and the test scripts and rerun `pnpm run typecheck` and `pnpm test`. NodeNext and Bundler check event payloads, extension results and rejection of invalid events and dependency order. Verify the package name, license and publishing permissions before release.
+4. Install the plugin archive, host dependencies, test utilities, Vite, Vitest, Node types and TypeScript in an empty project. Copy `tests/` and the test scripts and rerun `pnpm run typecheck` and `pnpm test`. NodeNext and Bundler check event payloads, extension results and rejection of invalid events and dependency order. Verify the package name, license and publishing permissions before release.
