@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict'
-import { copyFileSync, mkdirSync, symlinkSync, writeFileSync } from 'node:fs'
-import { createRequire } from 'node:module'
-import { join, resolve } from 'node:path'
+import { copyFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { assertRecord } from '../../../../../scripts/json.ts'
 import { api } from './api.ts'
 import { root } from './fixtures.ts'
+import { linkFrameworkHosts } from './hosts.ts'
 
 const modules = join(root, 'node_modules')
 
@@ -116,37 +116,6 @@ async function verifyEntryImports(shouldCheckFrameworks: boolean) {
 
 await verifyEntryImports(false)
 
-mkdirSync(join(modules, '@angular'), {
-  recursive: true,
-})
-
-for (const [folder, peer] of Object.entries({
-  angular: '@angular/core',
-  react: 'react',
-  vue: 'vue',
-  solid: 'solid-js',
-  svelte: 'svelte',
-})) {
-  symlinkSync(
-    resolve('packages/integrations', folder, 'node_modules', peer),
-    join(modules, peer),
-    'junction',
-  )
-}
-
-mkdirSync(join(root, 'node_modules/@types'), {
-  recursive: true,
-})
-symlinkSync(
-  resolve('packages/integrations/react/node_modules/@types/react'),
-  join(root, 'node_modules/@types/react'),
-  'junction',
-)
-// Node loads partially compiled directives without the Angular application linker.
-const angular = createRequire(
-  resolve('packages/integrations/angular/package.json'),
-)
-
-await import(pathToFileURL(angular.resolve('@angular/compiler')).href)
+await import(linkFrameworkHosts(modules))
 await verifyEntryImports(true)
 writeFileSync(join(root, 'exports.json'), JSON.stringify(exportsByEntry))

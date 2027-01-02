@@ -37,6 +37,12 @@ The console output includes the runtime environment, `gzipBytes` for each entry 
 
 Use the same device, runtime environment, build settings and input traces when comparing versions.
 
+## Preset selection {#preset-selection}
+
+`pnpm run bench` compares the default nine recognizers with `only: ['pan', 'pinch']`. Each workload uses 50 warmup sessions and 200 measured sessions for 24,400 frames. In this local run, P95 per frame fell from 1.334 μs to 0.416 μs for a one-finger drag and from 2.250 μs to 1.333 μs for a pinch. The benchmark table reports gzip sizes for entire entries.
+
+`pnpm run size` separately bundles consumer code. The default preset measured 14,457 B gzip, `only: ['tap']` measured 14,464 B and explicit imports of `createManager` and `createTap` measured 10,220 B. The preset factory references all built-ins. Use explicit imports to reduce bundle size.
+
 ## Plugin tracing overhead {#plugin-tracing}
 
 Stage 13 compares the same preset and inputs within one `pnpm run bench` run on Apple M5 Pro, Darwin 27.2.0 arm64, Node.js 26.15.1, Vitest 5.1.2 and Rolldown 1.6.0. Each workload uses 50 warmup sessions and 200 measured sessions for 24,400 frames.
@@ -61,25 +67,66 @@ The table follows Vitest's terminal `text` report. The `engine/core/src` row cov
 
 Keep the output, versions, traces and build settings for subsequent runs. See [platform compatibility](compatibility.md) for host environments and device checks.
 
+## Consumer bundles {#bundles}
+
+Run `pnpm run size` with Node.js 26.15.1 and Rolldown 1.6.0. Each row builds one minified ESM file from source and compresses the same code with gzip level 9 and Brotli quality 11. Run `pnpm run size <base-checkout>` to compare two trees with one toolchain. The terminal and CI summary show current bytes, base bytes and the difference (current minus base) for each codec. A missing baseline appears as `—`. The report skips the `OnlyTap` baseline and deltas if the recognizer declaration snapshot is missing or lacks `only`. Older presets silently ignore this option. Only full-entry gzip sizes trigger warnings.
+
+| Entry                   | Scenario                                 | gzip B | Brotli B |
+| ----------------------- | ---------------------------------------- | -----: | -------: |
+| index                   | All root runtime exports                 |  14780 |    13462 |
+| core                    | All core runtime exports                 |   1511 |     1389 |
+| Default                 | Default preset                           |  14457 |    13154 |
+| Default+DOM             | Default preset, bind, unbind and destroy |  18174 |    16523 |
+| OnlyTap                 | Preset factory with `only: ['tap']`      |  14464 |    13163 |
+| Tap                     | Explicit tap                             |  10220 |     9305 |
+| Pan                     | Explicit pan                             |  10893 |     9912 |
+| Tap,Pan                 | Tap and pan                              |  11550 |    10530 |
+| Pinch,Rotate            | Pinch and rotate                         |  10374 |     9458 |
+| Tap,LongPress,Pan,Swipe | Tap, long press, pan and swipe           |  12246 |    11156 |
+
+Compared with `9fb9abb`, the full root entry grew by 693 B gzip and 635 B Brotli. The default preset with DOM grew by 1156 B gzip and 1034 B Brotli. Core stayed unchanged. The root remains 1604 B below its 16 KiB gzip warning limit.
+
+`Default+DOM` imports `bindGesture` from `one-touch/dom` and accepts a caller-supplied target. Mounting and cleanup add 3717 B gzip and 3369 B Brotli over the default factory alone.
+
 ## Framework bundles
 
-Run `pnpm run size` to compare the same Tap listener with each framework externalized. Both variants include browser and component adapters. Rolldown checks that the explicit bundle retains only Tap among the recognizer factories. Values are gzip bytes at level 9. The first column predates the mouse interruption changes. Savings compare the two current columns.
+React and Vue use the same Tap callback. Each bundle includes browser and component adapters and externalizes its framework runtime. The script checks that only Tap survives among recognizer factories in all three explicit Tap consumers.
 
-| Framework | Previous preset | Current preset | Tap only | Savings |
-| --------- | --------------: | -------------: | -------: | ------: |
-| React     |            9979 |          10244 |     8118 |   20.8% |
-| Vue       |           10040 |          10316 |     8194 |   20.6% |
-
-After stage 7 removed the duplicate Core exports, `pnpm run size` measured a decrease from 1,267 B to 1,260 B gzipped for `one-touch/core`. The root entry stayed at 13,397 B. The Core benchmark calls `createSession`.
+| Framework | Entry                    | gzip B | Brotli B |
+| --------- | ------------------------ | -----: | -------: |
+| React     | `useGesture`             |  20055 |    18136 |
+| React     | `usePluginGesture` + Tap |  16016 |    14555 |
+| Vue       | `useGesture`             |  20201 |    18244 |
+| Vue       | `usePluginGesture` + Tap |  16135 |    14680 |
 
 ## Installation size {#installation}
 
-Each empty project declared a single dependency under Node.js 26.15.1 and pnpm 12.31.0. The offline install used local archives, a hoisted layout and no automatic peer installation. The totals sum regular files in installed one-touch packages, including declarations and documentation, excluding caches, lockfiles and archives.
+Run `pnpm run test:packages --disableConsoleIntercept`. Each temporary project declares one dependency and installs local archives offline. Totals count regular package files including declarations and documentation, excluding caches, lockfiles, archives and host frameworks. Package counts include the entry. Scoped installs use the hoisted pnpm layout.
 
-| Direct dependency        | Usage                                               | Packages including entry | File bytes |
-| ------------------------ | --------------------------------------------------- | -----------------------: | ---------: |
-| `one-touch`              | `createGesture()` and platform subpaths             |                       13 |     468230 |
-| `@one-touch/recognizers` | `createBasicGesture()` with the same default preset |                        5 |     236082 |
-| `@one-touch/core`        | `createSession()` for raw frames                    |                        2 |      41796 |
+| Entry                    | Use                                                    | Packages | File bytes |
+| ------------------------ | ------------------------------------------------------ | -------: | ---------: |
+| `one-touch`              | Current 25 direct dependencies                         |       27 |    1330035 |
+| Experimental `one-touch` | 17 direct dependencies and 8 additional optional peers |       18 |    1073956 |
+| `@one-touch/recognizers` | Same preset via `createBasicGesture()`                 |        5 |     486138 |
+| `@one-touch/core`        | Raw frames via `createSession()`                       |        2 |      71890 |
 
-Run `pnpm run test:packages --disableConsoleIntercept` for current totals. Importing `one-touch/core` still installs the aggregate package. Depend directly on the scoped package to reduce installed files. Use the gzip measurements above for browser transfer size.
+Importing only `one-touch/core` still installs the aggregate package. Install the corresponding scoped package directly to reduce installed files for core or preset-only use.
+
+### Aggregate dependency evaluation {#dependencies}
+
+**Keep the 25 direct dependencies and all existing subpaths.** The experiment changes only the temporary archive manifest, moving the eight packages below to optional peers pinned to the same version. Both npm 11.21.3 and pnpm 12.31.0 (isolated layout, automatic peer installation disabled) saved nine packages including the shared `@one-touch/bindings`, or 256079 B (19.3%). Both configurations produced identical tree-shaken code for the default preset with DOM bindings.
+
+The table follows runtime dependencies from each scoped package. Transitive counts exclude direct dependencies and duplicates. File bytes include the entry and its dependencies. Shared packages overlap across rows.
+
+| Package                              | Direct | Transitive | File bytes |
+| ------------------------------------ | -----: | ---------: | ---------: |
+| `@one-touch/angular`                 |      2 |         10 |     870598 |
+| `@one-touch/devtools`                |      3 |          1 |     352401 |
+| `@one-touch/react`                   |      3 |          9 |     863795 |
+| `@one-touch/react-native`            |      4 |          8 |     868570 |
+| `@one-touch/react-native-reanimated` |      1 |          0 |      86909 |
+| `@one-touch/solid`                   |      2 |         10 |     859814 |
+| `@one-touch/svelte`                  |      3 |          9 |     861584 |
+| `@one-touch/vue`                     |      3 |          9 |     870781 |
+
+Both configurations pass browser-free Node.js ESM imports and strict TypeScript NodeNext checks for the root and DOM. With hosts linked, all eight subpaths pass the same checks in the current configuration. With the scoped packages absent, all eight experimental subpaths throw `ERR_MODULE_NOT_FOUND`. For example, applications using `one-touch/react` would need the matching `@one-touch/react` in addition to React. Keeping direct dependencies preserves existing installation commands.

@@ -26,9 +26,9 @@ const warmup = 50
 const rounds = 200
 
 /**
- * Compare the default preset with and without lifecycle records in the same run.
+ * Compare the full preset, the selected pair and lifecycle tracing in the same run.
  */
-const runs = [...BENCHMARK_ENTRIES, 'lifecycle'] as const
+const runs = [...BENCHMARK_ENTRIES, 'selected', 'lifecycle'] as const
 /**
  * Measure dispatch and record construction without timeline storage or aggregation.
  */
@@ -100,7 +100,9 @@ console.log(system, versions, {
  */
 function isGestureFactory(
   value: unknown,
-): value is (options?: typeof timing) => GestureInstance {
+): value is (
+  options?: typeof timing | { only: readonly string[] },
+) => GestureInstance {
   return typeof value === 'function'
 }
 
@@ -110,7 +112,7 @@ function isGestureFactory(
  * @returns Gesture factory and gzip size in bytes.
  */
 async function buildAndLoadGestureBundle(entry: string) {
-  const source = entry === 'lifecycle' ? 'index' : entry
+  const source = entry === 'lifecycle' || entry === 'selected' ? 'index' : entry
   const chunk = await buildBenchmarkBundle(getPackageEntryPath(source))
   const bundle: unknown = await import(
     `data:text/javascript;base64,${Buffer.from(chunk.code).toString('base64')}`
@@ -133,7 +135,15 @@ async function buildAndLoadGestureBundle(entry: string) {
   })
 
   return {
-    create: entry === 'lifecycle' ? () => factory(timing) : factory,
+    create() {
+      if (entry === 'selected') {
+        return factory({
+          only: ['pan', 'pinch'],
+        })
+      }
+
+      return entry === 'lifecycle' ? factory(timing) : factory()
+    },
     gzipBytes,
   }
 }
@@ -183,7 +193,8 @@ const throughputFormat = new Intl.NumberFormat('en-US', {
 })
 
 for (const entry of runs) {
-  const suffix = entry === 'lifecycle' ? ' + lifecycle' : ''
+  const tracing = entry === 'lifecycle' ? ' + lifecycle' : ''
+  const suffix = entry === 'selected' ? ' (pan, pinch)' : tracing
 
   describe(entry, () => {
     let bundle: Awaited<ReturnType<typeof buildAndLoadGestureBundle>>

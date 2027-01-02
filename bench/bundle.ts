@@ -1,6 +1,15 @@
-import { gzipSync } from 'node:zlib'
+import { brotliCompressSync, constants, gzipSync } from 'node:zlib'
 import { rolldown } from 'rolldown'
 import type { InputOptions, RolldownOutput } from 'rolldown'
+
+/**
+ * Maximum compression levels for the published byte comparisons.
+ */
+const GZIP_LEVEL = 9
+/**
+ * Use Brotli quality 11 for precompressed static assets.
+ */
+const BROTLI_QUALITY = 11
 
 /**
  * Full aggregate entries in the order used by the latency report.
@@ -68,6 +77,22 @@ export async function buildBenchmarkBundle(
  */
 export function getGzipBytes(code: string) {
   return gzipSync(code, {
-    level: 9,
+    level: GZIP_LEVEL,
   }).length
+}
+
+/**
+ * Compress the same minified module with both encoders.
+ * @param code - Emitted JavaScript, including the consumer wrapper.
+ * @returns Transfer sizes in bytes.
+ */
+export function measureBundleBytes(code: string) {
+  return {
+    gzip: getGzipBytes(code),
+    brotli: brotliCompressSync(code, {
+      params: {
+        [constants.BROTLI_PARAM_QUALITY]: BROTLI_QUALITY,
+      },
+    }).length,
+  }
 }

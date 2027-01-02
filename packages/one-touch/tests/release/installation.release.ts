@@ -5,9 +5,7 @@ import {
   cpSync,
   mkdirSync,
   existsSync,
-  readdirSync,
   readFileSync,
-  statSync,
   writeFileSync,
 } from 'node:fs'
 import { join, resolve } from 'node:path'
@@ -18,6 +16,7 @@ import { readJsonRecord, assertRecord } from '../../../../scripts/json.ts'
 import { createTemporaryDirectory } from '../../../../tests/shared/temporaryDirectory.ts'
 import manifest from '../../package.json' with { type: 'json' }
 import { archives, root } from './shared/fixtures.ts'
+import { getPackageSizeBytes } from './shared/size.ts'
 
 function installArchives(cwd: string, nodeLinker = 'hoisted') {
   const overrides = Object.fromEntries(
@@ -165,23 +164,6 @@ test('uses the same preset without the aggregate platform dependencies', () => {
     '@one-touch/recognizers',
   ])
 })
-
-function getPackageSizeBytes(dir: string) {
-  let bytes = 0
-
-  for (const file of readdirSync(dir, {
-    recursive: true,
-    encoding: 'utf8',
-  })) {
-    const stat = statSync(join(dir, file))
-
-    if (stat.isFile()) {
-      bytes += stat.size
-    }
-  }
-
-  return bytes
-}
 
 test('registers native WeChat components from a standalone installation', () => {
   const names = installAndRunConsumer(
