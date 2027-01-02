@@ -2,6 +2,8 @@
 
 向 [Vue](vue.md) 或 [React](react.md) 的 `useGesture` 传入 `plugins` 时，复用插件定义对象。每次挂载独立执行 `setup`，服务端渲染跳过初始化。
 
+在 `setup` 返回的钩子中用 `blockNative` 声明插件需要接管的原生行为。例如 `blockNative: { panX: true }` 将横向拖动留给插件。可根据解析后的配置生成声明。省略的字段不限制浏览器行为。
+
 ## 导出
 
 以下成员可从 `@one-touch/plugin` 或 `one-touch/plugin` 导入。

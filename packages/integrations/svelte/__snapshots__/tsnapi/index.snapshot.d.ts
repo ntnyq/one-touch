@@ -3,9 +3,9 @@
  */
 // @ts-nocheck
 // #region Functions
-export declare function gesture<TRaw = unknown, const TPlugins extends readonly PluginRegistration[] = readonly []>(node: GestureTarget, options?: UseGestureOptions$1<TRaw, TPlugins>): {
-  gesture: GestureBinding<TRaw, TPlugins>['gesture'];
-  update(value?: UseGestureOptions$1<TRaw, TPlugins>): void;
+export declare function gesture<TRaw = unknown, const TPlugins extends readonly PluginRegistration[] = readonly [], const TOnly extends NonNullable<UseGestureOptions$1['only']> = NonNullable<UseGestureOptions$1['only']>>(node: GestureTarget, options?: UseGestureOptions$1<TRaw, TPlugins, TOnly>): {
+  gesture: GestureBinding<TRaw, TPlugins, true, TOnly>['gesture'];
+  update(value?: UseGestureOptions$1<TRaw, TPlugins, TOnly>): void;
   destroy: () => void;
 };
 export declare function pluginGesture<const TPlugins extends readonly PluginRegistration[], TRaw = unknown>(node: GestureTarget, options: PluginGestureOptions$1<TPlugins, TRaw>): {

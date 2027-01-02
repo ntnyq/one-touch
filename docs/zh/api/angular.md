@@ -23,11 +23,7 @@ pageClass: api-detail
     readonly oneTouchSwipe: EventEmitter<Payload<'onSwipe'>>
     readonly oneTouchPinch: EventEmitter<Payload<'onPinch'>>
     readonly oneTouchRotate: EventEmitter<Payload<'onRotate'>>
-    readonly binding: import('@one-touch/bindings').GestureBinding<
-      unknown,
-      readonly [],
-      true
-    >
+    readonly binding: import('@one-touch/bindings').GestureBinding
   }
   ```
 
@@ -75,11 +71,14 @@ pageClass: api-detail
   function injectGesture<
     TRaw = unknown,
     const TPlugins extends readonly PluginRegistration[] = readonly [],
+    const TOnly extends NonNullable<UseGestureOptions['only']> = NonNullable<
+      UseGestureOptions['only']
+    >,
   >(
     options?:
-      | UseGestureOptions<TRaw, TPlugins>
-      | (() => UseGestureOptions<TRaw, TPlugins>),
-  ): GestureBinding<TRaw, TPlugins, true>
+      | UseGestureOptions<TRaw, TPlugins, TOnly>
+      | (() => UseGestureOptions<TRaw, TPlugins, TOnly>),
+  ): GestureBinding<TRaw, TPlugins, true, TOnly>
   ```
 
 - **参数**
@@ -89,6 +88,8 @@ pageClass: api-detail
 - **详细信息**
 
   宿主销毁时自动释放绑定。
+
+  通过 `only: ['pan', 'tap']` 选择内置识别器。省略 `only` 时安装全部九个，传入 `[]` 时仅安装追加的插件。选择 `tap` 即可监听单击和双击。名称顺序不影响派发顺序。 替换为相同名称集合会保留活动会话和定时器。增删名称会重建管理器。使用内联数组或 `as const` 保留事件和配置的类型推导。
 
 - **示例**
 

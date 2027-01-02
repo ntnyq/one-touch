@@ -3,10 +3,15 @@ import { bindGesture } from 'one-touch/dom'
 
 function bind(element: HTMLElement, ignore?: string) {
   let moves = 0
+  let terminals = 0
   const gesture = createGesture({
     onInput(frame) {
       if (frame.type === 'move') {
         element.setAttribute('data-moves', String(++moves))
+      }
+
+      if (frame.type === 'end' || frame.type === 'cancel') {
+        element.setAttribute('data-terminals', String(++terminals))
       }
 
       element.setAttribute('data-phase', frame.type)
@@ -22,29 +27,24 @@ function bind(element: HTMLElement, ignore?: string) {
     onLongPress: () => element.setAttribute('data-held', 'yes'),
     onPanEnd: () => element.setAttribute('data-pan', 'end'),
   })
-  const stop = bindGesture(
-    element,
-    gesture,
-    ignore !== undefined
+  const stop = bindGesture(element, gesture, {
+    ...(ignore !== undefined
       ? {
           ignore,
         }
-      : {},
-  )
+      : {}),
+    preventClick: element.id === 'parent',
+  })
 
   element.addEventListener('check', () => {
     element.setAttribute('data-active', String(Boolean(gesture.getState())))
   })
-  window.addEventListener(
-    'pagehide',
-    () => {
+  window.addEventListener('pagehide', event => {
+    if (!event.persisted) {
       stop()
       gesture.destroy()
-    },
-    {
-      once: true,
-    },
-  )
+    }
+  })
 }
 
 for (const id of ['parent', 'nested', 'shadow', 'fallback']) {

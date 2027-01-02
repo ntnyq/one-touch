@@ -9,6 +9,7 @@ import { GESTURE_DEFAULTS, GESTURE_EVENTS } from '../../constants.ts'
 import { createContact } from '../../shared/contact.ts'
 import { assertDuration, assertLimits } from '../../shared/limits.ts'
 import { getDirection, getDominantAxis } from '../../shared/motion.ts'
+import { getPanRestrictions } from '../../shared/pan.ts'
 
 /**
  * A diagonal is the largest possible deviation in degrees from the dominant axis.
@@ -54,6 +55,7 @@ export function createSwipe(options: BuiltinOptions['swipe'] = {}) {
       onReset(contact.reset)
 
       return {
+        blockNative: limits.blockNative,
         onFrame(frame) {
           const sample = contact.read(frame)
 
@@ -122,7 +124,17 @@ function resolveSwipeOptions(
 
   assertDuration(minDuration, maxDuration)
 
+  let swipeAxis = axis
+
+  if (axis === AXIS.auto && direction) {
+    swipeAxis =
+      direction === DIRECTION.left || direction === DIRECTION.right
+        ? AXIS.x
+        : AXIS.y
+  }
+
   return {
+    blockNative: getPanRestrictions(swipeAxis),
     maxDuration,
     failure({ movement, velocity, releaseVelocity, duration }: MotionEvent) {
       const speed =

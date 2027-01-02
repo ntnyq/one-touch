@@ -13,23 +13,32 @@ import type {
 } from '@one-touch/recognizers'
 
 /**
+ * Supported preset names derived from the recognizer package.
+ */
+export type PresetSelection = NonNullable<GestureOptions['only']>
+
+/**
  * Preset recognizers, optional plugins and the browser scrolling policy.
  * @template TRaw - Native event type retained by the component handlers.
  * @template TPlugins - Additional plugin definitions in registration order.
+ * @template TOnly - Names selected from the built-in preset.
  */
 export type UseGestureOptions<
   TRaw = unknown,
   TPlugins extends readonly PluginRegistration[] = readonly [],
-> = GestureOptions<TRaw, TPlugins> & BindGestureOptions
+  TOnly extends PresetSelection = PresetSelection,
+> = GestureOptions<TRaw, TPlugins, TOnly> & BindGestureOptions
 
 /**
  * Include built-ins only for adapters using the preset.
+ * @template TOnly - Names selected from the built-in preset.
  */
 export type BindingPlugins<
   TPlugins extends readonly PluginRegistration[],
   TPreset extends boolean,
+  TOnly extends PresetSelection,
 > = TPreset extends true
-  ? readonly [...ReturnType<typeof createDefaultPlugins>, ...TPlugins]
+  ? ReturnType<typeof createDefaultPlugins<TPlugins, TOnly>>
   : TPlugins
 
 /**
@@ -37,11 +46,13 @@ export type BindingPlugins<
  * @template TRaw - Native event retained on gesture frames.
  * @template TPlugins - Additional plugins or the complete explicit tuple.
  * @template TPreset - Whether the adapter prepends the built-in plugins.
+ * @template TOnly - Names selected from the built-in preset.
  */
 export interface GestureBinding<
   TRaw = unknown,
   TPlugins extends readonly PluginRegistration[] = readonly [],
   TPreset extends boolean = true,
+  TOnly extends PresetSelection = PresetSelection,
 > {
   /**
    * Session controls and manual input. Enablement follows manager replacements.
@@ -50,15 +61,21 @@ export interface GestureBinding<
    */
   readonly gesture: Omit<GestureInstance<TRaw>, 'enable' | 'disable'>
     & Pick<
-      GestureManager<BindingPlugins<TPlugins, TPreset>, TRaw>,
+      GestureManager<BindingPlugins<TPlugins, TPreset, TOnly>, TRaw>,
       'subscribe' | 'once' | 'enable' | 'disable' | 'updateOptions'
     >
-    & PluginInspection<BindingPlugins<TPlugins, TPreset>[number], undefined> & {
+    & PluginInspection<
+      BindingPlugins<TPlugins, TPreset, TOnly>[number],
+      undefined
+    > & {
       /**
        * Extensions of the current installation. Entries are absent before mount and after disposal.
        */
       readonly extensions: Partial<
-        GestureManager<BindingPlugins<TPlugins, TPreset>, TRaw>['extensions']
+        GestureManager<
+          BindingPlugins<TPlugins, TPreset, TOnly>,
+          TRaw
+        >['extensions']
       >
     }
   /**
@@ -97,6 +114,10 @@ export type BindingSettings<TRaw> = {
    * Own settings keyed by plugin name. Public adapters validate the tuple.
    */
   options?: object | undefined
+  /**
+   * Active preset selection, compared independently of caller array identity.
+   */
+  only?: PresetSelection | undefined
 } & {
   [
     K in

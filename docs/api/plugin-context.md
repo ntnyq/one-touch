@@ -93,6 +93,12 @@ Per-manager state returned by setup.
 
   ```ts
   interface PluginHooks<TRaw> {
+    readonly blockNative?: {
+      readonly panX?: boolean
+      readonly panY?: boolean
+      readonly pinchZoom?: boolean
+      readonly doubleTapZoom?: boolean
+    }
     onFrame?: (frame: GestureFrame<TRaw>) => void
     onStart?: (frame: GestureFrame<TRaw>) => void
     onMove?: (frame: GestureFrame<TRaw>) => void
@@ -106,6 +112,7 @@ Per-manager state returned by setup.
 
 - **Members**
 
+  - `blockNative` Reserve horizontal scrolling, vertical scrolling, pinch zoom or double-tap zoom. Return `blockNative` from `setup` to reserve native actions for a plugin. For example, `blockNative: { panX: true }` reserves horizontal movement. Derive the flags from resolved options. Omitted flags add no restrictions.
   - `onFrame` Process every accepted frame after its phase hook, including contact changes.
   - `onStart` Handle the first frame of a session.
   - `onMove` Handle each movement.

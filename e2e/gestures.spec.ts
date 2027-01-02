@@ -606,6 +606,42 @@ test.describe('pointer bindings', () => {
     )
   })
 
+  for (const interruption of ['pointerout', 'pointermove']) {
+    test(`retires a pen once after ${interruption} and accepts a new press`, async ({
+      page,
+    }) => {
+      const surface = page.locator('#parent')
+      const pen = {
+        pointerId: 31,
+        pointerType: 'pen',
+        clientX: 25,
+        clientY: 30,
+        buttons: 1,
+      }
+
+      await surface.dispatchEvent('pointerdown', pen)
+      await surface.dispatchEvent('pointermove', {
+        ...pen,
+        clientX: 60,
+      })
+      await surface.dispatchEvent(interruption, {
+        ...pen,
+        buttons: 0,
+      })
+      await expect(surface).toHaveAttribute('data-phase', 'cancel')
+      await surface.dispatchEvent('lostpointercapture', pen)
+      await page.evaluate(() => window.dispatchEvent(new Event('blur')))
+      await expect(surface).toHaveAttribute('data-terminals', '1')
+      await surface.dispatchEvent('pointerdown', pen)
+      await surface.dispatchEvent('pointerup', {
+        ...pen,
+        buttons: 0,
+      })
+      await expect(surface).toHaveAttribute('data-tap', 'yes')
+      await expect(surface).toHaveAttribute('data-terminals', '2')
+    })
+  }
+
   test('continues a pinch as a drag after one pointer is cancelled', async ({
     page,
   }) => {
@@ -703,6 +739,40 @@ test.describe('pointer bindings', () => {
     })
   }
 
+  for (const id of ['parent', 'nested']) {
+    test(`applies the drag click policy and accepts the next tap in #${id}`, async ({
+      page,
+    }) => {
+      const surface = page.locator(`#${id}`)
+      const button = surface.locator('button')
+      const label = button.locator('span')
+
+      await label.hover()
+      const box = await label.boundingBox()
+
+      if (!box) {
+        throw new Error('Missing button label')
+      }
+
+      await page.mouse.down()
+      await page.mouse.move(box.x + box.width / 2 + 12, box.y + box.height / 2)
+      await page.mouse.up()
+      await expect(surface).toHaveAttribute('data-pan', 'end')
+      expect(await surface.getAttribute('data-tap')).toBeNull()
+      expect(await button.getAttribute('data-click')).toBe(
+        id === 'parent' ? null : 'yes',
+      )
+      await button.evaluate(element => element.removeAttribute('data-click'))
+      await button.press('Enter')
+      await expect(button).toHaveAttribute('data-click', 'yes')
+      expect(await surface.getAttribute('data-tap')).toBeNull()
+      await button.evaluate(element => element.removeAttribute('data-click'))
+      await label.click()
+      await expect(button).toHaveAttribute('data-click', 'yes')
+      await expect(surface).toHaveAttribute('data-tap', 'yes')
+    })
+  }
+
   test('keeps child taps ahead of parent taps on a direct button press', async ({
     page,
   }) => {
@@ -775,6 +845,8 @@ test.describe('pointer bindings', () => {
         'data-phase',
         reject ? 'cancel' : 'end',
       )
+      await page.evaluate(() => window.dispatchEvent(new Event('blur')))
+      await expect(surface).toHaveAttribute('data-terminals', '1')
       await expect(button).not.toHaveAttribute('data-click', 'yes')
       await button.click()
       await expect(button).toHaveAttribute('data-click', 'yes')
@@ -820,21 +892,45 @@ test.describe('pointer bindings', () => {
     await expect(surface).toHaveAttribute('data-phase', 'end')
   })
 
-  test('cancels a pending touch hold on window blur', async ({ page }) => {
-    const surface = page.locator('#parent')
+  for (const reason of ['blur', 'pagehide', 'visibilitychange']) {
+    test(`cancels a pending touch hold on ${reason}`, async ({ page }) => {
+      const surface = page.locator('#parent')
+      const touch = {
+        pointerId: 42,
+        pointerType: 'touch',
+        buttons: 1,
+      }
 
-    await page.clock.install()
-    await surface.dispatchEvent('pointerdown', {
-      pointerId: 42,
-      pointerType: 'touch',
-      buttons: 1,
+      await page.clock.install()
+      await surface.dispatchEvent('pointerdown', touch)
+      await surface.dispatchEvent('check')
+      await expect(surface).toHaveAttribute('data-active', 'true')
+      await page.evaluate(event => {
+        if (event === 'visibilitychange') {
+          Object.defineProperty(document, 'hidden', {
+            configurable: true,
+            value: true,
+          })
+          document.dispatchEvent(new Event(event))
+          Reflect.deleteProperty(document, 'hidden')
+          document.dispatchEvent(new Event(event))
+        } else if (event === 'pagehide') {
+          window.dispatchEvent(
+            new PageTransitionEvent(event, {
+              persisted: true,
+            }),
+          )
+        } else {
+          window.dispatchEvent(new Event(event))
+        }
+      }, reason)
+      await expect(surface).toHaveAttribute('data-phase', 'cancel')
+      await page.clock.fastForward(1500)
+      await surface.dispatchEvent('check')
+      await expect(surface).toHaveAttribute('data-active', 'false')
+      await expect(surface).not.toHaveAttribute('data-held', 'yes')
+      await surface.dispatchEvent('pointerdown', touch)
+      await expect(surface).toHaveAttribute('data-phase', 'start')
     })
-    await surface.dispatchEvent('check')
-    await expect(surface).toHaveAttribute('data-active', 'true')
-    await page.evaluate(() => window.dispatchEvent(new Event('blur')))
-    await page.clock.fastForward(1500)
-    await surface.dispatchEvent('check')
-    await expect(surface).toHaveAttribute('data-active', 'false')
-    await expect(surface).not.toHaveAttribute('data-held', 'yes')
-  })
+  }
 })

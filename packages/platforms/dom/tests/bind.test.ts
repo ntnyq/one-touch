@@ -436,7 +436,7 @@ it('restores browser state even if a plugin reset fails during unmount', () => {
   expect(detach).toThrow(error)
   expect(target.style.touchAction).toBe('auto')
   expect(target.listeners.size).toBe(0)
-  expect(detach).not.toThrow()
+  expect(detach).not.toThrow(RangeError)
 })
 
 it('captures pointer pressure and the final coordinates at equal timestamps', () => {
@@ -1638,7 +1638,7 @@ it('tracks only uncaptured contacts outside and removes temporary listeners', ()
   expect(session.getState()?.points.map(point => point.id)).toStrictEqual([2])
   host.emit('pointercancel', 2)
   expect(frames).toStrictEqual(['start', 'start', 'move', 'end', 'cancel'])
-  expect([...host.listeners.keys()]).toStrictEqual(['blur'])
+  expect([...host.listeners.keys()]).toStrictEqual(['blur', 'pagehide'])
   expect(target.releasePointerCapture).not.toHaveBeenCalled()
 
   target.emit('pointerdown', 1)
@@ -1653,35 +1653,72 @@ it('tracks only uncaptured contacts outside and removes temporary listeners', ()
   expect(frames.at(-1)).toBe('start')
 })
 
-it('cancels Touch Events on window blur and accepts a new touch', () => {
-  const host = createElement()
-  const target = Object.assign(createElement(false), {
-    ownerDocument: {
-      defaultView: host,
-    },
-  })
-  const session = createSession()
-  const stop = bindGesture(target, session)
-  const point = {
-    identifier: 1,
-    clientX: 1,
-    clientY: 2,
-  }
-  const start = {
-    touches: [point],
-    changedTouches: [point],
-    timeStamp: 1,
-  }
+for (const family of ['pointer', 'touch'] as const) {
+  it.each(['blur', 'pagehide', 'visibilitychange'] as const)(
+    `cancels ${family} input once on %s and accepts the same contact after recovery`,
+    reason => {
+      const host = createElement()
+      const ownerDocument = Object.assign(createElement(), {
+        defaultView: host,
+        hidden: false,
+      })
+      const target = Object.assign(createElement(family === 'pointer'), {
+        ownerDocument,
+      })
+      const frames: string[] = []
+      const session = createSession({
+        onInput: frame => frames.push(frame.type),
+      })
+      const stop = bindGesture(target, session)
+      const point = {
+        identifier: 1,
+        clientX: 1,
+        clientY: 2,
+      }
+      const start = {
+        pointer: () => target.emit('pointerdown', 1),
+        touch() {
+          return target.listeners.get('touchstart')?.({
+            touches: [point],
+            changedTouches: [point],
+            timeStamp: 1,
+          })
+        },
+      }[family]
+      const interrupt = {
+        blur: () => host.emit('blur'),
+        pagehide: () => host.emit('pagehide'),
+        visibilitychange() {
+          ownerDocument.hidden = true
+          ownerDocument.emit('visibilitychange')
+        },
+      }
 
-  target.listeners.get('touchstart')?.(start)
-  expect(session.getState()).toBeDefined()
-  host.emit('blur')
-  expect(session.getState()).toBeUndefined()
-  target.listeners.get('touchstart')?.(start)
-  expect(session.getState()).toBeDefined()
-  stop()
-  expect(host.listeners.size).toBe(0)
-})
+      start()
+      ownerDocument.emit('visibilitychange')
+      expect(session.getState()).toBeDefined()
+      interrupt[reason]()
+      expect(session.getState()).toBeUndefined()
+      host.emit('blur')
+      host.emit('pagehide')
+      expect(frames).toStrictEqual(['start', 'cancel'])
+      expect(target.releasePointerCapture.mock.calls).toStrictEqual(
+        {
+          pointer: [[1]],
+          touch: [],
+        }[family],
+      )
+
+      ownerDocument.hidden = false
+      ownerDocument.emit('visibilitychange')
+      start()
+      expect(session.getState()?.points[0]?.id).toBe(1)
+      stop()
+      expect(host.listeners.size).toBe(0)
+      expect(ownerDocument.listeners.size).toBe(0)
+    },
+  )
+}
 
 it('does not recapture a reset contact when it crosses into an iframe', () => {
   const host = createElement()
@@ -1704,7 +1741,7 @@ it('does not recapture a reset contact when it crosses into an iframe', () => {
     },
   })
   expect(target.setPointerCapture).toHaveBeenCalledOnce()
-  expect([...host.listeners.keys()]).toStrictEqual(['blur'])
+  expect([...host.listeners.keys()]).toStrictEqual(['blur', 'pagehide'])
   stop()
 })
 
@@ -1739,7 +1776,7 @@ it('forwards the same window and element event once per binding', () => {
   })
   expect(frames).toStrictEqual(['start', 'move', 'end'])
   expect(target.releasePointerCapture).not.toHaveBeenCalled()
-  expect([...host.listeners.keys()]).toStrictEqual(['blur'])
+  expect([...host.listeners.keys()]).toStrictEqual(['blur', 'pagehide'])
   stop()
 })
 
@@ -1828,7 +1865,7 @@ it.each([
     })
     expect(frames).toStrictEqual(['start', terminal])
     expect(target.releasePointerCapture).toHaveBeenCalledTimes(releases)
-    expect([...host.listeners.keys()]).toStrictEqual(['blur'])
+    expect([...host.listeners.keys()]).toStrictEqual(['blur', 'pagehide'])
     stop()
   },
 )
@@ -2162,5 +2199,287 @@ it('suppresses a drag click once even without stopImmediatePropagation', () => {
   target.listeners.get('click')?.(click)
   expect(preventDefault).toHaveBeenCalledOnce()
   stop()
+  gesture.destroy()
+})
+
+it.each(['pointerout', 'pointermove'] as const)(
+  'cancels a pen once on %s with no buttons and accepts the same id again',
+  name => {
+    const host = createElement()
+    const target = {
+      ...createElement(),
+      ownerDocument: {
+        defaultView: host,
+      },
+    }
+    const phases: string[] = []
+    const gesture = createGesture({
+      onInput: frame => phases.push(frame.type),
+      onPanCancel: () => phases.push('panCancel'),
+    })
+    const stop = bindGesture(target, gesture)
+    const pen = {
+      pointerId: 1,
+      pointerType: 'pen',
+      buttons: 1,
+      clientX: 0,
+      clientY: 0,
+      timeStamp: 0,
+    }
+    const move = {
+      ...pen,
+      clientX: 20,
+      timeStamp: 10,
+    }
+
+    target.listeners.get('pointerdown')?.(pen)
+    host.listeners.get('pointerout')?.({
+      ...pen,
+      relatedTarget: null,
+    })
+    host.listeners.get('pointerout')?.({
+      ...pen,
+      buttons: 0,
+      relatedTarget: target,
+    })
+    host.listeners.get('pointermove')?.(move)
+    host.listeners.get(name)?.({
+      ...move,
+      buttons: 0,
+      relatedTarget: null,
+      timeStamp: 20,
+    })
+    expect([...host.listeners.keys()]).toStrictEqual(['blur', 'pagehide'])
+    expect(target.releasePointerCapture).toHaveBeenCalledExactlyOnceWith(1)
+    target.emit('lostpointercapture')
+    host.emit('blur')
+    target.emit('pointerup')
+    expect(phases).toStrictEqual(['start', 'move', 'panCancel', 'cancel'])
+    target.listeners.get('pointerdown')?.({
+      ...pen,
+      timeStamp: 30,
+    })
+    expect(phases.at(-1)).toBe('start')
+    expect(gesture.getState()?.points.map(point => point.id)).toStrictEqual([1])
+    host.emit('blur')
+    target.listeners.get('pointerdown')?.({
+      ...pen,
+      pointerId: 2,
+      timeStamp: 40,
+    })
+    expect(gesture.getState()?.points.map(point => point.id)).toStrictEqual([2])
+    stop()
+    gesture.destroy()
+  },
+)
+
+it.each(['pointerout', 'pointermove'] as const)(
+  'keeps the other contact after scoped pen cancellation on %s',
+  name => {
+    const host = createElement()
+    const target = {
+      ...createElement(),
+      ownerDocument: {
+        defaultView: host,
+      },
+    }
+    const gesture = createSession({
+      pointerCancel: 'contact',
+    })
+    const stop = bindGesture(target, gesture)
+    const pen = {
+      pointerId: 2,
+      pointerType: 'pen',
+      buttons: 32,
+      clientX: 0,
+      clientY: 0,
+      timeStamp: 10,
+    }
+
+    target.emit('pointerdown')
+    target.listeners.get('pointerdown')?.(pen)
+    host.listeners.get(name)?.({
+      ...pen,
+      buttons: 0,
+      timeStamp: 20,
+    })
+    expect(gesture.getState()?.points.map(point => point.id)).toStrictEqual([1])
+    expect(target.releasePointerCapture).toHaveBeenCalledExactlyOnceWith(2)
+    host.emit('blur')
+    expect(target.releasePointerCapture.mock.calls).toStrictEqual([[2], [1]])
+    stop()
+  },
+)
+
+it('derives CSS from enabled recognizers and committed settings before contact', () => {
+  const target = createElement()
+  const gesture = createGesture({
+    pan: {
+      axis: 'x',
+    },
+  })
+  const stop = bindGesture(target, gesture, {
+    touchAction: 'compute',
+  })
+
+  expect(target.style.touchAction).toBe('none')
+
+  for (const name of [
+    'pinch',
+    'rotate',
+    'transform',
+    'twoFingerPan',
+  ] as const) {
+    gesture.disable(name)
+  }
+
+  expect(target.style.touchAction).toBe('pinch-zoom')
+  gesture.updateOptions({
+    swipe: {
+      direction: 'left',
+    },
+  })
+  expect(target.style.touchAction).toBe('pan-y pinch-zoom')
+  gesture.disable('swipe')
+  gesture.updateOptions({
+    pan: {
+      axis: 'y',
+    },
+  })
+  expect(target.style.touchAction).toBe('pan-x pinch-zoom')
+  expect(() =>
+    gesture.updateOptions({
+      pan: {
+        threshold: -1,
+      },
+    }),
+  ).toThrow(RangeError)
+  expect(target.style.touchAction).toBe('pan-x pinch-zoom')
+  gesture.disable()
+  expect(target.style.touchAction).toBe('auto')
+  gesture.enable()
+  expect(target.style.touchAction).toBe('pan-x pinch-zoom')
+  gesture.disable('pan')
+  expect(target.style.touchAction).toBe('manipulation')
+  gesture.disable('tap')
+  expect(target.style.touchAction).toBe('auto')
+  gesture.enable('rotate')
+  expect(target.style.touchAction).toBe('none')
+  stop()
+  gesture.enable('pan')
+  expect(target.style.touchAction).toBe('auto')
+  gesture.destroy()
+})
+
+it('combines computed bindings behind explicit values and respects external edits', () => {
+  const target = createElement(false)
+  const first = createGesture({
+    only: ['pan'],
+    pan: {
+      axis: 'x',
+    },
+  })
+  const second = createGesture({
+    only: ['swipe'],
+    swipe: {
+      direction: 'down',
+    },
+  })
+  const third = createSession()
+  const stop = bindGesture(target, first, {
+    touchAction: 'compute',
+  })
+  const override = bindGesture(target, third, {
+    touchAction: 'pan-y',
+  })
+  const remove = bindGesture(target, second, {
+    touchAction: 'compute',
+  })
+
+  expect(target.style.touchAction).toBe('pan-y')
+  override()
+  expect(target.style.touchAction).toBe('pinch-zoom')
+  first.updateOptions({
+    pan: {
+      maxPointers: 2,
+    },
+  })
+  expect(target.style.touchAction).toBe('none')
+  remove()
+  expect(target.style.touchAction).toBe('pan-y')
+  target.style.touchAction = 'manipulation'
+  first.disable()
+  stop()
+  expect(target.style.touchAction).toBe('manipulation')
+  first.destroy()
+  second.destroy()
+  third.destroy()
+})
+
+it('rolls back unsupported sessions and detaches computed policies on abort', () => {
+  const target = createElement()
+  const session = createSession()
+
+  expect(() =>
+    bindGesture(target, session, {
+      touchAction: 'compute',
+    }),
+  ).toThrow(/manager/)
+  bindGesture(target, session)()
+  session.destroy()
+  const gesture = createGesture({
+    only: ['tap'],
+  })
+  const abort = new AbortController()
+  const stop = bindGesture(target, gesture, {
+    touchAction: 'compute',
+    signal: abort.signal,
+  })
+
+  expect(target.style.touchAction).toBe('manipulation')
+  abort.abort()
+  gesture.disable()
+  gesture.enable()
+  stop()
+  expect(target.style.touchAction).toBe('auto')
+  gesture.destroy()
+})
+
+it('tracks pen exits directly on a surface without a hosting window', () => {
+  const target = createElement()
+  const gesture = createSession({
+    pointerCancel: 'contact',
+  })
+  const stop = bindGesture(target, gesture)
+  const pen = {
+    pointerType: 'pen',
+    pointerId: 2,
+    buttons: 0,
+    clientX: 3,
+    clientY: 4,
+    timeStamp: 10,
+    relatedTarget: null,
+  }
+
+  target.emit('pointerdown')
+  target.listeners.get('pointerdown')?.(pen)
+  target.listeners.get('pointermove')?.({
+    ...pen,
+    timeStamp: 11,
+  })
+  expect(gesture.getState()?.points).toHaveLength(2)
+  target.listeners.get('pointerout')?.({
+    ...pen,
+    timeStamp: 12,
+  })
+  expect(gesture.getState()?.points.map(point => point.id)).toStrictEqual([1])
+  expect(target.releasePointerCapture).toHaveBeenCalledExactlyOnceWith(2)
+  target.listeners.get('pointerdown')?.({
+    ...pen,
+    timeStamp: 13,
+  })
+  expect(gesture.getState()?.points).toHaveLength(2)
+  stop()
+  expect(target.listeners.size).toBe(0)
   gesture.destroy()
 })

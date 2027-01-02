@@ -17,17 +17,23 @@ Defer plugin setup until the component commits, including Strict Mode remounts.
   function createBinding<
     TRaw = unknown,
     TPlugins extends readonly PluginRegistration[] = readonly [],
+    TOnly extends PresetSelection = PresetSelection,
   >(): BindingController<
     TRaw,
-    UseGestureOptions<TRaw> | UseGestureOptions<TRaw, TPlugins>,
+    | Record<string, never>
+    | UseGestureOptions<TRaw, readonly [], TOnly>
+    | UseGestureOptions<TRaw, TPlugins, TOnly>,
     TPlugins,
-    true
+    true,
+    TOnly
   >
   ```
 
 - **Returns**
 
   Stable public controls and lifecycle operations for one surface. If validation, option resolution, plugin setup or browser attachment fails during a rebuild, `update(options)` rethrows the original error. The previous manager and pending timers stay active. Call `update` again to retry.
+
+  Select built-ins with `only: ['pan', 'tap']`. Omit `only` for all nine or pass `[]` for just the appended plugins. Select `tap` for single and double taps. Array order does not change dispatch order. An equivalent set of names preserves active contacts and timers, including when switching between an omitted `only` and all nine names. Adding or removing a name rebuilds the manager. Use an inline array or `as const` for precise event and option types.
 
 - **Example**
 
@@ -97,7 +103,8 @@ Configure preset recognizers, optional plugins and browser scrolling. Event and 
   type UseGestureOptions<
     TRaw = unknown,
     TPlugins extends readonly PluginRegistration[] = readonly [],
-  > = GestureOptions<TRaw, TPlugins> & BindGestureOptions
+    TOnly extends PresetSelection = PresetSelection,
+  > = GestureOptions<TRaw, TPlugins, TOnly> & BindGestureOptions
   ```
 
 - **Details**
@@ -164,18 +171,22 @@ Stable references for one component instance across updates.
     TRaw = unknown,
     TPlugins extends readonly PluginRegistration[] = readonly [],
     TPreset extends boolean = true,
+    TOnly extends PresetSelection = PresetSelection,
   > {
     readonly gesture: Omit<GestureInstance<TRaw>, 'enable' | 'disable'>
       & Pick<
-        GestureManager<BindingPlugins<TPlugins, TPreset>, TRaw>,
+        GestureManager<BindingPlugins<TPlugins, TPreset, TOnly>, TRaw>,
         'subscribe' | 'once' | 'enable' | 'disable' | 'updateOptions'
       >
       & PluginInspection<
-        BindingPlugins<TPlugins, TPreset>[number],
+        BindingPlugins<TPlugins, TPreset, TOnly>[number],
         undefined
       > & {
         readonly extensions: Partial<
-          GestureManager<BindingPlugins<TPlugins, TPreset>, TRaw>['extensions']
+          GestureManager<
+            BindingPlugins<TPlugins, TPreset, TOnly>,
+            TRaw
+          >['extensions']
         >
       }
     readonly handlers: ReturnType<typeof createTouchHandlers<TRaw>>

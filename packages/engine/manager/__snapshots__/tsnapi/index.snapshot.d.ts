@@ -36,6 +36,7 @@ export interface PluginInspection<P extends PluginRegistration, TAbsent = never>
 // #region Types
 export type CheckedPlugins<Plugins extends readonly PluginRegistration[], Prefix extends readonly PluginRegistration[] = readonly []> = Plugins & NoInfer<CheckRegistrations<readonly [...Prefix, ...Plugins]>>;
 export type GestureManager<TPlugins extends readonly PluginRegistration[], TRaw = unknown> = Omit<GestureInstance<TRaw>, 'enable' | 'disable'> & {
+  observeNativeBehavior(listener: (blocked: NonNullable<PluginHooks<TRaw>['blockNative']>) => void): () => void;
   updateOptions: (patch: OptionPatch<TPlugins>) => void;
   disable(name?: TPlugins[number]['name']): void;
   enable(name?: TPlugins[number]['name']): void;

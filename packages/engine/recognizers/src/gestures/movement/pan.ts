@@ -75,6 +75,10 @@ function trackPan<TRaw>(context: PanContext<TRaw>): PluginHooks<TRaw> {
   context.onReset(contact.reset)
 
   return {
+    blockNative: {
+      ...settings.blockNative,
+      pinchZoom: settings.maxPointers > POINTER_COUNT.single,
+    },
     onStart: progress.reset,
     onFrame(frame) {
       const transition = shouldResume?.(frame) === true

@@ -11,11 +11,15 @@ import type { MaybeRefOrGetter, VNodeRef } from 'vue'
  * Vue preset settings with an optional reactive browser target.
  * @template TRaw - Native input retained on gesture frames.
  * @template TPlugins - Additional recognizers in registration order.
+ * @template TOnly - Names selected from the built-in preset.
  */
 export type UseGestureOptions<
   TRaw = unknown,
   TPlugins extends readonly PluginRegistration[] = readonly [],
-> = SharedOptions<TRaw, TPlugins> & TargetOptions
+  TOnly extends NonNullable<SharedOptions['only']> = NonNullable<
+    SharedOptions['only']
+  >,
+> = SharedOptions<TRaw, TPlugins, TOnly> & TargetOptions
 
 /**
  * Vue settings inferred from the explicit plugin tuple and its optional browser target.
@@ -46,12 +50,16 @@ type TemplateTarget = Parameters<
 
 /**
  * Vue session controls and a template-compatible browser ref.
+ * @template TOnly - Names selected from the built-in preset.
  */
 export type GestureBinding<
   TRaw = unknown,
   TPlugins extends readonly PluginRegistration[] = readonly [],
   TPreset extends boolean = true,
-> = Omit<SharedBinding<TRaw, TPlugins, TPreset>, 'ref'> & {
+  TOnly extends NonNullable<SharedOptions['only']> = NonNullable<
+    SharedOptions['only']
+  >,
+> = Omit<SharedBinding<TRaw, TPlugins, TPreset, TOnly>, 'ref'> & {
   /**
    * Bind browser elements and detach on null or non-element template refs.
    * @param target - Current template ref value supplied by Vue.

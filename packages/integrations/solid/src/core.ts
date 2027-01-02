@@ -27,9 +27,10 @@ function bindGestureToOwner<
   T extends object,
   TPlugins extends readonly PluginRegistration[],
   TPreset extends boolean,
+  TOnly extends NonNullable<UseGestureOptions['only']>,
 >(
   controller: {
-    binding: GestureBinding<TRaw, TPlugins, TPreset>
+    binding: GestureBinding<TRaw, TPlugins, TPreset, TOnly>
     update: (value: T) => void
     dispose: () => void
   },
@@ -46,6 +47,7 @@ function bindGestureToOwner<
 /**
  * Bind the preset and optional plugins to a Solid owner.
  * @param options - Current recognizer settings and callbacks or a reactive accessor.
+ * @template TOnly - Names selected from the built-in preset.
  * @returns Stable controls and a JSX ref.
  * @example
  * ```typescript
@@ -56,12 +58,18 @@ function bindGestureToOwner<
 export function createGesture<
   TRaw = unknown,
   const TPlugins extends readonly PluginRegistration[] = readonly [],
+  const TOnly extends NonNullable<UseGestureOptions['only']> = NonNullable<
+    UseGestureOptions['only']
+  >,
 >(
   options?:
-    | UseGestureOptions<TRaw, TPlugins>
-    | (() => UseGestureOptions<TRaw, TPlugins>),
-) {
-  return bindGestureToOwner(createBinding<TRaw, TPlugins>(), options ?? {})
+    | UseGestureOptions<TRaw, TPlugins, TOnly>
+    | (() => UseGestureOptions<TRaw, TPlugins, TOnly>),
+): GestureBinding<TRaw, TPlugins, true, TOnly> {
+  return bindGestureToOwner(
+    createBinding<TRaw, TPlugins, TOnly>(),
+    options ?? {},
+  )
 }
 
 /**
@@ -82,6 +90,6 @@ export function createPluginGesture<
   options:
     | PluginGestureOptions<TPlugins, TRaw>
     | (() => PluginGestureOptions<TPlugins, TRaw>),
-) {
+): GestureBinding<TRaw, TPlugins, false> {
   return bindGestureToOwner(createPluginBinding<TPlugins, TRaw>(), options)
 }

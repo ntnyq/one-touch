@@ -19,9 +19,12 @@ pageClass: api-detail
   function useGesture<
     TRaw = unknown,
     const TPlugins extends readonly PluginRegistration[] = readonly [],
+    const TOnly extends NonNullable<UseGestureOptions['only']> = NonNullable<
+      UseGestureOptions['only']
+    >,
   >(
-    options: MaybeRefOrGetter<UseGestureOptions<TRaw, TPlugins>>,
-  ): GestureBinding<TRaw, TPlugins>
+    options: MaybeRefOrGetter<UseGestureOptions<TRaw, TPlugins, TOnly>>,
+  ): GestureBinding<TRaw, TPlugins, true, TOnly>
   ```
 
 - **参数**
@@ -35,6 +38,8 @@ pageClass: api-detail
 - **详细信息**
 
   在 `setup` 中为每个交互区域调用一次。省略 `target` 时，将返回的回调绑定到元素的 `:ref`。元素替换时解除旧绑定，传入 `null` 时停止监听。
+
+  通过 `only: ['pan', 'tap']` 选择内置识别器。省略 `only` 时安装全部九个，传入 `[]` 时仅安装追加的插件。选择 `tap` 即可监听单击和双击。名称顺序不影响派发顺序。 替换为相同名称集合会保留活动会话和定时器。增删名称会重建管理器。使用内联数组或 `as const` 保留事件和配置的类型推导。
 
 - **示例**
 
@@ -72,7 +77,10 @@ pageClass: api-detail
   type UseGestureOptions<
     TRaw = unknown,
     TPlugins extends readonly PluginRegistration[] = readonly [],
-  > = import('@one-touch/bindings').UseGestureOptions<TRaw, TPlugins> & {
+    TOnly extends NonNullable<
+      import('@one-touch/bindings').UseGestureOptions['only']
+    > = NonNullable<import('@one-touch/bindings').UseGestureOptions['only']>,
+  > = import('@one-touch/bindings').UseGestureOptions<TRaw, TPlugins, TOnly> & {
     target?: MaybeRefOrGetter<GestureTarget | null | undefined>
   }
   ```
@@ -240,8 +248,16 @@ pageClass: api-detail
     TRaw = unknown,
     TPlugins extends readonly PluginRegistration[] = readonly [],
     TPreset extends boolean = true,
+    TOnly extends NonNullable<
+      import('@one-touch/bindings').UseGestureOptions['only']
+    > = NonNullable<import('@one-touch/bindings').UseGestureOptions['only']>,
   > = Omit<
-    import('@one-touch/bindings').GestureBinding<TRaw, TPlugins, TPreset>,
+    import('@one-touch/bindings').GestureBinding<
+      TRaw,
+      TPlugins,
+      TPreset,
+      TOnly
+    >,
     'ref'
   > & {
     readonly ref: (target: TemplateTarget | GestureTarget) => void

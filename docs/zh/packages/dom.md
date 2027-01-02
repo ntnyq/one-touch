@@ -52,6 +52,42 @@ export function mount(surface: HTMLElement) {
 
 通过绑定实例的 `onInput` 录制轨迹，比较指针与触摸输入。解绑元素前停止录制。 详见[录制、回放与调试](devtools.md)。
 
+## 自动推导浏览器策略 {#compute}
+
+设置 `touchAction: 'compute'` 后，DOM 绑定按已启用的识别器推导滚动和缩放策略。横向拖动可用 `only: ['pan']` 和 `pan: { axis: 'x' }` 保留纵向滚动和页面双指缩放。省略 `touchAction` 保留现有 CSS，显式 CSS 值优先。
+
+```ts
+import { createGesture } from 'one-touch'
+import { bindGesture } from 'one-touch/dom'
+
+export function mount(surface: HTMLElement) {
+  const gesture = createGesture({ only: ['pan'], pan: { axis: 'x' } })
+  const unbind = bindGesture(surface, gesture, { touchAction: 'compute' })
+  return () => {
+    try {
+      unbind()
+    } finally {
+      gesture.destroy()
+    }
+  }
+}
+```
+
+| 启用的识别器                                 | 写入的 CSS         |
+| -------------------------------------------- | ------------------ |
+| 无限制，如仅有长按或触点观察                 | `auto`             |
+| 仅有 `tap`，保留双击识别                     | `manipulation`     |
+| 单指横向拖动或左右滑动                       | `pan-y pinch-zoom` |
+| 单指纵向拖动或上下滑动                       | `pan-x pinch-zoom` |
+| 单指任意方向拖动，或横纵两轴均有识别器       | `pinch-zoom`       |
+| 捏合、旋转、双指平移、复合变换或完整默认预设 | `none`             |
+
+`pan.maxPointers > 1` 还会接管双指缩放。将 `transform` 的 `minPointers` 和 `maxPointers` 都设为 1 时保留页面双指缩放。`swipe.axis` 为 `auto` 时按 `direction` 选择轴。浏览器在接触开始时确定策略，祖先元素的 CSS 也会限制允许的操作。管理器在按下前合并所有启用插件的 [blockNative](../api/plugin-context.md#plugin-hooks) 声明，跳过已禁用的插件。依赖首帧的 `enabled` 和 `apply` 谓词在输入时执行，推导时按插件可能参与处理。回调数量不影响结果。
+
+`enable`、`disable`、`updateOptions` 和框架配置更新会刷新策略，下一次接触生效。暂停管理器时自动策略为 `auto`。同一元素上的自动绑定合并限制，最近一次仍有效的显式绑定优先。解绑或中止时恢复其余策略或原始内联值及优先级，保留外部修改。
+
+轮播若要关闭页面缩放，可显式指定 `pan-y`。侧滑列表通常需要保留缩放。只在交互区域限制页面缩放。`createSession` 和嵌套路由缺少插件观察接口，使用 `compute` 会抛出 `TypeError`，请指定 CSS 值或省略该选项。
+
 ## 滚轮与悬停
 
 `bindWheel(target, listener, options?)` 保留 `WheelSample` 的原始增量和 `deltaMode`（0 像素、1 行、2 页），浏览器继续处理默认滚动。`bindHover(target, listener)` 传入进入状态和 `HoverSample`，忽略触摸指针，缺少 Pointer Events 时监听鼠标进入和离开。两种监听独立于触摸会话，卸载时分别解绑。
@@ -105,7 +141,9 @@ export function mountDesktop(surface: HTMLElement) {
 
 `bindWheel` 和 `bindTrackpad` 的第三个参数为 `WheelOptions`，默认使用被动监听。已有回调若需阻止滚动，升级时传入 `{ passive: false }`，并且仅在 `event.cancelable === true` 时调用 `event.preventDefault?.()`。
 
-鼠标拖动期间，元素失焦、打开上下文菜单，或移动事件的 `buttons` 明确显示主键已松开时，绑定器取消会话并释放捕获。缺少 `buttons` 时跳过按键判断，触控笔和触摸输入也跳过该判断。
+鼠标拖动期间，元素失焦、打开上下文菜单，或移动事件的 `buttons` 明确显示主键已松开时，绑定器取消会话并释放捕获。缺少 `buttons` 时跳过按键判断。触摸输入忽略按键状态。
+
+触控笔按下后，若移动事件的 `buttons` 从非零变为零，或 `pointerout` 上报 `buttons: 0` 且没有 `relatedTarget`，绑定器按 `pointerCancel` 策略取消输入。跨元素移动或移动时始终上报零按键不会触发这项判断。没有宿主窗口时，绑定器直接在目标上监听 `pointerout`。
 
 ## 浏览器输入策略
 
@@ -117,7 +155,7 @@ export function mountDesktop(surface: HTMLElement) {
 
 `buttons` 是允许的鼠标按键位掩码，范围为 0 到 31。主键为 1（默认），次键为 2，中键为 4，后退和前进键分别为 8 和 16。设为 3 可接受主键或次键，0 禁用鼠标。使用次键拖动时，设置 `preventContextMenu: true` 避免浏览器菜单中断拖动。移动时允许的按键全部松开会取消会话。
 
-按下子元素时，绑定元素保留子元素的原生点击和指针捕获。绑定器在窗口的捕获阶段跟踪活动指针，即使子元素阻止冒泡也能处理松开事件。未捕获的指针即将进入 iframe 时，绑定器会请求指针捕获。若捕获失败，则取消会话。窗口失焦会取消当前的鼠标、触控笔和触摸会话。
+按下子元素时，绑定元素保留子元素的原生点击和指针捕获。绑定器在窗口的捕获阶段跟踪活动指针，即使子元素阻止冒泡也能处理松开事件。未捕获的指针即将进入 iframe 时，绑定器会请求指针捕获。若捕获失败，则取消会话。窗口失焦、触发 `pagehide` 或 `visibilitychange` 表明文档已隐藏时，绑定器会取消当前的鼠标、触控笔和触摸会话。页面恢复后绑定仍然有效。
 
 同一元素上的多个绑定共享同一指针的捕获，最后一个绑定停止跟踪该指针时才释放捕获。恢复原有行内 `touch-action` 时保留 `!important`，解绑也会保留外部代码对优先级的修改。
 

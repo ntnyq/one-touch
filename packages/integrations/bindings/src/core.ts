@@ -1,10 +1,11 @@
 import type { PluginRegistration } from '@one-touch/manager'
 import { createDefaultPlugins } from '@one-touch/recognizers'
 import { createController } from './controller.ts'
-import type { UseGestureOptions } from './types.ts'
+import type { UseGestureOptions, PresetSelection } from './types.ts'
 
 /**
  * Defer plugin setup until the component commits, including Strict Mode remounts.
+ * @template TOnly - Names selected from the built-in preset.
  * @returns Stable public controls and lifecycle operations for one surface.
  * @example
  * ```typescript
@@ -18,12 +19,16 @@ import type { UseGestureOptions } from './types.ts'
 export function createBinding<
   TRaw = unknown,
   TPlugins extends readonly PluginRegistration[] = readonly [],
+  TOnly extends PresetSelection = PresetSelection,
 >() {
   return createController<
     TRaw,
-    UseGestureOptions<TRaw, TPlugins> | UseGestureOptions<TRaw>,
+    | Record<string, never>
+    | UseGestureOptions<TRaw, TPlugins, TOnly>
+    | UseGestureOptions<TRaw, readonly [], TOnly>,
     TPlugins,
-    true
+    true,
+    TOnly
   >(
     options =>
       createDefaultPlugins<readonly PluginRegistration[]>({

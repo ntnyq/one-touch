@@ -70,6 +70,57 @@ gesture.destroy()
 
 需要区分拖动、滑动或长按时，参见[手势组合与自定义识别器](composition.md)。
 
+## 选择内置识别器 {#only}
+
+默认派发顺序为 `tap`、`longPress`、`pan`、`swipe`、`pinch`、`rotate`、`twoFingerPan`、`transform`、`multiTouch`。通过 `only` 选择其中一部分，传入 `[]` 跳过全部内置识别器。`plugins` 始终按声明顺序追加。重复名称、未知名称、非数组值和未选中识别器的阈值配置会抛错。`singleTap` 和 `doubleTap` 是 `tap` 的事件。要配置双击，请选择 `tap` 并传入顶层 `doubleTap`。
+
+```ts
+import { createGesture } from 'one-touch'
+
+const gesture = createGesture({
+  only: ['pan', 'tap'],
+  pan: { threshold: 6 },
+  doubleTap: { interval: 250 },
+  onDoubleTap: frame => console.log(frame.center),
+  onPan: frame => console.log(frame.movement),
+})
+gesture.destroy()
+```
+
+React 和 Vue 的 `useGesture` 也接受 `only`。替换为相同名称集合会保留活动会话和定时器。增删名称会重建管理器。使用内联数组或 `as const` 保留事件和配置的类型推导。 `only` 减少运行时安装和派发的工作量。要让构建工具移除未使用的识别器，请参考下方 `createManager` 的显式导入示例。
+
+## 点击与中断处理 {#cancellation}
+
+`onTap` 在每次符合条件的抬指时触发，双击时会触发两次。若单击和双击执行不同操作，使用 `onSingleTap` 和 `onDoubleTap`。默认等待第二次点击的时间为 300 ms。
+
+默认配置下，多指操作结束后不会自动恢复单指拖动，系统取消一个触点时会结束整个会话。图片预览中，正常抬起一根手指后要继续拖动，只需开启 `pan.resumeAfterMultiTouch`。若系统取消一根手指后也要继续拖动，再设置 `pointerCancel: 'contact'`。
+
+```ts
+import { createGesture } from 'one-touch'
+import { bindGesture } from 'one-touch/dom'
+
+export function mountPreview(surface: HTMLElement) {
+  const gesture = createGesture({
+    pointerCancel: 'contact',
+    pan: { resumeAfterMultiTouch: true },
+    onSingleTap: () => surface.classList.toggle('show-controls'),
+    onDoubleTap: () => surface.classList.toggle('zoomed'),
+    onPan: ({ delta }) => surface.scrollBy(-delta.x, -delta.y),
+  })
+  const unbind = bindGesture(surface, gesture, {
+    touchAction: 'none',
+    preventClick: true,
+  })
+  return () => {
+    gesture.cancel()
+    unbind()
+    gesture.destroy()
+  }
+}
+```
+
+剩余手指从当前位置重新计算位移，达到阈值后开始新的拖动。窗口失焦仍会取消整个会话。`preventClick` 默认关闭，开启后会拦截 `panEnd` 后的下一次指针点击，保留键盘激活。解绑和销毁会静默清理状态。若界面依赖 `onPanCancel` 回滚，请在解绑和销毁前调用 `cancel()`。
+
 ## 按需注册侧滑列表的识别器
 
 `createGesture` 默认安装内置识别器。按需打包时用 `createManager` 显式注册工厂，运行时 `disable()` 仍会保留代码。若抬手前有 9 px 的移动帧，默认 Pan 达到 8 px 阈值，即使只订阅 Tap 也会抑制点击。仅注册 Tap 时容差为 10 px。若位移仅在抬手时上报，两种配置都会触发 Tap。

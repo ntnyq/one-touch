@@ -10,7 +10,7 @@ Unbind before calling `bindGesture` or `bindMiniGame` again with the same target
 
 [Mount a horizontal drag](../examples/dom.ts) with ``const dispose = mountDrag(element, x => { element.style.translate = `${x}px` })``. Start at zero and call `dispose()` when removing the element. The example rolls back interrupted moves.
 
-`bindGesture` from `one-touch/dom` selects pointer or touch events. Set `touchAction` before the first contact. Choose `pan-y` for a horizontal control in a scrolling page, `pan-x` for the opposite case, or `none` on an app-controlled zoom surface. Bind a drawer's vertical pan to its handle only so content can scroll.
+`bindGesture` from `one-touch/dom` selects pointer or touch events. Set `touchAction` before the first contact. Choose `pan-y` for a horizontal control in a scrolling page, `pan-x` for the opposite case, or `none` on an app-controlled zoom surface. Set `touchAction: 'compute'` to derive scrolling and zoom from enabled recognizers. Use `only: ['pan']` and `pan: { axis: 'x' }` to keep vertical scrolling and viewport pinch zoom. Omit `touchAction` to preserve existing CSS. Explicit CSS values take precedence. Use a manager for computation. The full preset reserves all movement and zoom. Bind a drawer's vertical pan to its handle only so content can scroll.
 
 Read pressure and optional `point.pen` axes in `onInput`. `bindTrackpad` handles pixel scrolling and Ctrl+wheel zoom at client coordinates. Mouse Ctrl+wheel can also trigger it. Dispose this listener separately and avoid processing the same wheel event twice.
 
@@ -142,7 +142,9 @@ For horizontal rows, set `pan-y pinch-zoom` before contact and check ancestor po
 
 Both `bindWheel` and `bindTrackpad` accept a third argument of type `WheelOptions`. Listeners are passive by default. If an existing handler calls `preventDefault`, pass `{ passive: false }` and call `event.preventDefault?.()` only when `event.cancelable === true`.
 
-A mouse drag is canceled on element blur, a context menu, or a move whose `buttons` mask reports the primary button released. Capture is released. Missing button data and pen or touch moves do not trigger this check.
+A mouse drag is canceled on element blur, a context menu, or a move whose `buttons` mask reports the primary button released. Capture is released. The binding ignores missing button data and skips button checks for touch input.
+
+The binding applies `pointerCancel` when a pen moves with `buttons: 0` after reporting a pressed button, or emits `pointerout` with `buttons: 0` and no `relatedTarget`. Crossing between elements or consistently reporting zero buttons on moves does not trigger this check. Without a hosting window, the binding listens for `pointerout` on the target itself.
 
 ## Browser input policy
 
@@ -158,7 +160,7 @@ In `examples/vanilla/renderers.ts`, call `mountPixiDrag(app.view, app.screen, sp
 
 `buttons` accepts a mouse button mask from 0 to 31. Primary is 1 (default), secondary 2, middle 4, back 8 and forward 16. Use 3 for either primary or secondary, or 0 to exclude mice. Use `preventContextMenu: true` for secondary-button drags to keep the browser menu from interrupting them. A move with no allowed button held cancels the session.
 
-Pressing a descendant preserves its native click and pointer capture. The binding tracks active pointers in the window capture phase even when a child stops propagation. Before an uncaptured pointer enters an iframe, the binding requests capture and cancels the session if capture fails. Window blur cancels active mouse, pen and touch sessions.
+Pressing a descendant preserves its native click and pointer capture. The binding tracks active pointers in the window capture phase even when a child stops propagation. Before an uncaptured pointer enters an iframe, the binding requests capture and cancels the session if capture fails. The binding cancels active mouse, pen and touch sessions on window blur, on `pagehide` or when `visibilitychange` reports a hidden document. It remains bound when the page returns.
 
 Framework bindings apply replacement `ignore` predicates on the next press without resetting active contacts. Unbinding one session keeps pointer capture for other sessions tracking the same pointer on that element.
 

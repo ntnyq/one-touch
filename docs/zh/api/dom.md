@@ -31,13 +31,15 @@ pageClass: api-detail
 
   优先使用指针事件，缺少支持时使用触摸事件。返回的解绑函数可重复调用，卸载时还需销毁会话。
 
+  触控笔按下后，若移动事件的 `buttons` 从非零变为零，或 `pointerout` 上报 `buttons: 0` 且没有 `relatedTarget`，绑定器按 `pointerCancel` 策略取消输入。跨元素移动或移动时始终上报零按键不会触发这项判断。
+
 - **示例**
 
   ```ts
   import { createGesture } from 'one-touch'
   import { bindGesture } from 'one-touch/dom'
-  const gesture = createGesture()
-  const unbind = bindGesture(document.body, gesture, { touchAction: 'pan-y' })
+  const gesture = createGesture({ only: ['pan'], pan: { axis: 'x' } })
+  const unbind = bindGesture(document.body, gesture, { touchAction: 'compute' })
   try {
     unbind()
   } finally {

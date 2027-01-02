@@ -244,6 +244,9 @@ function trackTap<TRaw>(
   onReset(contact.reset)
 
   return {
+    blockNative: {
+      doubleTapZoom: true,
+    },
     onStart() {
       isRejected = false
     },

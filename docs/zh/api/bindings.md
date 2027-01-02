@@ -17,17 +17,23 @@ pageClass: api-detail
   function createBinding<
     TRaw = unknown,
     TPlugins extends readonly PluginRegistration[] = readonly [],
+    TOnly extends PresetSelection = PresetSelection,
   >(): BindingController<
     TRaw,
-    UseGestureOptions<TRaw> | UseGestureOptions<TRaw, TPlugins>,
+    | Record<string, never>
+    | UseGestureOptions<TRaw, readonly [], TOnly>
+    | UseGestureOptions<TRaw, TPlugins, TOnly>,
     TPlugins,
-    true
+    true,
+    TOnly
   >
   ```
 
 - **详细信息**
 
   插件延迟到组件提交时安装，支持严格模式下重新挂载。若重建期间注册校验、配置解析、插件安装或新管理器的浏览器绑定失败，`update(options)` 会抛出原始异常。原管理器和待触发的定时器仍有效，可再次调用 `update` 重试。
+
+  通过 `only: ['pan', 'tap']` 选择内置识别器。省略 `only` 时安装全部九个，传入 `[]` 时仅安装追加的插件。选择 `tap` 即可监听单击和双击。名称顺序不影响派发顺序。只要识别器集合相同，活动会话和定时器就会保留，包括在省略 `only` 与显式列出全部九个名称之间切换。增删名称会重建管理器。使用内联数组或 `as const` 保留事件和配置的类型推导。
 
 - **示例**
 
@@ -97,7 +103,8 @@ pageClass: api-detail
   type UseGestureOptions<
     TRaw = unknown,
     TPlugins extends readonly PluginRegistration[] = readonly [],
-  > = GestureOptions<TRaw, TPlugins> & BindGestureOptions
+    TOnly extends PresetSelection = PresetSelection,
+  > = GestureOptions<TRaw, TPlugins, TOnly> & BindGestureOptions
   ```
 
 - **详细信息**
@@ -172,18 +179,22 @@ pageClass: api-detail
     TRaw = unknown,
     TPlugins extends readonly PluginRegistration[] = readonly [],
     TPreset extends boolean = true,
+    TOnly extends PresetSelection = PresetSelection,
   > {
     readonly gesture: Omit<GestureInstance<TRaw>, 'enable' | 'disable'>
       & Pick<
-        GestureManager<BindingPlugins<TPlugins, TPreset>, TRaw>,
+        GestureManager<BindingPlugins<TPlugins, TPreset, TOnly>, TRaw>,
         'subscribe' | 'once' | 'enable' | 'disable' | 'updateOptions'
       >
       & PluginInspection<
-        BindingPlugins<TPlugins, TPreset>[number],
+        BindingPlugins<TPlugins, TPreset, TOnly>[number],
         undefined
       > & {
         readonly extensions: Partial<
-          GestureManager<BindingPlugins<TPlugins, TPreset>, TRaw>['extensions']
+          GestureManager<
+            BindingPlugins<TPlugins, TPreset, TOnly>,
+            TRaw
+          >['extensions']
         >
       }
     readonly handlers: ReturnType<typeof createTouchHandlers<TRaw>>

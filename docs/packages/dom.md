@@ -52,6 +52,42 @@ Run `pnpm run example:h5` from the repository root and open the Vite URL ending 
 
 Record through the bound session’s `onInput` to compare pointer and touch snapshots. Stop before detaching the element. See [Recording, playback and debugging](devtools.md).
 
+## Computing browser policies {#compute}
+
+Set `touchAction: 'compute'` to derive scrolling and zoom from enabled recognizers. Use `only: ['pan']` and `pan: { axis: 'x' }` to keep vertical scrolling and viewport pinch zoom. Omit `touchAction` to preserve existing CSS. Explicit CSS values take precedence.
+
+```ts
+import { createGesture } from 'one-touch'
+import { bindGesture } from 'one-touch/dom'
+
+export function mount(surface: HTMLElement) {
+  const gesture = createGesture({ only: ['pan'], pan: { axis: 'x' } })
+  const unbind = bindGesture(surface, gesture, { touchAction: 'compute' })
+  return () => {
+    try {
+      unbind()
+    } finally {
+      gesture.destroy()
+    }
+  }
+}
+```
+
+| Enabled recognizers                                                 | Inline CSS         |
+| ------------------------------------------------------------------- | ------------------ |
+| No reservations, e.g. long press or contact observation only        | `auto`             |
+| Only `tap`, reserving double taps                                   | `manipulation`     |
+| Horizontal single-contact pan or left/right swipe                   | `pan-y pinch-zoom` |
+| Vertical single-contact pan or up/down swipe                        | `pan-x pinch-zoom` |
+| Free single-contact pan or recognizers on both axes                 | `pinch-zoom`       |
+| Pinch, rotate, two-finger pan, transform or the full default preset | `none`             |
+
+`pan.maxPointers > 1` also reserves pinch zoom. A single-contact transform (`minPointers: 1`, `maxPointers: 1`) keeps viewport pinch zoom. With `swipe.axis: 'auto'`, the direction selects the axis. The browser decides at contact start. Ancestor CSS can further restrict actions. The manager combines [blockNative](../api/plugin-context.md#plugin-hooks) flags before contact, skipping disabled plugins. First-frame `enabled` and `apply` predicates run at input time, so their plugins count as potential participants. Callback presence has no effect.
+
+`enable`, `disable`, `updateOptions` and framework configuration changes refresh the policy for the next contact. A paused manager computes `auto`. Computed bindings on the same element combine restrictions. The newest active explicit binding takes precedence. Detach or abort restores remaining policies or the original inline value and priority, preserving external edits.
+
+Use explicit `pan-y` for a carousel that must suppress viewport zoom. Swipe rows usually benefit from retaining zoom. Limit zoom restrictions to the interactive surface. Core sessions and nested routers lack the plugin observer and throw a `TypeError` with `compute`. Use an explicit CSS value or omit the option.
+
 ## Wheel and hover
 
 `bindWheel(target, listener, options?)` preserves native deltas and `deltaMode` on `WheelSample` (0 pixels, 1 lines, 2 pages). Default scrolling continues. `bindHover(target, listener)` reports entry and exit with a `HoverSample`, ignores touch pointers and falls back to mouse events without Pointer Events. These listeners run outside touch sessions. Remove both on unmount.
@@ -105,7 +141,9 @@ When a bare session rejects a release or cancellation during coordinate mapping,
 
 Both `bindWheel` and `bindTrackpad` accept a third argument of type `WheelOptions`. Listeners are passive by default. If an existing handler calls `preventDefault`, pass `{ passive: false }` and call `event.preventDefault?.()` only when `event.cancelable === true`.
 
-A mouse drag is canceled on element blur, a context menu, or a move whose `buttons` mask reports the primary button released. Capture is released. Missing button data and pen or touch moves do not trigger this check.
+A mouse drag is canceled on element blur, a context menu, or a move whose `buttons` mask reports the primary button released. Capture is released. The binding ignores missing button data and skips button checks for touch input.
+
+The binding applies `pointerCancel` when a pen moves with `buttons: 0` after reporting a pressed button, or emits `pointerout` with `buttons: 0` and no `relatedTarget`. Crossing between elements or consistently reporting zero buttons on moves does not trigger this check. Without a hosting window, the binding listens for `pointerout` on the target itself.
 
 ## Browser input policy
 
@@ -117,7 +155,7 @@ Set `pointerCancel: 'contact'` on `createGesture` or `createSession` to keep the
 
 `buttons` accepts a mouse button mask from 0 to 31. Primary is 1 (default), secondary 2, middle 4, back 8 and forward 16. Use 3 for either primary or secondary, or 0 to exclude mice. Use `preventContextMenu: true` for secondary-button drags to keep the browser menu from interrupting them. A move with no allowed button held cancels the session.
 
-Pressing a descendant preserves its native click and pointer capture. The binding tracks active pointers in the window capture phase even when a child stops propagation. Before an uncaptured pointer enters an iframe, the binding requests capture and cancels the session if capture fails. Window blur cancels active mouse, pen and touch sessions.
+Pressing a descendant preserves its native click and pointer capture. The binding tracks active pointers in the window capture phase even when a child stops propagation. Before an uncaptured pointer enters an iframe, the binding requests capture and cancels the session if capture fails. The binding cancels active mouse, pen and touch sessions on window blur, on `pagehide` or when `visibilitychange` reports a hidden document. It remains bound when the page returns.
 
 Bindings on the same element share capture for each pointer until the last binding stops tracking it. Cleanup restores the original inline `touch-action` including `!important` and preserves external changes to the priority.
 

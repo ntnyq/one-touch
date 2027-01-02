@@ -152,6 +152,11 @@ Core session with typed subscriptions and namespaced plugin capabilities.
     TPlugins extends readonly PluginRegistration[],
     TRaw = unknown,
   > = Omit<GestureInstance<TRaw>, 'enable' | 'disable'> & {
+    observeNativeBehavior(
+      listener: (
+        blocked: NonNullable<PluginHooks<TRaw>['blockNative']>,
+      ) => void,
+    ): () => void
     updateOptions: (patch: OptionPatch<TPlugins>) => void
     disable(name?: TPlugins[number]['name']): void
     enable(name?: TPlugins[number]['name']): void
@@ -192,6 +197,8 @@ Core session with typed subscriptions and namespaced plugin capabilities.
   Call `disable()` to cancel the current session and clear pending tasks. While input is disabled, plugins cannot schedule tasks, even during `updateOptions()`. After `enable()`, input starts with a new press. Individually disabled plugins stay disabled. Pass a registered name to control one plugin.
 
 - **Plugin inspection**
+
+  Call `observeNativeBehavior(listener)` for an immediate snapshot of enabled plugins’ restrictions. Any `true` flag reserves that action. The manager recomputes after enablement changes, pause, resume and successful configuration replacements. Further notifications only fire when the restrictions change. Call the returned function to unsubscribe. Destruction clears observers. When pausing or replacing a configuration, committed changes still reach the remaining observers if cleanup fails. If cleanup and notification both throw, the caller receives the first error.
 
   Use `getPlugins()` to list registrations in dispatch order and `getDependencyGraph()` to inspect direct dependencies. Call `getPluginOptions(name)` for a snapshot of defaults, factory settings, manager overrides and resolved options.
 

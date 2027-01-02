@@ -194,6 +194,7 @@ export function createPanPolicy(settings: Required<BuiltinOptions['pan']>) {
   const radians = (axisAngle * Math.PI) / 180
 
   return {
+    blockNative: getPanRestrictions(axis),
     resumeAfterMultiTouch,
     maxPointers,
     velocityWindow,
@@ -297,5 +298,19 @@ export function createPanTransition() {
       && (frame.type === INPUT_TYPE.end || frame.type === INPUT_TYPE.cancel)
       && before.some(point => point.id === frame.points[0]?.id)
     )
+  }
+}
+
+/**
+ * Reserve each axis the recognizer can accept before contact.
+ * @param axis - Fixed direction or automatic selection from the first movement.
+ * @returns Restrictions for browser scrolling.
+ */
+export function getPanRestrictions(
+  axis: NonNullable<BuiltinOptions['pan']['axis']>,
+) {
+  return {
+    panX: axis !== AXIS.y,
+    panY: axis !== AXIS.x,
   }
 }

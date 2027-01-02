@@ -437,6 +437,21 @@ export type GestureManager<
   TRaw = unknown,
 > = Omit<GestureInstance<TRaw>, 'enable' | 'disable'> & {
   /**
+   * Observe the combined restrictions of enabled plugins, starting immediately.
+   * @param listener - Receives the initial snapshot and subsequent changes.
+   * @returns Stop observing this manager.
+   * @example
+   * ```typescript
+   * import { createGesture } from 'one-touch'
+   * const manager = createGesture({ only: ['tap'] })
+   * const stop = manager.observeNativeBehavior(console.log)
+   * stop()
+   * ```
+   */
+  observeNativeBehavior(
+    listener: (blocked: NonNullable<PluginHooks<TRaw>['blockNative']>) => void,
+  ): () => void
+  /**
    * Shallow-merge changed recognizer settings and cancel pending recognition.
    * @param patch - Registered option fields for the next press.
    * @example

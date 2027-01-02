@@ -19,8 +19,8 @@ export declare function createNativeTouchHandlers<TRaw>(gesture: GestureInstance
   onTouchEnd: (event: TRaw & NativeTouchEvent) => GestureFrame<TRaw> | undefined;
   onTouchCancel: (event: TRaw & NativeTouchEvent) => GestureFrame<TRaw> | undefined;
 };
-export declare function useNativeGesture<const TPlugins extends readonly PluginRegistration[] = readonly []>(options?: GestureOptions<NativeTouchEvent, TPlugins>): {
-  gesture: GestureBinding<NativeTouchEvent, TPlugins>['gesture'];
+export declare function useNativeGesture<const TPlugins extends readonly PluginRegistration[] = readonly [], const TOnly extends NonNullable<GestureOptions['only']> = NonNullable<GestureOptions['only']>>(options?: GestureOptions<NativeTouchEvent, TPlugins, TOnly>): {
+  gesture: GestureBinding<NativeTouchEvent, TPlugins, true, TOnly>['gesture'];
   handlers: ReturnType<typeof createNativeTouchHandlers<NativeTouchEvent>>;
 };
 // #endregion

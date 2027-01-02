@@ -3,20 +3,20 @@
  */
 // @ts-nocheck
 // #region Types
-export type GestureOptions<TRaw = unknown, TPlugins extends readonly PluginRegistration[] = readonly []> = PresetOptions & Omit<ManagerOptions<PresetPlugins<TPlugins>, TRaw>, 'plugins' | 'options'> & {
+export type GestureOptions<TRaw = unknown, TPlugins extends readonly PluginRegistration[] = readonly [], TOnly extends PresetSelection = readonly [...PresetSelection]> = PresetOptions<TOnly> & Omit<ManagerOptions<PresetPlugins<TPlugins, NoInfer<TOnly>>, TRaw>, 'plugins' | 'options'> & {
   options?: ManagerOptions<NoInfer<TPlugins>, TRaw>['options'] & { [Name in Exclude<keyof BuiltinOptions, 'doubleTap'>]?: never; };
 } & (TPlugins extends readonly [] ? {
   plugins?: TPlugins;
 } : {
-  plugins: CheckedPlugins<TPlugins, PresetPlugins>;
+  plugins: CheckedPlugins<TPlugins, PresetPlugins<readonly [], NoInfer<TOnly>>>;
 });
 // #endregion
 
 // #region Functions
-export declare function createBasicGesture<TRaw = unknown, const TPlugins extends readonly PluginRegistration[] = readonly []>(options: GestureOptions<TRaw, TPlugins> & {
+export declare function createBasicGesture<TRaw = unknown, const TPlugins extends readonly PluginRegistration[] = readonly [], const TOnly extends PresetSelection = PresetSelection>(options: GestureOptions<TRaw, TPlugins, TOnly> & {
   plugins: TPlugins;
-}): GestureManager<PresetPlugins<TPlugins>, TRaw>;
-export declare function createBasicGesture<TRaw = unknown>(options?: GestureOptions<TRaw>): GestureManager<PresetPlugins, TRaw>;
+}): GestureManager<PresetPlugins<TPlugins, TOnly>, TRaw>;
+export declare function createBasicGesture<TRaw = unknown, const TOnly extends PresetSelection = PresetSelection>(options?: GestureOptions<TRaw, readonly [], TOnly>): GestureManager<PresetPlugins<readonly [], TOnly>, TRaw>;
 export declare function createCircle(options?: AdvancedOptions['circle']): import("@one-touch/plugin").GesturePlugin<"circle", "circle", {
   readonly minRadius: 12;
   readonly maxGap: 0.5;
@@ -30,12 +30,12 @@ export declare function createCircle(options?: AdvancedOptions['circle']): impor
   maxGap?: number;
   maxDeviation?: number;
 }, "maxDeviation" | "maxGap" | "minRadius">>, unknown, readonly [], readonly []>;
-export declare function createDefaultPlugins<const TPlugins extends readonly PluginRegistration[]>(options: PresetOptions & {
-  plugins: CheckedPlugins<TPlugins, ReturnType<typeof createBuiltinPlugins>>;
-}): readonly [...ReturnType<typeof createBuiltinPlugins>, ...TPlugins];
-export declare function createDefaultPlugins(options?: PresetOptions & {
+export declare function createDefaultPlugins<const TPlugins extends readonly PluginRegistration[] = readonly [], const TOnly extends PresetSelection = PresetSelection>(options: PresetOptions<TOnly> & {
+  plugins: CheckedPlugins<TPlugins, PresetPlugins<readonly [], NoInfer<TOnly>>>;
+}): PresetPlugins<TPlugins, TOnly>;
+export declare function createDefaultPlugins<const TOnly extends PresetSelection = PresetSelection>(options?: PresetOptions<TOnly> & {
   plugins?: readonly [];
-}): ReturnType<typeof createBuiltinPlugins>;
+}): PresetPlugins<readonly [], TOnly>;
 export declare function createDoubleTapPan(options?: AdvancedOptions['doubleTapPan']): GesturePlugin<'doubleTapPan', (typeof GESTURE_EVENTS.doubleTapPan)[number], typeof ADVANCED_DEFAULTS.doubleTapPan>;
 export declare function createEdgePan(options?: AdvancedOptions['edgePan']): import("@one-touch/plugin").GesturePlugin<"edgePan", "edgePan" | "edgePanCancel" | "edgePanEnd" | "edgePanStart", {
   readonly edge: "left";
@@ -43,6 +43,7 @@ export declare function createEdgePan(options?: AdvancedOptions['edgePan']): imp
   readonly inset: 24;
   readonly threshold: 8;
 }, {
+  horizontal: boolean;
   contains({ x, y }: MotionEvent['center']): boolean;
   accepts({ x, y }: MotionEvent['movement']): boolean;
 }, unknown, readonly [], readonly []>;
@@ -145,6 +146,10 @@ export declare function createPan(options?: BuiltinOptions['pan']): import("@one
   readonly shouldLockAxis: false;
   readonly threshold: 8;
 }, {
+  blockNative: {
+    panX: boolean;
+    panY: boolean;
+  };
   resumeAfterMultiTouch: boolean;
   maxPointers: number;
   velocityWindow: number;
@@ -215,6 +220,10 @@ export declare function createSwipe(options?: BuiltinOptions['swipe']): import("
   readonly velocity: 0.3;
   readonly maxDuration: 500;
 }, {
+  blockNative: {
+    panX: boolean;
+    panY: boolean;
+  };
   maxDuration: number;
   failure({ movement, velocity, releaseVelocity, duration }: MotionEvent$1): "Swipe angle exceeded limit" | "Swipe axis mismatch" | "Swipe direction mismatch" | "Swipe distance below threshold" | "Swipe duration too short" | "Swipe speed below threshold" | undefined;
 }, unknown, readonly [], readonly []>;
@@ -259,12 +268,11 @@ export declare function createTwoFingerTap(options?: AdvancedOptions['twoFingerT
 // #endregion
 
 // #region Referenced (internal)
-type PresetOptions = Partial<BuiltinOptions> & {
-  tap?: BuiltinOptions['tap'] & {
-    doubleTap?: never;
-  };
-};
-type PresetPlugins<TPlugins extends readonly PluginRegistration[] = readonly []> = readonly [...ReturnType<typeof createDefaultPlugins>, ...TPlugins];
+type PresetOptions<TOnly extends PresetSelection = PresetSelection> = {
+  only?: TOnly & UniqueSelection<NoInfer<TOnly>>;
+} & { [K in keyof PresetSettings]?: (K extends 'doubleTap' ? 'tap' : K) extends NoInfer<TOnly>[number] ? Required<PresetSettings>[K] : never; };
+type PresetPlugins<TPlugins extends readonly PluginRegistration[] = readonly [], TOnly extends PresetSelection = PresetSelection> = readonly [...SelectPlugins<BuiltinFactories, TOnly[number]>, ...TPlugins];
+type PresetSelection = readonly BuiltinFactories[number][0][];
 // #endregion
 
 // #region Other

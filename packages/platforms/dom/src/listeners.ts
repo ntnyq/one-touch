@@ -1,7 +1,7 @@
 import type { GestureTarget } from './types.ts'
 
 /**
- * Own element and window listeners as one binding. Disable callbacks before
+ * Own element, document and window listeners as one binding. Disable callbacks before
  * removal so a host that refuses removal cannot deliver stale events.
  * @returns Registration and rollback operations for one binding.
  */
@@ -77,4 +77,52 @@ export function createListeners() {
     listen,
     bind,
   }
+}
+
+/**
+ * Cancel active input without detaching the binding on page suspension.
+ * @param listeners - Listener registry owned by this binding.
+ * @param owner - The surface's document, which may only expose a window on custom hosts.
+ * @param interrupt - Cancel contacts tracked by the selected input family.
+ */
+export function listenForInterruptions(
+  listeners: ReturnType<typeof createListeners>,
+  owner: GestureTarget['ownerDocument'],
+  interrupt: () => void,
+) {
+  if (owner?.defaultView) {
+    listeners.listen(owner.defaultView, 'blur', interrupt)
+    listeners.listen(owner.defaultView, 'pagehide', interrupt)
+  }
+
+  if (owner && supportsVisibility(owner)) {
+    listeners.listen(owner, 'visibilitychange', () => {
+      if (owner.hidden) {
+        interrupt()
+      }
+    })
+  }
+}
+
+/**
+ * Detect document listeners without requiring DOM types on custom hosts.
+ * @param owner - Document associated with the bound surface.
+ * @returns Whether the binding can observe document visibility.
+ */
+function supportsVisibility(owner: object): owner is Pick<
+  GestureTarget,
+  'addEventListener' | 'removeEventListener'
+> & {
+  /**
+   * Whether the document is currently hidden from the user.
+   */
+  readonly hidden: boolean
+} {
+  return (
+    'hidden' in owner
+    && 'addEventListener' in owner
+    && typeof owner.addEventListener === 'function'
+    && 'removeEventListener' in owner
+    && typeof owner.removeEventListener === 'function'
+  )
 }

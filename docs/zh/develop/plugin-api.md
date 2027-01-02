@@ -24,7 +24,7 @@ gesture.destroy()
 
 [进阶手势](../packages/recognizers.md)按需注册。默认预设按顺序注册九个手势插件，依次为 `tap`、`longPress`、`pan`、`swipe`、`pinch`、`rotate`、`twoFingerPan`、`transform` 和 `multiTouch`。按插件名设置[手势配置](../guide/api.md)。`tap`、`singleTap` 和 `doubleTap` 由同一个插件识别，共享点击记录。使用默认预设时，通过 `createGesture({ doubleTap: { interval: 300 } })` 设置双击间隔。
 
-`createDefaultPlugins(options)` 返回只读元组。使用 `createGesture({ plugins: [edge] })` 时，默认手势先注册，随后按数组顺序追加插件。省略 plugins 或传入空数组都会保留默认手势。重复注册内置插件或同名事件会在初始化前抛错。管理器可直接传给 bindGesture 或 createTouchHandlers。订阅返回幂等退订函数，组件卸载时调用 destroy。
+`createDefaultPlugins(options)` 返回只读元组。使用 `createGesture({ plugins: [edge] })` 时，默认手势先注册，随后按数组顺序追加插件。省略 `plugins` 或传入空数组都会保留所选手势。重复注册内置插件或同名事件会在初始化前抛错。管理器可直接传给 bindGesture 或 createTouchHandlers。订阅返回幂等退订函数，组件卸载时调用 destroy。
 
 ## 插件局部类型
 
@@ -408,7 +408,9 @@ manager.destroy()
 
 ## 插件注册顺序
 
-`createGesture`、`createBasicGesture` 和 `createDefaultPlugins` 将 `options.plugins` 排在 9 个内置插件之后，按完整顺序校验。使用 `createManager` 可自行指定全部插件。必需依赖和已安装的可选依赖都须先于使用方注册。直接传入数组字面量，或用 `as const` 保留元组。TypeScript 会检查整个元组中的事件名与回调名冲突，包括预设内置插件。管理器在执行 `setup` 前校验动态数组和插件对象引用。
+默认派发顺序为 `tap`、`longPress`、`pan`、`swipe`、`pinch`、`rotate`、`twoFingerPan`、`transform`、`multiTouch`。通过 `only` 选择其中一部分，传入 `[]` 跳过全部内置识别器。`plugins` 始终按声明顺序追加。重复名称、未知名称、非数组值和未选中识别器的阈值配置会抛错。`singleTap` 和 `doubleTap` 是 `tap` 的事件。要配置双击，请选择 `tap` 并传入顶层 `doubleTap`。
+
+`createGesture`、`createBasicGesture` 和 `createDefaultPlugins` 将 `options.plugins` 排在选中的内置插件之后，按完整顺序校验。使用 `createManager` 可自行指定全部插件。必需依赖和已安装的可选依赖都须先于使用方注册。直接传入数组字面量，或用 `as const` 保留元组。TypeScript 会检查整个元组中的事件名与回调名冲突，包括预设内置插件。管理器在执行 `setup` 前校验动态数组和插件对象引用。
 
 按名称引用预设内部创建的插件。例如，声明 `requires: ['pan']` 后可调用 `subscribe('panEnd', listener)`。按名称依赖 `tap` 和 `longPress` 时，可通过 `getExtension` 分别读取 `hasPendingTap()` 和 `isPending()`。再次调用工厂函数会生成不同的插件对象。
 

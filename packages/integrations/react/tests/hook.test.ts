@@ -476,3 +476,130 @@ it('detaches an optionless hook when its host unmounts during a press', () => {
   expect(binding.gesture.getPlugins()).toBeUndefined()
   driver.destroy()
 })
+
+function mapIdentity(point: { x: number; y: number }) {
+  return point
+}
+
+it('updates pan callbacks in place and silently resets when mapPoint changes identity', () => {
+  const root = createRoot(document.createElement('div'))
+  const log: string[] = []
+  let binding: GestureBinding | undefined
+
+  function Surface({
+    label,
+    mapPoint,
+  }: {
+    label: string
+    mapPoint: typeof mapIdentity
+  }) {
+    binding = useGesture({
+      mapPoint,
+      onPanStart: () => log.push('start'),
+      onPan: event => log.push(label + String(event.movement.x)),
+      onPanCancel: () => log.push('cancel'),
+    })
+
+    return null
+  }
+
+  function renderSurface(label: string, mapPoint = mapIdentity) {
+    flushSync(() =>
+      root.render(
+        createElement(Surface, {
+          label,
+          mapPoint,
+        }),
+      ),
+    )
+    assert.isDefined(binding)
+
+    return binding
+  }
+
+  function move(clientX: number) {
+    const point = {
+      ...touch,
+      clientX,
+    }
+
+    return binding?.handlers.onTouchMove({
+      timeStamp: clientX,
+      touches: [point],
+      changedTouches: [point],
+    })
+  }
+
+  const first = renderSurface('a')
+
+  first.handlers.onTouchStart(start)
+  move(24)
+  expect(renderSurface('b')).toBe(first)
+  move(34)
+  const next = renderSurface('c', point => mapIdentity(point))
+
+  expect(next.handlers).toBe(first.handlers)
+  expect(next.gesture.getState()).toBeUndefined()
+  move(44)
+  next.handlers.onTouchStart(start)
+  move(24)
+  expect(log).toStrictEqual(['start', 'a20', 'b30', 'start', 'c20'])
+  root.unmount()
+})
+
+it('keeps a pending tap across equivalent selections and drops it when tap is removed', () => {
+  const container = document.createElement('div')
+  const root = createRoot(container)
+  const clock = createTestClock()
+  const log: string[] = []
+
+  function Surface({
+    label,
+    only,
+  }: {
+    label: string
+    only: readonly ('tap' | 'pan')[]
+  }) {
+    const { handlers } = useGesture({
+      only,
+      clock,
+      onSingleTap: () => log.push(label),
+    })
+
+    return createElement('button', {
+      onClick() {
+        handlers.onTouchStart(start)
+        handlers.onTouchEnd({
+          ...start,
+          touches: [],
+          timeStamp: 10,
+        })
+      },
+    })
+  }
+
+  function renderSurface(label: string, only: readonly ('tap' | 'pan')[]) {
+    flushSync(() =>
+      root.render(
+        createElement(Surface, {
+          label,
+          only,
+        }),
+      ),
+    )
+  }
+
+  renderSurface('first', ['tap', 'pan'])
+  const button = container.querySelector('button')
+
+  assert.isNotNull(button)
+  button.click()
+  renderSurface('updated', ['pan', 'tap'])
+  clock.advance(301)
+  expect(log).toStrictEqual(['updated'])
+  button.click()
+  expect(clock.getPendingCount()).toBeGreaterThan(0)
+  renderSurface('removed', ['pan'])
+  expect(clock.getPendingCount()).toBe(0)
+  root.unmount()
+})

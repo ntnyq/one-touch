@@ -19,9 +19,12 @@ Create a gesture binding that Vue disposes when its effect scope ends.
   function useGesture<
     TRaw = unknown,
     const TPlugins extends readonly PluginRegistration[] = readonly [],
+    const TOnly extends NonNullable<UseGestureOptions['only']> = NonNullable<
+      UseGestureOptions['only']
+    >,
   >(
-    options: MaybeRefOrGetter<UseGestureOptions<TRaw, TPlugins>>,
-  ): GestureBinding<TRaw, TPlugins>
+    options: MaybeRefOrGetter<UseGestureOptions<TRaw, TPlugins, TOnly>>,
+  ): GestureBinding<TRaw, TPlugins, true, TOnly>
   ```
 
 - **Parameters**
@@ -35,6 +38,8 @@ Create a gesture binding that Vue disposes when its effect scope ends.
 - **Details**
 
   Call once per surface in `setup`. When omitting `target`, pass the returned callback to `:ref`. Replacing the element detaches the previous target. Passing `null` removes the binding.
+
+  Select built-ins with `only: ['pan', 'tap']`. Omit `only` for all nine or pass `[]` for just the appended plugins. Select `tap` for single and double taps. Array order does not change dispatch order. An equivalent set of names preserves active contacts and timers. Adding or removing a name rebuilds the manager. Use an inline array or `as const` for precise event and option types.
 
 - **Example**
 
@@ -72,7 +77,10 @@ Configure the Vue gesture preset and its optional browser target.
   type UseGestureOptions<
     TRaw = unknown,
     TPlugins extends readonly PluginRegistration[] = readonly [],
-  > = import('@one-touch/bindings').UseGestureOptions<TRaw, TPlugins> & {
+    TOnly extends NonNullable<
+      import('@one-touch/bindings').UseGestureOptions['only']
+    > = NonNullable<import('@one-touch/bindings').UseGestureOptions['only']>,
+  > = import('@one-touch/bindings').UseGestureOptions<TRaw, TPlugins, TOnly> & {
     target?: MaybeRefOrGetter<GestureTarget | null | undefined>
   }
   ```
@@ -240,8 +248,16 @@ Vue session controls and a template-compatible browser ref.
     TRaw = unknown,
     TPlugins extends readonly PluginRegistration[] = readonly [],
     TPreset extends boolean = true,
+    TOnly extends NonNullable<
+      import('@one-touch/bindings').UseGestureOptions['only']
+    > = NonNullable<import('@one-touch/bindings').UseGestureOptions['only']>,
   > = Omit<
-    import('@one-touch/bindings').GestureBinding<TRaw, TPlugins, TPreset>,
+    import('@one-touch/bindings').GestureBinding<
+      TRaw,
+      TPlugins,
+      TPreset,
+      TOnly
+    >,
     'ref'
   > & {
     readonly ref: (target: TemplateTarget | GestureTarget) => void

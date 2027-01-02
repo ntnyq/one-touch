@@ -12,7 +12,11 @@ import {
   watchEffect,
 } from 'vue'
 import type { MaybeRefOrGetter } from 'vue'
-import type { GestureBinding, PluginGestureOptions } from './types.ts'
+import type {
+  GestureBinding,
+  PluginGestureOptions,
+  UseGestureOptions,
+} from './types.ts'
 
 /**
  * Narrow Vue refs without reading browser globals on the server.
@@ -71,15 +75,16 @@ export function useController<
   T,
   TPlugins extends readonly PluginRegistration[],
   TPreset extends boolean,
+  TOnly extends NonNullable<UseGestureOptions['only']>,
 >(
   controller: {
-    binding: SharedBinding<TRaw, TPlugins, TPreset>
+    binding: SharedBinding<TRaw, TPlugins, TPreset, TOnly>
     update: (options: T) => void
     dispose: () => void
   },
   options: () => T,
   target?: MaybeRefOrGetter<GestureTarget | null | undefined>,
-): GestureBinding<TRaw, TPlugins, TPreset> {
+): GestureBinding<TRaw, TPlugins, TPreset, TOnly> {
   /**
    * Track reactive changes to the binding options and target.
    */

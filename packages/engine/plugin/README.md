@@ -27,6 +27,8 @@ With `pointerCancel: 'contact'` on the manager, partial cancellation reaches plu
 
 ## Local plugin types
 
+Return `blockNative` from `setup` to reserve native actions for a plugin. For example, `blockNative: { panX: true }` reserves horizontal movement. Derive the flags from resolved options. Omitted flags add no restrictions.
+
 Use an event dictionary with `definePlugin` to keep types local to an installation. Each `event<T>()` declares the payload for one key. TypeScript checks `emit`, callback parameters, `subscribe` and `once` against that key. The marker performs no runtime validation.
 
 ```ts

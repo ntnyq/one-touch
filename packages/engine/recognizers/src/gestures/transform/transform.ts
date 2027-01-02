@@ -8,6 +8,7 @@ import type {
 import {
   GESTURE_DEFAULTS,
   GESTURE_EVENTS,
+  BLOCK_MULTI_TOUCH,
   PHASE_INDEX,
 } from '../../constants.ts'
 import { hasSameContacts, measureTransform } from '../../shared/geometry.ts'
@@ -64,6 +65,10 @@ function trackTransform<TRaw>({
   })
 
   return {
+    blockNative: {
+      ...BLOCK_MULTI_TOUCH,
+      pinchZoom: maxPointers > POINTER_COUNT.single,
+    },
     onFrame(frame) {
       const count = frame.points.length
       const isEligible = count >= minPointers && count <= maxPointers

@@ -33,9 +33,10 @@ function bindGestureToHost<
   T extends object,
   TPlugins extends readonly PluginRegistration[],
   TPreset extends boolean,
+  TOnly extends NonNullable<UseGestureOptions['only']>,
 >(
   controller: {
-    binding: GestureBinding<TRaw, TPlugins, TPreset>
+    binding: GestureBinding<TRaw, TPlugins, TPreset, TOnly>
     update: (value: T) => void
     dispose: () => void
   },
@@ -59,6 +60,7 @@ function bindGestureToHost<
 /**
  * Bind the preset and optional plugins to an Angular component or directive host.
  * @param options - Current recognizer settings and callbacks or a reactive accessor.
+ * @template TOnly - Names selected from the built-in preset.
  * @returns Stable binding released when the host is destroyed.
  * @example
  * ```typescript
@@ -72,12 +74,18 @@ function bindGestureToHost<
 export function injectGesture<
   TRaw = unknown,
   const TPlugins extends readonly PluginRegistration[] = readonly [],
+  const TOnly extends NonNullable<UseGestureOptions['only']> = NonNullable<
+    UseGestureOptions['only']
+  >,
 >(
   options?:
-    | UseGestureOptions<TRaw, TPlugins>
-    | (() => UseGestureOptions<TRaw, TPlugins>),
-) {
-  return bindGestureToHost(createBinding<TRaw, TPlugins>(), options ?? {})
+    | UseGestureOptions<TRaw, TPlugins, TOnly>
+    | (() => UseGestureOptions<TRaw, TPlugins, TOnly>),
+): GestureBinding<TRaw, TPlugins, true, TOnly> {
+  return bindGestureToHost(
+    createBinding<TRaw, TPlugins, TOnly>(),
+    options ?? {},
+  )
 }
 
 /**
@@ -101,6 +109,6 @@ export function injectPluginGesture<
   options:
     | PluginGestureOptions<TPlugins, TRaw>
     | (() => PluginGestureOptions<TPlugins, TRaw>),
-) {
+): GestureBinding<TRaw, TPlugins, false> {
   return bindGestureToHost(createPluginBinding<TPlugins, TRaw>(), options)
 }

@@ -190,6 +190,10 @@ function trackHold(
   hooks.onDispose(reset)
 
   return {
+    blockNative: {
+      panX: !!hooks.move,
+      panY: !!hooks.move,
+    },
     onFrame(frame) {
       const sample = contact.readPress(frame)
 

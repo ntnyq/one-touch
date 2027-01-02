@@ -122,3 +122,30 @@ it('starts without action parameters and releases its host when destroyed mid-pr
   expect(action.gesture.getState()).toBeUndefined()
   driver.destroy()
 })
+
+it('keeps a tap subscription across removal and reinstallation of its provider', () => {
+  const el = document.createElement('div')
+  const driver = createDOMDriver(el)
+  const tap = vi.fn<() => void>()
+  const action = gesture(el)
+  const stop = action.gesture.subscribe('tap', tap)
+
+  action.update({
+    only: ['pan'],
+    touchAction: 'compute',
+  })
+  expect(el.style.touchAction).toBe('pinch-zoom')
+  driver.tap()
+  expect(tap).not.toHaveBeenCalled()
+  action.update({
+    only: ['tap'],
+    touchAction: 'compute',
+  })
+  expect(el.style.touchAction).toBe('manipulation')
+  driver.tap()
+  expect(tap).toHaveBeenCalledOnce()
+  stop()
+  action.destroy()
+  expect(el.style.touchAction).toBe('')
+  driver.destroy()
+})

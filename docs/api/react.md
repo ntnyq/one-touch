@@ -60,7 +60,12 @@ Own one gesture session for the lifetime of a React component.
   function useGesture<
     TRaw = unknown,
     const TPlugins extends readonly PluginRegistration[] = readonly [],
-  >(options: UseGestureOptions<TRaw, TPlugins>): GestureBinding<TRaw, TPlugins>
+    const TOnly extends NonNullable<UseGestureOptions['only']> = NonNullable<
+      UseGestureOptions['only']
+    >,
+  >(
+    options: UseGestureOptions<TRaw, TPlugins, TOnly>,
+  ): GestureBinding<TRaw, TPlugins, true, TOnly>
   function useGesture<TRaw = unknown>(): GestureBinding<TRaw>
   ```
 
@@ -71,6 +76,8 @@ Own one gesture session for the lifetime of a React component.
 - **Returns**
 
   A browser ref, component handlers and session controls.
+
+  Select built-ins with `only: ['pan', 'tap']`. Omit `only` for all nine or pass `[]` for just the appended plugins. Select `tap` for single and double taps. Array order does not change dispatch order. An equivalent set of names preserves active contacts and timers. Adding or removing a name rebuilds the manager. Use an inline array or `as const` for precise event and option types.
 
 - **Example**
 

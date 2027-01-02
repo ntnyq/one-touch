@@ -65,6 +65,9 @@ export function createMultiTap(options: AdvancedOptions['multiTap'] = {}) {
 
       return {
         shouldPreserveOnRelease: true,
+        blockNative: {
+          doubleTapZoom: true,
+        },
         onFrame(frame) {
           const sample = contact.readPress(frame)
 
@@ -156,6 +159,10 @@ function trackDrag(context: DoubleTapPanContext) {
 
   return {
     shouldPreserveOnRelease: true,
+    blockNative: {
+      panX: true,
+      panY: true,
+    },
     onFrame(frame: GestureFrame) {
       const sample = contact.readPress(frame)
 

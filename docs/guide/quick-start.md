@@ -70,6 +70,57 @@ For image viewers and canvas editors, see the [continuous transform](../packages
 
 See [composition and custom recognizers](composition.md) to distinguish dragging, swiping and holding.
 
+## Select built-in recognizers {#only}
+
+Default dispatch order is `tap`, `longPress`, `pan`, `swipe`, `pinch`, `rotate`, `twoFingerPan`, `transform`, `multiTouch`. Pass `only` to select a subset or `[]` to skip all built-ins. Additional `plugins` always follow in declaration order. Duplicate or unknown names, non-array values and settings for excluded recognizers throw. The `tap` recognizer emits `singleTap` and `doubleTap`. Select `tap` and use the top-level `doubleTap` option to configure pair matching.
+
+```ts
+import { createGesture } from 'one-touch'
+
+const gesture = createGesture({
+  only: ['pan', 'tap'],
+  pan: { threshold: 6 },
+  doubleTap: { interval: 250 },
+  onDoubleTap: frame => console.log(frame.center),
+  onPan: frame => console.log(frame.movement),
+})
+gesture.destroy()
+```
+
+React and Vue also accept `only` in `useGesture`. An equivalent set of names preserves active contacts and timers. Adding or removing a name rebuilds the manager. Use an inline array or `as const` for precise event and option types. The selection reduces setup and dispatch work at runtime. To tree-shake unused recognizers, use explicit imports with `createManager` as shown below.
+
+## Taps and interruptions {#cancellation}
+
+`onTap` fires on each qualifying release, including both taps of a double tap. Use `onSingleTap` and `onDoubleTap` for mutually exclusive actions. The default wait for a second tap is 300 ms.
+
+By default, a pan does not resume after multi-touch and a system cancellation ends the whole session. For an image preview, enable `pan.resumeAfterMultiTouch` to continue dragging after a normal lift. Also set `pointerCancel: 'contact'` to continue after the system cancels one contact.
+
+```ts
+import { createGesture } from 'one-touch'
+import { bindGesture } from 'one-touch/dom'
+
+export function mountPreview(surface: HTMLElement) {
+  const gesture = createGesture({
+    pointerCancel: 'contact',
+    pan: { resumeAfterMultiTouch: true },
+    onSingleTap: () => surface.classList.toggle('show-controls'),
+    onDoubleTap: () => surface.classList.toggle('zoomed'),
+    onPan: ({ delta }) => surface.scrollBy(-delta.x, -delta.y),
+  })
+  const unbind = bindGesture(surface, gesture, {
+    touchAction: 'none',
+    preventClick: true,
+  })
+  return () => {
+    gesture.cancel()
+    unbind()
+    gesture.destroy()
+  }
+}
+```
+
+The surviving finger starts a new pan after moving past the threshold from its current position. Window blur still cancels the entire session. The optional `preventClick` guard suppresses the next pointer click after `panEnd` and preserves keyboard activation. Unbinding and destruction clear state silently. Call `cancel()` first if the UI relies on `onPanCancel` to roll back a preview.
+
 ## Select recognizers for a swipe row
 
 The default `createGesture` installs the preset. Use `createManager` with explicit factories to reduce the bundle. Runtime `disable()` keeps the code. With a 9 px move before release, the default 8 px Pan suppresses Tap even if only Tap has a listener. Tap alone accepts up to 10 px. With the same displacement reported only at release, both configurations emit Tap.

@@ -92,6 +92,9 @@ function trackZoom<TRaw>(context: ZoomContext<TRaw>): PluginHooks<TRaw> {
   onDispose(reset)
 
   return {
+    blockNative: {
+      panY: true,
+    },
     onFrame(frame) {
       if (frame.isFirst) {
         reset()

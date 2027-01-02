@@ -1,5 +1,7 @@
 # Custom recognizers
 
+Return `blockNative` from `setup` to reserve native actions for a plugin. For example, `blockNative: { panX: true }` reserves horizontal movement. Derive the flags from resolved options. Omitted flags add no restrictions.
+
 ## Publish a standalone plugin
 
 Run `pnpm create @one-touch my-plugin --template plugin`, then install dependencies and build the generated project before running Vitest. Pin tested manager and plugin peers, declare supported protocol numbers separately and use `events: []` for extension-only providers. Reuse `tests/protocol.test.ts` and run the type checks against the installed tarball under NodeNext and Bundler. In the OneTouch checkout run `pnpm run test:packages -t "external plugin"` to verify the template and the independent consumer.
@@ -209,7 +211,9 @@ Before any setup, the manager rejects missing requirements and duplicate, self, 
 
 ## Plugin registration order
 
-`createGesture`, `createBasicGesture` and `createDefaultPlugins` check `options.plugins` after the nine built-ins. Use `createManager` for a fully explicit tuple. Required providers and any installed optional providers must precede their consumers. Pass an inline tuple or preserve it with `as const`. TypeScript checks event names and generated callbacks across the tuple, including any preset plugins. The manager checks dynamic arrays and object identity before setup.
+Default dispatch order is `tap`, `longPress`, `pan`, `swipe`, `pinch`, `rotate`, `twoFingerPan`, `transform`, `multiTouch`. Pass `only` to select a subset or `[]` to skip all built-ins. Additional `plugins` always follow in declaration order. Duplicate or unknown names, non-array values and settings for excluded recognizers throw. The `tap` recognizer emits `singleTap` and `doubleTap`. Select `tap` and use the top-level `doubleTap` option to configure pair matching.
+
+`createGesture`, `createBasicGesture` and `createDefaultPlugins` check `options.plugins` after the selected built-ins. Use `createManager` for a fully explicit tuple. Required providers and any installed optional providers must precede their consumers. Pass an inline tuple or preserve it with `as const`. TypeScript checks event names and generated callbacks across the tuple, including any preset plugins. The manager checks dynamic arrays and object identity before setup.
 
 Refer to preset providers by name. For example, `requires: ['pan']` enables `subscribe('panEnd', listener)`. Named dependencies on `tap` and `longPress` expose `hasPendingTap()` and `isPending()` through `getExtension`. A new factory call creates a different object.
 

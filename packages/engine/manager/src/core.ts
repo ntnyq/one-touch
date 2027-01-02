@@ -1,4 +1,5 @@
-import { INPUT_TYPE } from '@one-touch/core'
+import { attemptCleanup } from './cleanup.ts'
+import { createNativeObserver } from './native.ts'
 import { patchOptions } from './options.ts'
 import { Runtime } from './runtime.ts'
 import type {
@@ -26,8 +27,10 @@ export function createManager<
   let runtime = new Runtime(config)
   let isUpdating = false
   const getRuntime = () => runtime
+  const native = createNativeObserver(getRuntime)
 
   const manager: GestureManager<TPlugins, TRaw> = {
+    observeNativeBehavior: native.observe,
     getPlugins: () => runtime.inspection.getPlugins(),
     getDependencyGraph: () => runtime.inspection.getDependencyGraph(),
     getPluginOptions: name => runtime.inspection.getPluginOptions(name),
@@ -40,19 +43,22 @@ export function createManager<
         return
       }
 
+      const previous = runtime
+
       isUpdating = true
+      runWithNotification(
+        () => {
+          runtime = replaceRuntime(previous, patch)
 
-      try {
-        const previous = runtime
-
-        runtime = replaceRuntime(previous, patch)
-
-        if (runtime !== previous) {
-          previous.clear(true, false)
-        }
-      } finally {
-        isUpdating = false
-      }
+          if (runtime !== previous) {
+            previous.clear(true, false)
+          }
+        },
+        () => {
+          isUpdating = false
+          native.notify(previous)
+        },
+      )
     },
     once(key, listener) {
       const stop = manager.subscribe(key, event => {
@@ -65,24 +71,31 @@ export function createManager<
     subscribe(key, listener) {
       return subscribeToEvent(runtime.listeners.get(key), key, listener)
     },
-    feed(input) {
-      return runtime.isDestroyed
-        ? undefined
-        : runtime.execute(
-            () => runtime.session.feed(input),
-            input.type === INPUT_TYPE.cancel && !!runtime.session.getState(),
-          )
-    },
+    feed: input => runtime.feed(input),
     cancel: () => runtime.cancel(),
-    disable: name => setEnabled(getRuntime, false, name),
-    enable: name => setEnabled(getRuntime, true, name),
+    disable: name => setEnabled(getRuntime, native.notify, false, name),
+    enable: name => setEnabled(getRuntime, native.notify, true, name),
     reset: () => runtime.clear(),
-    destroy() {
-      runtime.clear(true)
-    },
+    destroy: () => native.destroy(),
   }
 
   return manager
+}
+
+/**
+ * Publish committed state after cleanup and preserve the earliest failure.
+ * @param run - Cancel input or replace the active installation.
+ * @param notify - Synchronize native restrictions even if teardown failed.
+ */
+function runWithNotification(run: () => void, notify: () => void) {
+  const errors: unknown[] = []
+
+  attemptCleanup(run, errors)
+  attemptCleanup(notify, errors)
+
+  if (errors.length) {
+    throw errors[0]
+  }
 }
 
 /**
@@ -167,11 +180,13 @@ function syncInputControls<
  * Change membership only at a clean session boundary.
  * A cancel listener can replace the runtime. Apply the change to the live instance.
  * @param getRuntime - Read the active instance after synchronous cancellation.
+ * @param notify - Publish committed changes after cancellation.
  * @param isEnabled - Whether to accept input.
  * @param name - Plugin name, or omit for the entire manager.
  */
 function setEnabled<TPlugins extends readonly PluginRegistration[], TRaw>(
   getRuntime: () => Runtime<TPlugins, TRaw>,
+  notify: () => void,
   isEnabled: boolean,
   name?: string,
 ) {
@@ -184,12 +199,15 @@ function setEnabled<TPlugins extends readonly PluginRegistration[], TRaw>(
   if (name === undefined) {
     if (isEnabled) {
       runtime.setPaused(false)
+      notify()
     } else {
-      try {
-        runtime.cancel()
-      } finally {
-        getRuntime().setPaused(true)
-      }
+      runWithNotification(
+        () => runtime.cancel(),
+        () => {
+          getRuntime().setPaused(true)
+          notify()
+        },
+      )
     }
 
     return
@@ -207,6 +225,8 @@ function setEnabled<TPlugins extends readonly PluginRegistration[], TRaw>(
     } else {
       getRuntime().disabledPlugins.add(name)
     }
+
+    notify()
   }
 }
 

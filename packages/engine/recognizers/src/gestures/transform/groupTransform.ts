@@ -15,7 +15,11 @@ import {
 } from '../../constants.ts'
 import { measureTransform } from '../../shared/geometry.ts'
 import type { TrackedContact } from '../../shared/group.ts'
-import { resolveGroupOptions, trackGroup } from '../../shared/group.ts'
+import {
+  reserveGroupMotion,
+  resolveGroupOptions,
+  trackGroup,
+} from '../../shared/group.ts'
 
 /**
  * Minimum contact spread in input units for stable rotation and scale after overlap.
@@ -51,7 +55,9 @@ export function createMultiFingerTransform(
     defaults: ADVANCED_DEFAULTS.multiFingerTransform,
     options,
     resolveOptions: resolveGroupOptions,
-    setup: trackTransform,
+    setup(context) {
+      return reserveGroupMotion(trackTransform(context))
+    },
   })
 }
 

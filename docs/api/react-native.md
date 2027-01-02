@@ -63,10 +63,13 @@ Bind a preset and optional recognizers to a mounted React Native View.
   ```ts
   function useNativeGesture<
     const TPlugins extends readonly PluginRegistration[] = readonly [],
+    const TOnly extends NonNullable<GestureOptions['only']> = NonNullable<
+      GestureOptions['only']
+    >,
   >(
-    options?: GestureOptions<NativeTouchEvent, TPlugins>,
+    options?: GestureOptions<NativeTouchEvent, TPlugins, TOnly>,
   ): {
-    gesture: GestureBinding<NativeTouchEvent, TPlugins>['gesture']
+    gesture: GestureBinding<NativeTouchEvent, TPlugins, true, TOnly>['gesture']
     handlers: ReturnType<typeof createNativeTouchHandlers<NativeTouchEvent>>
   }
   ```
@@ -78,6 +81,8 @@ Bind a preset and optional recognizers to a mounted React Native View.
 - **Returns**
 
   Stable touch props and session controls, disposed on unmount.
+
+  Select built-ins with `only: ['pan', 'tap']`. Omit `only` for all nine or pass `[]` for just the appended plugins. Select `tap` for single and double taps. Array order does not change dispatch order. An equivalent set of names preserves active contacts and timers. Adding or removing a name rebuilds the manager. Use an inline array or `as const` for precise event and option types.
 
 - **Example**
 

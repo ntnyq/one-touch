@@ -262,3 +262,35 @@ it('retains the directive output when its input is cleared', () => {
   fixture.destroy()
   driver.destroy()
 })
+
+it('updates directive outputs and native policy when the preset changes', () => {
+  class Surface {
+    readonly names = signal<('tap' | 'pan')[]>(['tap'])
+    readonly tap = vi.fn<() => void>()
+  }
+
+  Component({
+    imports: [OneTouchDirective],
+    template: `<button [oneTouch]="{only: names(), touchAction: 'compute'}" (oneTouchTap)="tap()"></button>`,
+  })(Surface)
+  const fixture = TestBed.createComponent(Surface)
+  const host: unknown = fixture.nativeElement
+
+  fixture.detectChanges()
+  assert(host instanceof HTMLElement)
+  const button = host.querySelector('button')
+
+  assert(button)
+  const driver = createDOMDriver(button)
+
+  expect(button.style.touchAction).toBe('manipulation')
+  driver.tap()
+  fixture.componentInstance.names.set(['pan'])
+  fixture.detectChanges()
+  expect(button.style.touchAction).toBe('pinch-zoom')
+  driver.tap()
+  expect(fixture.componentInstance.tap).toHaveBeenCalledOnce()
+  fixture.destroy()
+  expect(button.style.touchAction).toBe('')
+  driver.destroy()
+})

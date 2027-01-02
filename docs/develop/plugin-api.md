@@ -24,7 +24,7 @@ gesture.destroy()
 
 The default preset registers `tap`, `longPress`, `pan`, `swipe`, `pinch`, `rotate`, `twoFingerPan`, `transform` and `multiTouch`. Set [gesture options](../guide/api.md) by plugin name. The tap plugin shares release history for `tap`, `singleTap` and `doubleTap`. With the default preset, use `createGesture({ doubleTap: { interval: 300 } })` to set the double-tap interval.
 
-`createDefaultPlugins(options)` returns a readonly tuple. Use `createGesture({ plugins: [edge] })` to append plugins in array order after the preset. Omitting plugins or passing an empty array keeps the nine preset plugins. Register [advanced gestures](../packages/recognizers.md) explicitly. Duplicate registrations and event collisions fail before setup. Pass the resulting manager to bindGesture or createTouchHandlers. Each subscription returns an idempotent unsubscribe function. Destroy the instance on unmount.
+`createDefaultPlugins(options)` returns a readonly tuple. Use `createGesture({ plugins: [edge] })` to append plugins in array order after the preset. Omitting `plugins` or passing an empty array keeps the selected preset. Register [advanced gestures](../packages/recognizers.md) explicitly. Duplicate registrations and event collisions fail before setup. Pass the resulting manager to bindGesture or createTouchHandlers. Each subscription returns an idempotent unsubscribe function. Destroy the instance on unmount.
 
 ## Local plugin types
 
@@ -408,7 +408,9 @@ Use `createMultiTap()` alone or register `[createLongPress(), createMultiTap()]`
 
 ## Plugin registration order
 
-`createGesture`, `createBasicGesture` and `createDefaultPlugins` check `options.plugins` after the nine built-ins. Use `createManager` for a fully explicit tuple. Required providers and any installed optional providers must precede their consumers. Pass an inline tuple or preserve it with `as const`. TypeScript checks event names and generated callbacks across the tuple, including any preset plugins. The manager checks dynamic arrays and object identity before setup.
+Default dispatch order is `tap`, `longPress`, `pan`, `swipe`, `pinch`, `rotate`, `twoFingerPan`, `transform`, `multiTouch`. Pass `only` to select a subset or `[]` to skip all built-ins. Additional `plugins` always follow in declaration order. Duplicate or unknown names, non-array values and settings for excluded recognizers throw. The `tap` recognizer emits `singleTap` and `doubleTap`. Select `tap` and use the top-level `doubleTap` option to configure pair matching.
+
+`createGesture`, `createBasicGesture` and `createDefaultPlugins` check `options.plugins` after the selected built-ins. Use `createManager` for a fully explicit tuple. Required providers and any installed optional providers must precede their consumers. Pass an inline tuple or preserve it with `as const`. TypeScript checks event names and generated callbacks across the tuple, including any preset plugins. The manager checks dynamic arrays and object identity before setup.
 
 Refer to preset providers by name. For example, `requires: ['pan']` enables `subscribe('panEnd', listener)`. Named dependencies on `tap` and `longPress` expose `hasPendingTap()` and `isPending()` through `getExtension`. A new factory call creates a different object.
 

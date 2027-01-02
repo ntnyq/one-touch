@@ -305,3 +305,106 @@ test('native scrolling cancels a button press without a late tap or hold', async
   await driver.tap(origin)
   await expect(button).toHaveAttribute('data-press', 'tap')
 })
+
+test('updates computed scrolling inside a nested container and restores priority', async ({
+  page,
+  createGestureDriver,
+}) => {
+  await page.goto('/examples/h5/')
+  await page.evaluate(
+    url => import(url),
+    `./@fs/${import.meta.dirname}/nativeBehavior.ts`,
+  )
+  const surface = page.locator('#native-surface')
+  const driver = await createGestureDriver(surface)
+  const scroll = () => surface.evaluate(el => el.parentElement?.scrollTop)
+  const drag = () =>
+    driver.drag({
+      from: {
+        x: 100,
+        y: 190,
+      },
+      to: {
+        x: 100,
+        y: 55,
+      },
+      duration: 250,
+    })
+
+  await surface.dispatchEvent('vertical')
+  await expect(surface).toHaveCSS('touch-action', 'pan-x pinch-zoom')
+  await drag()
+  expect(await scroll()).toBe(0)
+  await surface.dispatchEvent('horizontal')
+  await expect(surface).toHaveCSS('touch-action', 'pan-y pinch-zoom')
+  await drag()
+  await expect.poll(scroll).toBeGreaterThan(0)
+  expect(await page.evaluate(() => window.scrollY)).toBe(0)
+  await surface.dispatchEvent('detach')
+  await expect(surface).toHaveCSS('touch-action', 'pan-x')
+  expect(
+    await surface.evaluate(el => el.style.getPropertyPriority('touch-action')),
+  ).toBe('important')
+})
+
+for (const scene of ['preview', 'map', 'track']) {
+  test(`coordinates computed viewport zoom on ${scene}`, async ({
+    page,
+    createGestureDriver,
+  }) => {
+    await page.goto('/examples/h5/')
+    await page.evaluate(
+      url => import(url),
+      `./@fs/${import.meta.dirname}/nativeBehavior.ts`,
+    )
+    const surface = page.locator('#native-surface')
+
+    if (scene !== 'track') {
+      await surface.dispatchEvent(scene)
+    }
+
+    await expect(surface).toHaveCSS(
+      'touch-action',
+      scene === 'track' ? 'pan-y pinch-zoom' : 'none',
+    )
+    const driver = await createGestureDriver(surface)
+    const scale = () => page.evaluate(() => window.visualViewport?.scale ?? 1)
+    const before = await scale()
+
+    await driver.press([
+      {
+        id: 1,
+        x: 110,
+        y: 100,
+      },
+      {
+        id: 2,
+        x: 150,
+        y: 100,
+      },
+    ])
+
+    for (let i = 1; i <= 8; i++) {
+      await driver.move({
+        id: 1,
+        x: 110 - i * 10,
+        y: 100,
+      })
+      await driver.move({
+        id: 2,
+        x: 150 + i * 10,
+        y: 100,
+      })
+      await driver.advance(20)
+    }
+
+    await driver.release()
+
+    if (scene === 'track') {
+      await expect.poll(scale).toBeGreaterThan(before)
+    } else {
+      await expect(surface).toHaveAttribute('data-zoom', scene)
+      expect(await scale()).toBe(before)
+    }
+  })
+}

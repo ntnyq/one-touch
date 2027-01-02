@@ -177,3 +177,116 @@ it('rejects invalid literal registrations at public entry points', () => {
 
   expectTypeOf(invalid).toBeFunction()
 })
+
+it('composes the selected tuple in preset order and preserves custom providers', () => {
+  const plugins = createDefaultPlugins({
+    only: ['transform', 'pan', 'tap'],
+    plugins: [provider, observer],
+  })
+
+  expect(plugins.map(plugin => plugin.name)).toStrictEqual([
+    'tap',
+    'pan',
+    'transform',
+    'provider',
+    'observer',
+  ])
+  expect(plugins[3]).toBe(provider)
+  expect(plugins[4]).toBe(observer)
+  const gesture = createGesture({
+    only: ['pan'],
+    plugins: [provider, observer],
+    onSample: payload => expectTypeOf(payload.value).toEqualTypeOf<number>(),
+  })
+
+  expect(gesture.getDependencyGraph().nodes).toStrictEqual([
+    'pan',
+    'provider',
+    'observer',
+  ])
+  expect(gesture.extensions.observer.read()).toBe(42)
+  expect(gesture.extensions.observer.tap).toBeUndefined()
+  gesture.destroy()
+})
+
+it('allows an empty preset and appends explicitly configured plugins', () => {
+  expect(
+    createDefaultPlugins({
+      only: [],
+    }),
+  ).toStrictEqual([])
+  const gesture = createGesture({
+    only: [],
+    plugins: [provider],
+  })
+
+  expect(gesture.getDependencyGraph().nodes).toStrictEqual(['provider'])
+  expect(gesture.extensions.provider.read()).toBe(42)
+  gesture.destroy()
+})
+
+it.each([
+  [
+    {
+      only: 'tap',
+    },
+    'array',
+  ],
+  [
+    {
+      only: null,
+    },
+    'array',
+  ],
+  [
+    {
+      only: ['tap', 'tap'],
+    },
+    'Duplicate',
+  ],
+  [
+    {
+      only: ['unknown'],
+    },
+    'Unknown',
+  ],
+  [
+    {
+      only: ['doubleTap'],
+    },
+    'Unknown',
+  ],
+  [
+    {
+      only: ['tap'],
+      pan: {
+        threshold: 0,
+      },
+    },
+    'Unselected',
+  ],
+  [
+    {
+      only: ['pan'],
+      doubleTap: {
+        interval: 0,
+      },
+    },
+    'requires tap',
+  ],
+  [
+    {
+      only: ['tap'],
+      options: {
+        pan: {},
+      },
+    },
+    'preset shortcuts',
+  ],
+] as const)('rejects invalid runtime selection %j', (options, message) => {
+  for (const create of [createGesture, createDefaultPlugins]) {
+    expect(() => {
+      Reflect.apply(create, undefined, [options])
+    }).toThrow(message)
+  }
+})

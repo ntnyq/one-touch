@@ -102,6 +102,10 @@ function trackEdgeSwipe({
   onReset(contact.reset)
 
   return {
+    blockNative: {
+      panX: isHorizontalSwipe,
+      panY: !isHorizontalSwipe,
+    },
     onStart: readStroke,
     onMove: readStroke,
     onFrame(frame) {
@@ -252,6 +256,10 @@ function trackEdgePan<TRaw>({
   onReset(contact.reset)
 
   return {
+    blockNative: {
+      panX: edge.horizontal,
+      panY: !edge.horizontal,
+    },
     onStart() {
       active = false
       rejected = false
@@ -307,6 +315,7 @@ function createEdgePanPolicy(
   const sign = [EDGE.left, EDGE.top].some(side => side === edge) ? 1 : -1
 
   return {
+    horizontal,
     contains({ x, y }: MotionEvent['center']) {
       return containsEdgePoint(settings, x, y)
     },

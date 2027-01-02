@@ -2,6 +2,8 @@
 
 Reuse plugin definitions in the `plugins` option of [Vue](vue.md) or [React](react.md) `useGesture`. Each mount runs its own `setup`. Server rendering skips setup.
 
+Return `blockNative` from `setup` to reserve native actions for a plugin. For example, `blockNative: { panX: true }` reserves horizontal movement. Derive the flags from resolved options. Omitted flags add no restrictions.
+
 ## Exports
 
 Import these names from `@one-touch/plugin` or `one-touch/plugin`.

@@ -32,7 +32,7 @@ Options for a single browser interaction area.
 
 - **Members**
 
-  - `touchAction` Inline touch-action value. Omit to keep the element's CSS policy.
+  - `touchAction` Set `touchAction: 'compute'` to derive scrolling and zoom from enabled recognizers. Use `only: ['pan']` and `pan: { axis: 'x' }` to keep vertical scrolling and viewport pinch zoom. Omit `touchAction` to preserve existing CSS. Explicit CSS values take precedence.
   - `pointerTypes` Allowed pointer types at contact start. Touch Events use "touch". Omit to accept every device.
   - `buttons` Allowed mouse buttons as a bit mask from 0 to 31. Zero excludes mice.
   - `ignore` Skip matching descendants on the visible event path, including open shadow roots, or skip presses when the predicate returns true. Subsequent changes to ignored contacts do not affect other contacts.
@@ -96,7 +96,7 @@ Browser operations used by the binding, independent of global DOM declarations.
 
   - `style` Inline styles restored on cleanup.
   - `addEventListener` Register a listener on this interaction area.
-  - `ownerDocument` Hosting window for active pointer updates and cancellation on window blur.
+  - `ownerDocument` Owner document and window for pointer updates and cancellation on blur, pagehide or document hiding.
   - `removeEventListener` Remove the same listener on cleanup.
   - `setPointerCapture` Keep receiving events outside the element when supported.
   - `releasePointerCapture` Drop capture when the session ends or the binding is removed.

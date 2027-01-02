@@ -25,6 +25,8 @@ pnpm add @one-touch/dom @one-touch/recognizers
 
 ## Usage
 
+Set `touchAction: 'compute'` to derive scrolling and zoom from enabled recognizers. Use `only: ['pan']` and `pan: { axis: 'x' }` to keep vertical scrolling and viewport pinch zoom. Omit `touchAction` to preserve existing CSS. Explicit CSS values take precedence.
+
 Call `mount(element)` to display horizontal drag distance. The browser handles vertical scrolling. Call the returned function on unmount.
 
 ```ts
@@ -71,7 +73,9 @@ Set `pointerCancel: 'contact'` on `createGesture` or `createSession` to keep the
 
 `buttons` accepts a mouse button mask from 0 to 31. Primary is 1 (default), secondary 2, middle 4, back 8 and forward 16. Use 3 for either primary or secondary, or 0 to exclude mice. Use `preventContextMenu: true` for secondary-button drags to keep the browser menu from interrupting them. A move with no allowed button held cancels the session.
 
-Pressing a descendant preserves its native click and pointer capture. The binding tracks active pointers in the window capture phase even when a child stops propagation. Before an uncaptured pointer enters an iframe, the binding requests capture and cancels the session if capture fails. Window blur cancels active mouse, pen and touch sessions.
+The binding applies `pointerCancel` when a pen moves with `buttons: 0` after reporting a pressed button, or emits `pointerout` with `buttons: 0` and no `relatedTarget`. Crossing between elements or consistently reporting zero buttons on moves does not trigger this check. Without a hosting window, the binding listens for `pointerout` on the target itself.
+
+Pressing a descendant preserves its native click and pointer capture. The binding tracks active pointers in the window capture phase even when a child stops propagation. Before an uncaptured pointer enters an iframe, the binding requests capture and cancels the session if capture fails. The binding cancels active mouse, pen and touch sessions on window blur, on `pagehide` or when `visibilitychange` reports a hidden document. It remains bound when the page returns.
 
 Bindings on the same element share capture for each pointer until the last binding stops tracking it. Cleanup restores the original inline `touch-action` including `!important` and preserves external changes to the priority.
 

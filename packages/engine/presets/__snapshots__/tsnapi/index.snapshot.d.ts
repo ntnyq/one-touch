@@ -52,6 +52,10 @@ export declare function createCarouselPreset<const P extends readonly PluginRegi
   readonly shouldLockAxis: false;
   readonly threshold: 8;
 }, {
+  blockNative: {
+    panX: boolean;
+    panY: boolean;
+  };
   resumeAfterMultiTouch: boolean;
   maxPointers: number;
   velocityWindow: number;
@@ -91,6 +95,10 @@ export declare function createDrawerPreset<const P extends readonly PluginRegist
   readonly shouldLockAxis: false;
   readonly threshold: 8;
 }, {
+  blockNative: {
+    panX: boolean;
+    panY: boolean;
+  };
   resumeAfterMultiTouch: boolean;
   maxPointers: number;
   velocityWindow: number;
@@ -112,6 +120,10 @@ export declare function createImageCropPreset<const P extends readonly PluginReg
   readonly shouldLockAxis: false;
   readonly threshold: 8;
 }, {
+  blockNative: {
+    panX: boolean;
+    panY: boolean;
+  };
   resumeAfterMultiTouch: boolean;
   maxPointers: number;
   velocityWindow: number;
@@ -164,6 +176,10 @@ export declare function createSplitPanePreset<const P extends readonly PluginReg
   readonly shouldLockAxis: false;
   readonly threshold: 8;
 }, {
+  blockNative: {
+    panX: boolean;
+    panY: boolean;
+  };
   resumeAfterMultiTouch: boolean;
   maxPointers: number;
   velocityWindow: number;

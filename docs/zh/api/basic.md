@@ -14,16 +14,19 @@ pageClass: api-detail
 - **类型**
 
   ```ts
-  function createGesture<TRaw = unknown>(
-    options?: GestureOptions<TRaw>,
-  ): GestureManager<PresetPlugins, TRaw>
-
   function createGesture<
     TRaw = unknown,
     const TPlugins extends readonly PluginRegistration[] = readonly [],
+    const TOnly extends PresetSelection = PresetSelection,
   >(
-    options: GestureOptions<TRaw, TPlugins> & { plugins: TPlugins },
-  ): GestureManager<PresetPlugins<TPlugins>, TRaw>
+    options: GestureOptions<TRaw, TPlugins, TOnly> & { plugins: TPlugins },
+  ): GestureManager<PresetPlugins<TPlugins, TOnly>, TRaw>
+  function createGesture<
+    TRaw = unknown,
+    const TOnly extends PresetSelection = PresetSelection,
+  >(
+    options?: GestureOptions<TRaw, readonly [], TOnly>,
+  ): GestureManager<PresetPlugins<readonly [], TOnly>, TRaw>
   ```
 
 - **参数**
@@ -40,12 +43,15 @@ pageClass: api-detail
 
   根入口 `one-touch` 将 `one-touch/recognizers` 的 `createBasicGesture` 重命名为 `createGesture`。内置识别器先于追加的插件处理输入。只需跟踪触点时，可使用 [one-touch/core 的 createSession()](./core.md#create-session)。
 
+  通过 `only: ['pan', 'tap']` 选择内置识别器。省略 `only` 时安装全部九个，传入 `[]` 时仅安装追加的插件。选择 `tap` 即可监听单击和双击。名称顺序不影响派发顺序。
+
 - **示例**
 
   ```ts
   import { createGesture, INPUT_TYPE } from 'one-touch'
 
   const gesture = createGesture({
+    only: ['tap'],
     onTap: frame => console.log(frame.center),
   })
   const point = { id: 1, x: 24, y: 36 }
@@ -80,14 +86,16 @@ pageClass: api-detail
   function createBasicGesture<
     TRaw = unknown,
     const TPlugins extends readonly PluginRegistration[] = readonly [],
+    const TOnly extends PresetSelection = PresetSelection,
   >(
-    options: GestureOptions<TRaw, TPlugins> & {
-      plugins: TPlugins
-    },
-  ): GestureManager<PresetPlugins<TPlugins>, TRaw>
-  function createBasicGesture<TRaw = unknown>(
-    options?: GestureOptions<TRaw>,
-  ): GestureManager<PresetPlugins, TRaw>
+    options: GestureOptions<TRaw, TPlugins, TOnly> & { plugins: TPlugins },
+  ): GestureManager<PresetPlugins<TPlugins, TOnly>, TRaw>
+  function createBasicGesture<
+    TRaw = unknown,
+    const TOnly extends PresetSelection = PresetSelection,
+  >(
+    options?: GestureOptions<TRaw, readonly [], TOnly>,
+  ): GestureManager<PresetPlugins<readonly [], TOnly>, TRaw>
   ```
 
 - **参数**
@@ -97,6 +105,8 @@ pageClass: api-detail
 - **详细信息**
 
   附加插件按声明顺序安装在预设之后，根入口以 `createGesture` 导出此函数。
+
+  通过 `only: ['pan', 'tap']` 选择内置识别器。省略 `only` 时安装全部九个，传入 `[]` 时仅安装追加的插件。选择 `tap` 即可监听单击和双击。名称顺序不影响派发顺序。
 
 - **示例**
 
@@ -142,22 +152,34 @@ pageClass: api-detail
 - **类型**
 
   ```ts
-  type PresetOptions = Partial<BuiltinOptions> & {
-    tap?: BuiltinOptions['tap'] & { doubleTap?: never }
-  }
+  type PresetSelection = readonly (
+    | 'tap'
+    | 'longPress'
+    | 'pan'
+    | 'swipe'
+    | 'pinch'
+    | 'rotate'
+    | 'twoFingerPan'
+    | 'transform'
+    | 'multiTouch'
+  )[]
 
   function createDefaultPlugins<
-    const TPlugins extends readonly PluginRegistration[],
+    const TPlugins extends readonly PluginRegistration[] = readonly [],
+    const TOnly extends PresetSelection = PresetSelection,
   >(
-    options: PresetOptions & {
-      plugins: CheckedPlugins<TPlugins, ReturnType<typeof createBuiltinPlugins>>
+    options: PresetOptions<TOnly> & {
+      plugins: CheckedPlugins<
+        TPlugins,
+        PresetPlugins<readonly [], NoInfer<TOnly>>
+      >
     },
-  ): readonly [...ReturnType<typeof createBuiltinPlugins>, ...TPlugins]
-  function createDefaultPlugins(
-    options?: PresetOptions & {
-      plugins?: readonly []
-    },
-  ): ReturnType<typeof createBuiltinPlugins>
+  ): PresetPlugins<TPlugins, TOnly>
+  function createDefaultPlugins<
+    const TOnly extends PresetSelection = PresetSelection,
+  >(
+    options?: PresetOptions<TOnly> & { plugins?: readonly [] },
+  ): PresetPlugins<readonly [], TOnly>
   ```
 
 - **参数**
@@ -168,11 +190,13 @@ pageClass: api-detail
 
   内置识别器保持原有回调顺序，追加插件排在末尾。TypeScript 会检查追加插件与内置插件的事件名和回调名冲突。
 
+  默认派发顺序为 `tap`、`longPress`、`pan`、`swipe`、`pinch`、`rotate`、`twoFingerPan`、`transform`、`multiTouch`。通过 `only` 选择其中一部分，传入 `[]` 跳过全部内置识别器。`plugins` 始终按声明顺序追加。重复名称、未知名称、非数组值和未选中识别器的阈值配置会抛错。`singleTap` 和 `doubleTap` 是 `tap` 的事件。要配置双击，请选择 `tap` 并传入顶层 `doubleTap`。
+
 - **示例**
 
   ```ts
   import { createDefaultPlugins } from 'one-touch/recognizers'
-  const plugins = createDefaultPlugins({ pan: { threshold: 5 } })
+  const plugins = createDefaultPlugins({ only: ['pan'], pan: { threshold: 5 } })
   ```
 
 - **相关链接**
@@ -191,9 +215,10 @@ pageClass: api-detail
   type GestureOptions<
     TRaw = unknown,
     TPlugins extends readonly PluginRegistration[] = readonly [],
-  > = PresetOptions
+    TOnly extends PresetSelection = readonly [...PresetSelection],
+  > = PresetOptions<TOnly>
     & Omit<
-      ManagerOptions<PresetPlugins<TPlugins>, TRaw>,
+      ManagerOptions<PresetPlugins<TPlugins, NoInfer<TOnly>>, TRaw>,
       'plugins' | 'options'
     > & {
       options?: ManagerOptions<NoInfer<TPlugins>, TRaw>['options'] & {
@@ -204,7 +229,10 @@ pageClass: api-detail
           plugins?: TPlugins
         }
       : {
-          plugins: CheckedPlugins<TPlugins, PresetPlugins>
+          plugins: CheckedPlugins<
+            TPlugins,
+            PresetPlugins<readonly [], NoInfer<TOnly>>
+          >
         })
   ```
 
@@ -215,6 +243,8 @@ pageClass: api-detail
   插件元组参与推导事件回调、配置覆盖项和组合规则。事件与回调名检查包含预设插件。
 
   默认预设通过顶层字段配置内置手势。`options` 只配置追加的插件，例如 `{ plugins: [edge], pan: { threshold: 8 }, options: { edge: { width: 32 } } }`。
+
+  内联数组和 `as const` 元组按所选名称推导回调、订阅、组合规则、选项和扩展。动态数组只能按元素类型推导，运行时再校验实际名称。若手动指定原始事件类型，可用 `GestureOptions<MyEvent, readonly [], readonly ['tap']>` 同时指定选择范围。
 
 - **示例**
 

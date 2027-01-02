@@ -17,6 +17,8 @@
 
 内置识别器通过 `meta.tags` 标记手势类别。可配置的识别器声明 `defaults`，并在安装时通过 `resolveOptions` 校验参数。例如，在 `createManager({ plugins: [createPinch({ minScale: 0.5, maxScale: 3 })], options: { pinch: { threshold: 0.1 } } })` 中，缩放阈值为 0.1，缩放范围仍为 0.5 到 3。
 
+设置 `touchAction: 'compute'` 后，DOM 绑定按已启用的识别器推导滚动和缩放策略。横向拖动可用 `only: ['pan']` 和 `pan: { axis: 'x' }` 保留纵向滚动和页面双指缩放。省略 `touchAction` 保留现有 CSS，显式 CSS 值优先。
+
 ## 导出
 
 以下成员可从 `@one-touch/recognizers` 或 `one-touch/recognizers` 导入。
@@ -24,7 +26,7 @@
 - **函数** [`createBasicGesture`](../api/basic.md#create-basic-gesture)、[`createCircle`](../api/recognizers-path.md#create-circle)、[`createPathGesture`](../api/recognizers-path.md#create-path-gesture)、[`createDefaultPlugins`](../api/basic.md#create-default-plugins)、[`createDoubleTapPan`](../api/recognizers-press.md#create-double-tap-pan)、[`createEdgePan`](../api/recognizers-pan.md#create-edge-pan)、[`createFlick`](../api/recognizers-pan.md#create-flick)、[`createForcePress`](../api/recognizers-press.md#create-force-press)、[`createMultiFingerMultiTap`](../api/recognizers-multiple.md#create-multi-finger-multi-tap)、[`createPanHold`](../api/recognizers-pan.md#create-pan-hold)、[`createEdgeSwipe`](../api/recognizers-pan.md#create-edge-swipe)、[`createLongPress`](../api/recognizers-press.md#create-long-press)、[`createLongPressPan`](../api/recognizers-press.md#create-long-press-pan)、[`createLongPressZoom`](../api/recognizers-press.md#create-long-press-zoom)、[`createMultiFingerTransform`](../api/recognizers-multiple.md#create-multi-finger-transform)、[`createMultiFingerLongPress`](../api/recognizers-multiple.md#create-multi-finger-long-press)、[`createMultiFingerPan`](../api/recognizers-multiple.md#create-multi-finger-pan)、[`createMultiFingerSwipe`](../api/recognizers-multiple.md#create-multi-finger-swipe)、[`createMultiFingerTap`](../api/recognizers-multiple.md#create-multi-finger-tap)、[`createMultiTap`](../api/recognizers-press.md#create-multi-tap)、[`createMultiTouch`](../api/recognizers-multiple.md#create-multi-touch)、[`createPan`](../api/recognizers-pan.md#create-pan)、[`createPinch`](../api/recognizers-transform.md#create-pinch)、[`createPressRepeat`](../api/recognizers-press.md#create-press-repeat)、[`createRotate`](../api/recognizers-transform.md#create-rotate)、[`createSwipe`](../api/recognizers-pan.md#create-swipe)、[`createTap`](../api/recognizers-press.md#create-tap)、[`createTransform`](../api/recognizers-transform.md#create-transform)、[`createTwoFingerPan`](../api/recognizers-transform.md#create-two-finger-pan)、[`createTwoFingerTap`](../api/recognizers-transform.md#create-two-finger-tap)
 - **类型** [`GestureOptions`](../api/basic.md#gesture-options)、[`MotionEvent`](../api/motion-events.md#motion-event)、[`PinchEvent`](../api/motion-events.md#pinch-event)、[`RotateEvent`](../api/motion-events.md#rotate-event)、[`TwoFingerPanEvent`](../api/motion-events.md#two-finger-pan-event)、[`TransformEvent`](../api/motion-events.md#transform-event)
 
-`createDefaultPlugins(options?)` 返回只读元组，前 9 项为内置插件，后续项按 `options.plugins` 的顺序排列。`createBasicGesture(options?)` 安装这些插件，再追加 `options.plugins` 中的插件。返回的管理器支持 `subscribe()` 订阅和 `extensions` 扩展。
+`createDefaultPlugins(options?)` 返回只读元组，前面是选中的内置插件，后续项按 `options.plugins` 的顺序排列。`createBasicGesture(options?)` 安装这些插件，再追加 `options.plugins` 中的插件。返回的管理器支持 `subscribe()` 订阅和 `extensions` 扩展。
 
 默认手势使用顶层配置，按需注册的手势使用 `options`。例如，`createBasicGesture({ plugins: [createLongPressPan()], options: { longPressPan: { delay: 350 } }, pan: { threshold: 12 } })` 将长按拖动的启动延迟设为 350 毫秒，将普通拖动的阈值设为 12 个坐标单位。
 
@@ -291,4 +293,6 @@ const gesture = createManager({
 
 默认预设通过顶层字段配置内置手势。`options` 只配置追加的插件，例如 `{ plugins: [edge], pan: { threshold: 8 }, options: { edge: { width: 32 } } }`。
 
-`createGesture`、`createBasicGesture` 和 `createDefaultPlugins` 将 `options.plugins` 排在 9 个内置插件之后，按完整顺序校验。使用 `createManager` 可自行指定全部插件。必需依赖和已安装的可选依赖都须先于使用方注册。直接传入数组字面量，或用 `as const` 保留元组。TypeScript 会检查整个元组中的事件名与回调名冲突，包括预设内置插件。管理器在执行 `setup` 前校验动态数组和插件对象引用。
+默认派发顺序为 `tap`、`longPress`、`pan`、`swipe`、`pinch`、`rotate`、`twoFingerPan`、`transform`、`multiTouch`。通过 `only` 选择其中一部分，传入 `[]` 跳过全部内置识别器。`plugins` 始终按声明顺序追加。重复名称、未知名称、非数组值和未选中识别器的阈值配置会抛错。`singleTap` 和 `doubleTap` 是 `tap` 的事件。要配置双击，请选择 `tap` 并传入顶层 `doubleTap`。
+
+`createGesture`、`createBasicGesture` 和 `createDefaultPlugins` 将 `options.plugins` 排在选中的内置插件之后，按完整顺序校验。使用 `createManager` 可自行指定全部插件。必需依赖和已安装的可选依赖都须先于使用方注册。直接传入数组字面量，或用 `as const` 保留元组。TypeScript 会检查整个元组中的事件名与回调名冲突，包括预设内置插件。管理器在执行 `setup` 前校验动态数组和插件对象引用。

@@ -31,6 +31,8 @@ pnpm add @one-touch/manager @one-touch/recognizers
 
 ## 用法
 
+调用 `observeNativeBehavior(listener)` 立即读取已启用插件的限制。任一插件声明 `true` 即保留对应操作。启停插件、暂停或恢复管理器、成功替换配置后会重新汇总。调用返回的函数停止订阅，销毁管理器时自动清理。
+
 ```ts
 import { createManager, createRaceRule } from '@one-touch/manager'
 import { createLongPress, createPan } from '@one-touch/recognizers'

@@ -8,6 +8,41 @@ import type { BindGestureOptions, GestureTarget } from './types.ts'
 const TOUCH_ACTION = 'touch-action'
 
 /**
+ * Binding mode that delegates native action selection to installed plugins.
+ */
+const COMPUTE = 'compute'
+
+/**
+ * CSS keywords for native actions allowed by the combined policy.
+ */
+const ACTION = {
+  /**
+   * No restrictions.
+   */
+  auto: 'auto',
+  /**
+   * No native pan or zoom.
+   */
+  none: 'none',
+  /**
+   * Suppress double-tap zoom only.
+   */
+  manipulation: 'manipulation',
+  /**
+   * Browser-controlled horizontal scrolling.
+   */
+  x: 'pan-x',
+  /**
+   * Browser-controlled vertical scrolling.
+   */
+  y: 'pan-y',
+  /**
+   * Browser-controlled pinch zoom.
+   */
+  zoom: 'pinch-zoom',
+} as const
+
+/**
  * Guard native clicks after recognized pans and clear stale suppression on press.
  * @param target - Surface receiving browser clicks.
  * @param gesture - Manager with a registered pan recognizer.
@@ -137,7 +172,34 @@ function isAction(value: unknown): value is () => void {
 }
 
 /**
- * Explicit policies in binding order for each element.
+ * Structural manager contract keeps DOM bindings usable with core sessions.
+ */
+interface BlockedActions {
+  /**
+   * Horizontal scrolling.
+   */
+  panX?: boolean
+  /**
+   * Vertical scrolling.
+   */
+  panY?: boolean
+  /**
+   * Viewport pinch zoom.
+   */
+  pinchZoom?: boolean
+  /**
+   * Double-tap zoom.
+   */
+  doubleTapZoom?: boolean
+}
+
+/**
+ * An explicit declaration or the latest manager snapshot.
+ */
+type Owner = { value: string | BlockedActions }
+
+/**
+ * Policies in binding order for each element.
  */
 const policies = new WeakMap<
   GestureTarget,
@@ -146,57 +208,81 @@ const policies = new WeakMap<
     initialPriority: string
     written: string
     writtenPriority: string
-    owners: { value: string }[]
+    owners: Owner[]
   }
 >()
 
 /**
- * Preserve external edits and restore the newest surviving policy.
- * @param target - Element sharing the inline style.
- * @param value - Explicit touch-action policy.
- * @returns Cleanup for this binding only.
+ * Explicit bindings take precedence. Otherwise intersect permitted actions.
+ * @param owners - Live declarations in attachment order.
+ * @returns One valid CSS touch-action value.
  */
-export function applyPolicy(target: GestureTarget, value: string) {
+function computePolicy(owners: Owner[]) {
+  const explicit = owners.reduce<string | undefined>(
+    (last, { value }) => (typeof value === 'string' ? value : last),
+    undefined,
+  )
+
+  if (typeof explicit === 'string') {
+    return explicit
+  }
+
+  const allows = (action: keyof BlockedActions) =>
+    !owners.some(
+      ({ value }) => typeof value !== 'string' && value[action] === true,
+    )
+  const x = allows('panX')
+  const y = allows('panY')
+  const zoom = allows('pinchZoom')
+
+  const permitted = [x && ACTION.x, y && ACTION.y, zoom && ACTION.zoom]
+
+  if (permitted.every(Boolean)) {
+    return allows('doubleTapZoom') ? ACTION.auto : ACTION.manipulation
+  }
+
+  return permitted.filter(Boolean).join(' ') || ACTION.none
+}
+
+/**
+ * Check for the manager observer without requiring a manager dependency.
+ * @param gesture - Bound input receiver.
+ * @returns Whether the receiver publishes native restrictions.
+ */
+function canObserve(gesture: GestureInstance): gesture is GestureInstance & {
+  observeNativeBehavior(listener: (blocked: BlockedActions) => void): () => void
+} {
+  return (
+    'observeNativeBehavior' in gesture
+    && typeof gesture.observeNativeBehavior === 'function'
+  )
+}
+
+/**
+ * Share one inline style snapshot until an external edit takes ownership.
+ * @param target - Element receiving an additional policy.
+ * @returns Live owners and a writer that also restores the original declaration.
+ */
+function getPolicyState(target: GestureTarget) {
   const { style } = target
-  // Lightweight hosts may expose only the touchAction field.
   const declaration = hasStylePriority(style) ? style : undefined
   const priority = () => declaration?.getPropertyPriority(TOUCH_ACTION) ?? ''
-  let state = policies.get(target)
+  const previous = policies.get(target)
+  const state =
+    previous
+    && previous.written === style.touchAction
+    && previous.writtenPriority === priority()
+      ? previous
+      : {
+          initial: style.touchAction,
+          initialPriority: priority(),
+          writtenPriority: priority(),
+          written: style.touchAction,
+          owners: new Array<Owner>(),
+        }
 
-  if (
-    !state
-    || state.written !== style.touchAction
-    || state.writtenPriority !== priority()
-  ) {
-    state = {
-      initial: style.touchAction,
-      initialPriority: priority(),
-      writtenPriority: priority(),
-      written: style.touchAction,
-      owners: [],
-    }
-    policies.set(target, state)
-  }
-
-  const owner = {
-    value,
-  }
-
-  style.touchAction = value
-  state.owners.push(owner)
-  state.written = style.touchAction
-  state.writtenPriority = priority()
-
-  return () => {
+  function refresh() {
     if (policies.get(target) !== state) {
-      return
-    }
-
-    const index = state.owners.indexOf(owner)
-
-    state.owners.splice(index, 1)
-
-    if (index !== state.owners.length) {
       return
     }
 
@@ -209,18 +295,19 @@ export function applyPolicy(target: GestureTarget, value: string) {
       return
     }
 
-    const previous = state.owners.at(-1)
+    if (state.owners.length) {
+      const next = computePolicy(state.owners)
 
-    if (previous) {
-      style.touchAction = previous.value
-      state.written = style.touchAction
-      state.writtenPriority = priority()
+      if (next !== state.written || state.writtenPriority) {
+        style.touchAction = next
+        state.written = style.touchAction
+        state.writtenPriority = priority()
+      }
 
       return
     }
 
     policies.delete(target)
-
     const { initial, initialPriority } = state
 
     if (declaration) {
@@ -229,6 +316,61 @@ export function applyPolicy(target: GestureTarget, value: string) {
       style.touchAction = initial
     }
   }
+
+  policies.set(target, state)
+
+  return {
+    state,
+    refresh,
+  }
+}
+
+/**
+ * Preserve external edits and restore surviving policies on removal.
+ * @param target - Element sharing the inline style.
+ * @param gesture - Source of enabled plugin settings.
+ * @param value - CSS declaration or automatic computation mode.
+ * @returns Cleanup for this binding only.
+ */
+export function applyPolicy(
+  target: GestureTarget,
+  gesture: GestureInstance,
+  value: string,
+) {
+  if (value === COMPUTE && !canObserve(gesture)) {
+    throw new TypeError("touchAction: 'compute' requires a gesture manager")
+  }
+
+  const { state, refresh } = getPolicyState(target)
+  const owner: Owner = {
+    value,
+  }
+  let stop: (() => void) | undefined
+
+  function remove() {
+    stop?.()
+    state.owners.splice(state.owners.indexOf(owner), 1)
+    refresh()
+  }
+
+  state.owners.push(owner)
+
+  try {
+    if (value === COMPUTE && canObserve(gesture)) {
+      stop = gesture.observeNativeBehavior(blocked => {
+        owner.value = blocked
+        refresh()
+      })
+    } else {
+      refresh()
+    }
+  } catch (error) {
+    remove()
+
+    throw error
+  }
+
+  return remove
 }
 
 /**

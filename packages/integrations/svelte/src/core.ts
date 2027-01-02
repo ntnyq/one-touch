@@ -43,6 +43,7 @@ function mountGestureAction<T, TGesture>(
  * Bind the preset and optional plugins to a Svelte element.
  * @param node - Element supplied by the action.
  * @param options - Current recognizer settings and callbacks.
+ * @template TOnly - Names selected from the built-in preset.
  * @returns Gesture controls and action hooks for updates and unmount.
  * @example
  * ```typescript
@@ -53,14 +54,17 @@ function mountGestureAction<T, TGesture>(
 export function gesture<
   TRaw = unknown,
   const TPlugins extends readonly PluginRegistration[] = readonly [],
+  const TOnly extends NonNullable<UseGestureOptions['only']> = NonNullable<
+    UseGestureOptions['only']
+  >,
 >(
   node: GestureTarget,
-  options?: UseGestureOptions<TRaw, TPlugins>,
+  options?: UseGestureOptions<TRaw, TPlugins, TOnly>,
 ): {
   /**
    * Session controls, plugin subscriptions and current extensions.
    */
-  gesture: GestureBinding<TRaw, TPlugins>['gesture']
+  gesture: GestureBinding<TRaw, TPlugins, true, TOnly>['gesture']
   /**
    * Apply new options to the mounted element.
    * @param value - Current recognizer settings and callbacks.
@@ -71,7 +75,7 @@ export function gesture<
    * action.update({ onTap: console.log })
    * ```
    */
-  update(value?: UseGestureOptions<TRaw, TPlugins>): void
+  update(value?: UseGestureOptions<TRaw, TPlugins, TOnly>): void
   /**
    * Detach listeners and release the action’s current manager.
    * @example
@@ -85,7 +89,7 @@ export function gesture<
 } {
   const action = mountGestureAction(
     node,
-    createBinding<TRaw, TPlugins>(),
+    createBinding<TRaw, TPlugins, TOnly>(),
     options ?? {},
   )
 

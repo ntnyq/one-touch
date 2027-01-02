@@ -721,3 +721,107 @@ export function checkPresetTapVariable() {
   // @ts-expect-error The tuple factory follows the same preset contract.
   createDefaultPlugins(mixed)
 }
+
+export function checkSelectedPreset() {
+  const plugins = createDefaultPlugins({
+    only: ['pan', 'tap'],
+  })
+  const first: 'tap' = plugins[0].name
+  const second: 'pan' = plugins[1].name
+  const count: 2 = plugins.length
+  const selected = createGesture({
+    only: ['tap'],
+    doubleTap: {
+      interval: 200,
+    },
+    onDoubleTap: frame => frame.center.x.toFixed(),
+  })
+
+  selected.subscribe('singleTap', frame => frame.duration.toFixed())
+  selected.updateOptions({
+    tap: {
+      doubleTap: {
+        interval: 150,
+      },
+    },
+  })
+  // @ts-expect-error Pan events are not installed.
+  selected.subscribe('pan', () => {})
+  // @ts-expect-error Disabled recognizers have no extension.
+  const missing: unknown = selected.extensions.pan
+
+  selected.updateOptions({
+    // @ts-expect-error Disabled recognizers cannot be configured.
+    pan: {
+      threshold: 2,
+    },
+  })
+
+  createGesture({
+    only: ['tap'],
+    // @ts-expect-error Rules must name selected recognizers.
+    rules: [createRaceRule('tap', 'pan')],
+  })
+
+  createGesture({
+    only: ['tap'],
+    // @ts-expect-error Pan callbacks require pan.
+    onPan: () => {},
+  })
+
+  createGesture({
+    only: ['pan'],
+    // @ts-expect-error The tap factory owns doubleTap.
+    doubleTap: {
+      interval: 200,
+    },
+  })
+
+  createDefaultPlugins({
+    only: ['tap'],
+    // @ts-expect-error Thresholds must match the selection.
+    pan: {
+      threshold: 8,
+    },
+  })
+
+  createGesture({
+    // @ts-expect-error Duplicate literal selection.
+    only: ['tap', 'tap'],
+  })
+
+  createDefaultPlugins({
+    // @ts-expect-error An event is not a recognizer.
+    only: ['doubleTap'],
+  })
+  const observer = definePlugin({
+    name: 'selectedObserver',
+    requires: ['pan'],
+    events: [],
+    setup,
+  })
+
+  createDefaultPlugins({
+    only: ['tap'],
+    // @ts-expect-error The selected preset does not include pan.
+    plugins: [observer],
+  })
+
+  createGesture({
+    only: ['tap'],
+    // @ts-expect-error The selected preset does not include pan.
+    plugins: [observer],
+  })
+  createGesture({
+    only: ['pan'],
+    plugins: [observer],
+    onPan: e => e.movement.x.toFixed(),
+  })
+
+  return {
+    first,
+    second,
+    count,
+    missing,
+  }
+}

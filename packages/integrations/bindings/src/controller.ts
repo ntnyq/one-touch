@@ -15,6 +15,7 @@ import type {
   BindingPlugins,
   BindingSettings,
   PluginGestureOptions,
+  PresetSelection,
 } from './types.ts'
 
 /**
@@ -162,7 +163,12 @@ function createCallbackUpdater<TRaw>(
 export function createPluginBinding<
   const TPlugins extends readonly PluginRegistration[],
   TRaw = unknown,
->() {
+>(): BindingController<
+  TRaw,
+  PluginGestureOptions<TPlugins, TRaw>,
+  TPlugins,
+  false
+> {
   return createController<
     TRaw,
     PluginGestureOptions<TPlugins, TRaw>,
@@ -180,11 +186,12 @@ export interface BindingController<
   TOptions,
   TPlugins extends readonly PluginRegistration[],
   TPreset extends boolean,
+  TOnly extends PresetSelection = PresetSelection,
 > {
   /**
    * Stable gesture controls, mini program handlers and browser ref.
    */
-  binding: GestureBinding<TRaw, TPlugins, TPreset>
+  binding: GestureBinding<TRaw, TPlugins, TPreset, TOnly>
   /**
    * Install or refresh the manager after a component commit. Failed installation
    * leaves the last successful manager and its pending gestures intact.
@@ -352,10 +359,11 @@ export function createController<
   TOptions extends BindingSettings<TRaw>,
   TPlugins extends readonly PluginRegistration[],
   TPreset extends boolean,
+  TOnly extends PresetSelection = PresetSelection,
 >(
   resolvePlugins: (options: TOptions) => readonly PluginRegistration[],
   preset: TPreset,
-): BindingController<TRaw, TOptions, TPlugins, TPreset> {
+): BindingController<TRaw, TOptions, TPlugins, TPreset, TOnly> {
   const installations = createInstallations<TRaw, TOptions>(
     resolvePlugins,
     preset,
@@ -367,7 +375,10 @@ export function createController<
     installations.dispose()
   }
 
-  const controls = createControls<TRaw, BindingPlugins<TPlugins, TPreset>>(
+  const controls = createControls<
+    TRaw,
+    BindingPlugins<TPlugins, TPreset, TOnly>
+  >(
     installations.current,
     () => {
       isDestroyed = true

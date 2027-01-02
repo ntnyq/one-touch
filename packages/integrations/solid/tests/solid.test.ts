@@ -81,3 +81,26 @@ it('releases an optionless binding when its owner is disposed during a press', (
   expect(gesture.getPlugins()).toBeUndefined()
   driver.destroy()
 })
+
+it('recomputes the host policy when a signal changes the preset', () => {
+  const el = document.createElement('div')
+  const [names, setNames] = createSignal<('tap' | 'pan')[]>(['pan'])
+
+  el.style.touchAction = 'pan-x'
+  const dispose = createRoot(stop => {
+    createGesture(() => ({
+      only: names(),
+      touchAction: 'compute',
+    })).ref(el)
+
+    return stop
+  })
+
+  expect(el.style.touchAction).toBe('pinch-zoom')
+  setNames(['tap'])
+  expect(el.style.touchAction).toBe('manipulation')
+  setNames([])
+  expect(el.style.touchAction).toBe('auto')
+  dispose()
+  expect(el.style.touchAction).toBe('pan-x')
+})

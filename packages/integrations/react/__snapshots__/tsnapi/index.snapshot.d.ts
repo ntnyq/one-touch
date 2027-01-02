@@ -3,7 +3,7 @@
  */
 // @ts-nocheck
 // #region Functions
-export declare function useGesture<TRaw = unknown, const TPlugins extends readonly PluginRegistration[] = readonly []>(options: UseGestureOptions$1<TRaw, TPlugins>): GestureBinding$1<TRaw, TPlugins>;
+export declare function useGesture<TRaw = unknown, const TPlugins extends readonly PluginRegistration[] = readonly [], const TOnly extends NonNullable<UseGestureOptions$1['only']> = NonNullable<UseGestureOptions$1['only']>>(options: UseGestureOptions$1<TRaw, TPlugins, TOnly>): GestureBinding$1<TRaw, TPlugins, true, TOnly>;
 export declare function useGesture<TRaw = unknown>(): GestureBinding$1<TRaw>;
 export declare function usePluginGesture<const TPlugins extends readonly PluginRegistration[], TRaw = unknown>(options: PluginGestureOptions$1<TPlugins, TRaw>): GestureBinding$1<TRaw, TPlugins, false>;
 // #endregion

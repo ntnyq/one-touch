@@ -2,7 +2,7 @@
 /// <reference lib="dom" />
 import { createTestClock } from '@one-touch/test-utils'
 import { createGesture } from 'one-touch'
-import { createLongPressZoom } from 'one-touch/recognizers'
+import { createLongPressPan, createLongPressZoom } from 'one-touch/recognizers'
 import { createElement, StrictMode } from 'react'
 import { flushSync } from 'react-dom'
 import { createRoot } from 'react-dom/client'
@@ -227,4 +227,117 @@ it('drops a stale release after an optionless native hook unmounts', () => {
   ).toBeUndefined()
   expect(binding?.gesture.getState()).toBeUndefined()
   expect(binding?.gesture.getPlugins()).toBeUndefined()
+})
+
+it('resumes a pan from the surviving native touch after a scoped cancellation', () => {
+  const phases: string[] = []
+  const gesture = createGesture({
+    pointerCancel: 'contact',
+    pan: {
+      resumeAfterMultiTouch: true,
+    },
+    onInput: frame => phases.push(frame.type),
+    onPan: event => phases.push(String(event.movement.x)),
+    onPanEnd: () => phases.push('panEnd'),
+    onTap: () => phases.push('tap'),
+  })
+  const handlers = createNativeTouchHandlers(gesture)
+  const second = {
+    ...touch,
+    identifier: '1',
+    pageX: 40,
+  }
+  const belowThreshold = {
+    ...second,
+    pageX: 44,
+  }
+  const moved = {
+    ...second,
+    pageX: 60,
+  }
+
+  handlers.onTouchStart(createNativeTouchEvent(0))
+  handlers.onTouchStart(createNativeTouchEvent(10, [touch, second], [second]))
+  handlers.onTouchCancel(createNativeTouchEvent(20, [second], [touch]))
+  expect(gesture.getState()?.points.map(point => point.id)).toStrictEqual([1])
+  handlers.onTouchMove(
+    createNativeTouchEvent(25, [belowThreshold], [belowThreshold]),
+  )
+  handlers.onTouchMove(createNativeTouchEvent(30, [moved], [moved]))
+  handlers.onTouchEnd(createNativeTouchEvent(40, [], [moved]))
+  expect(phases).toStrictEqual([
+    'start',
+    'start',
+    'cancel',
+    'move',
+    '20',
+    'move',
+    'panEnd',
+    'end',
+  ])
+  expect(gesture.getState()).toBeUndefined()
+  gesture.destroy()
+})
+
+it('installs only the requested native preset recognizers', () => {
+  const root = createRoot(document.createElement('div'))
+  const tap = vi.fn<() => void>()
+  let handlers: ReturnType<typeof useNativeGesture>['handlers'] | undefined
+
+  function Surface() {
+    const binding = useNativeGesture({
+      only: ['tap'],
+      onTap: tap,
+    })
+
+    handlers = binding.handlers
+
+    return null
+  }
+
+  flushSync(() => root.render(createElement(Surface)))
+  const moved = {
+    ...touch,
+    pageX: touch.pageX + 9,
+  }
+
+  handlers?.onTouchStart(createNativeTouchEvent(0))
+  handlers?.onTouchMove(createNativeTouchEvent(10, [moved], [moved]))
+  handlers?.onTouchEnd(createNativeTouchEvent(20, [], [moved]))
+  expect(tap).toHaveBeenCalledOnce()
+  root.unmount()
+})
+
+it('separates release, interruption and early scroll takeover during a hold', () => {
+  const clock = createTestClock()
+  const events: string[] = []
+  const gesture = createGesture({
+    clock,
+    only: ['tap'],
+    plugins: [createLongPressPan()],
+    onTap: () => events.push('tap'),
+    onLongPressPanStart: () => events.push('start'),
+    onLongPressPanEnd: () => events.push('end'),
+    onLongPressPanCancel: () => events.push('cancel'),
+  })
+  const handlers = createNativeTouchHandlers(gesture)
+
+  handlers.onTouchStart(createNativeTouchEvent(0))
+  clock.advance(499)
+  handlers.onTouchCancel(createNativeTouchEvent(499, []))
+  clock.advance(1)
+  expect(events).toStrictEqual([])
+  handlers.onTouchStart(createNativeTouchEvent(500))
+  clock.advance(500)
+  handlers.onTouchEnd(createNativeTouchEvent(1000, []))
+  expect(events).toStrictEqual(['start', 'end'])
+  handlers.onTouchStart(createNativeTouchEvent(1100))
+  clock.advance(500)
+  gesture.cancel()
+  handlers.onTouchCancel(createNativeTouchEvent(1600, []))
+  handlers.onTouchStart(createNativeTouchEvent(1700))
+  handlers.onTouchEnd(createNativeTouchEvent(1720, []))
+  expect(events).toStrictEqual(['start', 'end', 'start', 'cancel', 'tap'])
+  gesture.destroy()
+  expect(clock.getPendingCount()).toBe(0)
 })

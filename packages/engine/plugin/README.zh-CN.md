@@ -27,6 +27,8 @@ pnpm add @one-touch/plugin @one-touch/manager
 
 ## 插件局部类型
 
+在 `setup` 返回的钩子中用 `blockNative` 声明插件需要接管的原生行为。例如 `blockNative: { panX: true }` 将横向拖动留给插件。可根据解析后的配置生成声明。省略的字段不限制浏览器行为。
+
 使用 `definePlugin` 时，可通过事件对象声明插件局部类型。每个 `event<T>()` 声明一个事件的载荷类型，TypeScript 据此检查 `emit`、回调参数、`subscribe` 和 `once`。事件标记仅用于类型推导，运行时不校验载荷。
 
 ```ts

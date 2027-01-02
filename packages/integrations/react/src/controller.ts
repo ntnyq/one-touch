@@ -1,5 +1,9 @@
 import { createPluginBinding } from '@one-touch/bindings'
-import type { GestureBinding, PluginGestureOptions } from '@one-touch/bindings'
+import type {
+  GestureBinding,
+  PluginGestureOptions,
+  UseGestureOptions,
+} from '@one-touch/bindings'
 import type { PluginRegistration } from '@one-touch/manager'
 import { useEffect, useLayoutEffect, useState } from 'react'
 
@@ -42,9 +46,10 @@ export function useController<
   T,
   TPlugins extends readonly PluginRegistration[],
   TPreset extends boolean,
+  TOnly extends NonNullable<UseGestureOptions['only']>,
 >(
   create: () => {
-    binding: GestureBinding<TRaw, TPlugins, TPreset>
+    binding: GestureBinding<TRaw, TPlugins, TPreset, TOnly>
     update: (options: T) => void
     dispose: () => void
   },

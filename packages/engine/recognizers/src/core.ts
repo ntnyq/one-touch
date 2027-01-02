@@ -14,113 +14,202 @@ import { createTap } from './gestures/press/tap.ts'
 import { createPinch } from './gestures/transform/pinch.ts'
 import { createRotate } from './gestures/transform/rotate.ts'
 import { createTransform } from './gestures/transform/transform.ts'
-import type { GestureOptions, PresetOptions, PresetPlugins } from './types.ts'
+import type {
+  GestureOptions,
+  PresetOptions,
+  PresetPlugins,
+  PresetSelection,
+  PresetSettings,
+} from './types.ts'
 
 /**
- * Construct fresh recognizers for each installation.
- * @param options - Preset thresholds.
- * @returns Built-in registrations in dispatch order.
+ * Factory order controls dispatch and competition, regardless of selection order.
+ * Delay construction until after validating the requested names.
  */
-function createBuiltinPlugins(options: PresetOptions) {
+const BUILTIN_FACTORIES = [
+  [
+    'tap',
+    (options: PresetSettings) =>
+      createTap({
+        ...options.tap,
+        ...(options.doubleTap !== undefined && {
+          doubleTap: options.doubleTap,
+        }),
+      }),
+  ],
+  [
+    'longPress',
+    (options: PresetSettings) => createLongPress(options.longPress),
+  ],
+  ['pan', (options: PresetSettings) => createPan(options.pan)],
+  ['swipe', (options: PresetSettings) => createSwipe(options.swipe)],
+  ['pinch', (options: PresetSettings) => createPinch(options.pinch)],
+  ['rotate', (options: PresetSettings) => createRotate(options.rotate)],
+  [
+    'twoFingerPan',
+    (options: PresetSettings) => createTwoFingerPan(options.twoFingerPan),
+  ],
+  [
+    'transform',
+    (options: PresetSettings) => createTransform(options.transform),
+  ],
+  ['multiTouch', createMultiTouch],
+] as const
+
+/**
+ * Ordered name and constructor pairs shared by runtime and type selection.
+ */
+export type BuiltinFactories = typeof BUILTIN_FACTORIES
+
+/**
+ * Validate the entire selection before running factories, including JavaScript input.
+ * @param only - Requested recognizers, or undefined for the complete preset.
+ * @returns Membership lookup independent of the caller's ordering.
+ */
+function selectRecognizers(only: unknown) {
+  if (only === undefined) {
+    return undefined
+  }
+
+  if (!Array.isArray(only)) {
+    throw new TypeError('Expected only to be an array of recognizer names')
+  }
+
+  const selected = new Set<string>()
+
+  const names: readonly unknown[] = only
+
+  for (const name of names) {
+    if (
+      typeof name !== 'string'
+      || !BUILTIN_FACTORIES.some(([key]) => key === name)
+    ) {
+      throw new Error(`Unknown preset recognizer: ${String(name)}`)
+    }
+
+    if (selected.has(name)) {
+      throw new Error(`Duplicate preset recognizer: ${name}`)
+    }
+
+    selected.add(name)
+  }
+
+  return selected
+}
+
+/**
+ * Validate the top-level doubleTap shortcut before constructing tap.
+ * @param options - Preset settings supplied by the caller.
+ * @param selected - Selected recognizers, or undefined for all.
+ */
+function validateTapSettings(
+  options: PresetSettings,
+  selected: ReadonlySet<string> | undefined,
+) {
   if (options.tap && Object.hasOwn(options.tap, 'doubleTap')) {
     throw new Error('Use the top-level doubleTap preset shortcut')
   }
 
-  return [
-    createTap({
-      ...options.tap,
-      ...(options.doubleTap !== undefined && {
-        doubleTap: options.doubleTap,
-      }),
-    }),
-    createLongPress(options.longPress),
-    createPan(options.pan),
-    createSwipe(options.swipe),
-    createPinch(options.pinch),
-    createRotate(options.rotate),
-    createTwoFingerPan(options.twoFingerPan),
-    createTransform(options.transform),
-    createMultiTouch(),
-  ] as const
+  if (selected && !selected.has('tap') && options.doubleTap !== undefined) {
+    throw new Error('doubleTap requires tap in only')
+  }
 }
 
 /**
- * Configure the built-in preset in legacy callback order.
- * @param options - Thresholds and ordered plugins appended after the built-ins.
- * @returns A reusable plugin tuple.
+ * Configure selected recognizers in preset order, followed by additional plugins.
+ * @template TPlugins - Appended registrations checked against the selected providers.
+ * @template TOnly - Built-in names inferred from the only array.
+ * @param options - Selection, thresholds and optional additional registrations.
+ * @returns Fresh built-ins followed by the original additional plugins.
  * @example
  * ```typescript
  * import { createDefaultPlugins } from 'one-touch/recognizers'
- * const plugins = createDefaultPlugins({ pan: { threshold: 5 } })
+ * const plugins = createDefaultPlugins({ only: ['pan', 'tap'], pan: { threshold: 5 } })
  * ```
  */
 export function createDefaultPlugins<
-  const TPlugins extends readonly PluginRegistration[],
+  const TPlugins extends readonly PluginRegistration[] = readonly [],
+  const TOnly extends PresetSelection = PresetSelection,
 >(
-  options: PresetOptions & {
+  options: PresetOptions<TOnly> & {
     /**
-     * Additional registrations checked against the built-in recognizers.
+     * Additional registrations installed after the selected recognizers.
      */
-    plugins: CheckedPlugins<TPlugins, ReturnType<typeof createBuiltinPlugins>>
+    plugins: CheckedPlugins<
+      TPlugins,
+      PresetPlugins<readonly [], NoInfer<TOnly>>
+    >
   },
-): readonly [...ReturnType<typeof createBuiltinPlugins>, ...TPlugins]
+): PresetPlugins<TPlugins, TOnly>
 /**
- * Create just the built-in tuple when no plugins are supplied.
- * @param options - Built-in thresholds.
+ * Create the selected tuple without additional plugins.
+ * @template TOnly - Names of built-ins to install.
+ * @param options - Optional selection and thresholds.
  * @returns Fresh recognizers in dispatch order.
  * @example
  * ```typescript
  * import { createDefaultPlugins } from 'one-touch/recognizers'
- * const defaults = createDefaultPlugins()
+ * const taps = createDefaultPlugins({ only: ['tap'] })
  * ```
  */
-export function createDefaultPlugins(
-  options?: PresetOptions & {
+export function createDefaultPlugins<
+  const TOnly extends PresetSelection = PresetSelection,
+>(
+  options?: PresetOptions<TOnly> & {
     /**
-     * An explicitly empty tuple preserves the default registration type.
+     * Empty registrations preserve the selected tuple.
      */
     plugins?: readonly []
   },
-): ReturnType<typeof createBuiltinPlugins>
+): PresetPlugins<readonly [], TOnly>
 /**
- * Keep custom plugin identities intact when composing the registration list.
- * @param options - Thresholds and optional registrations in dispatch order.
- * @returns Built-in recognizers followed by the supplied plugins.
+ * Assemble the validated preset without cloning user registrations.
+ * @param options - Preset shortcuts and optional manager settings.
+ * @returns Registrations in dispatch order.
  * @example
  * ```typescript
- * import { createDefaultPlugins, createMultiTap } from 'one-touch/recognizers'
- * const plugins = createDefaultPlugins({ plugins: [createMultiTap()] })
+ * import { createDefaultPlugins } from 'one-touch/recognizers'
+ * const plugins = createDefaultPlugins()
  * ```
  */
 export function createDefaultPlugins(
   options: PresetOptions & {
     /**
-     * Registrations appended without sorting or cloning.
+     * Additional registrations in caller order.
      */
     plugins?: readonly PluginRegistration[]
     /**
-     * Additional settings supplied by a preset manager or framework binding.
+     * Overrides reserved for appended plugins.
      */
     options?: object
   } = {},
-) {
-  const builtins = createBuiltinPlugins(options)
-  const settings = options.options
+): readonly PluginRegistration[] {
+  const selected = selectRecognizers(options.only)
 
-  if (
-    settings
-    && builtins.some(plugin => Object.hasOwn(settings, plugin.name))
-  ) {
-    throw new Error('Configure built-in recognizers through preset shortcuts')
+  validateTapSettings(options, selected)
+
+  const plugins: PluginRegistration[] = []
+
+  for (const [name, create] of BUILTIN_FACTORIES) {
+    if (options.options && Object.hasOwn(options.options, name)) {
+      throw new Error('Configure built-in recognizers through preset shortcuts')
+    }
+
+    if (!selected || selected.has(name)) {
+      plugins.push(create(options))
+    } else if (Reflect.get(options, name) !== undefined) {
+      throw new Error(`Unselected preset recognizer: ${name}`)
+    }
   }
 
-  return [...builtins, ...(options.plugins ?? [])] as const
+  return [...plugins, ...(options.plugins ?? [])]
 }
 
 /**
  * Append user plugins to the built-in preset in declaration order.
  * @template TRaw - Native event type supplied by the adapter.
  * @template TPlugins - Additional plugin tuple inferred from plugins.
+ * @template TOnly - Built-in names inferred from only.
  * @param options - Built-in thresholds, additional plugins and typed callbacks.
  * @returns A manager exposing events and extensions from the complete tuple.
  * @example
@@ -139,27 +228,32 @@ export function createDefaultPlugins(
 export function createBasicGesture<
   TRaw = unknown,
   const TPlugins extends readonly PluginRegistration[] = readonly [],
+  const TOnly extends PresetSelection = PresetSelection,
 >(
-  options: GestureOptions<TRaw, TPlugins> & {
+  options: GestureOptions<TRaw, TPlugins, TOnly> & {
     /**
      * Additional registrations appended after the built-in recognizers.
      */
     plugins: TPlugins
   },
-): GestureManager<PresetPlugins<TPlugins>, TRaw>
+): GestureManager<PresetPlugins<TPlugins, TOnly>, TRaw>
 /**
- * Create the default preset without additional registrations.
+ * Create the selected preset without additional registrations.
+ * @template TOnly - Built-in names inferred from only.
  * @param options - Built-in thresholds and callbacks.
- * @returns A manager with the built-in events.
+ * @returns A manager exposing events from the selected recognizers.
  * @example
  * ```typescript
  * import { createGesture } from 'one-touch'
  * const gesture = createGesture({ onTap: frame => console.log(frame.center) })
  * ```
  */
-export function createBasicGesture<TRaw = unknown>(
-  options?: GestureOptions<TRaw>,
-): GestureManager<PresetPlugins, TRaw>
+export function createBasicGesture<
+  TRaw = unknown,
+  const TOnly extends PresetSelection = PresetSelection,
+>(
+  options?: GestureOptions<TRaw, readonly [], TOnly>,
+): GestureManager<PresetPlugins<readonly [], TOnly>, TRaw>
 /**
  * Install the preset before any additional plugins so dispatch follows registration order.
  * @param options - Recognizer settings, callbacks and optional extra plugins.

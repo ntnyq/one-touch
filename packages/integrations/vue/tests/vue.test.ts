@@ -903,3 +903,23 @@ it('removes directive callbacks and restores touch action when the value becomes
   expect(onTap).toHaveBeenCalledOnce()
   app.unmount()
 })
+
+it('tracks in-place changes to a reactive preset selection', async () => {
+  const scope = effectScope()
+  const only = reactive<Array<'tap' | 'pan'>>(['tap'])
+  const binding = scope.run(() =>
+    useGesture({
+      only,
+    }),
+  )
+
+  expect(binding?.gesture.getDependencyGraph()?.nodes).toStrictEqual(['tap'])
+  only.unshift('pan')
+  await nextTick()
+  expect(binding?.gesture.getDependencyGraph()?.nodes).toStrictEqual([
+    'tap',
+    'pan',
+  ])
+  scope.stop()
+  expect(binding?.gesture.getPlugins()).toBeUndefined()
+})

@@ -23,6 +23,16 @@ const BUILTIN_KEYS = new Set<string>([
 ] satisfies (keyof BuiltinOptions)[])
 
 /**
+ * Omission selects every factory, including multiTouch without a settings shortcut.
+ */
+const DEFAULT_SELECTION = [
+  ...Array.from(BUILTIN_KEYS).filter(key => key !== 'doubleTap'),
+  'multiTouch',
+]
+
+DEFAULT_SELECTION.sort()
+
+/**
  * Sort only fresh key arrays. Keep plugin and composition sequences intact
  * and support hosts without Array.prototype.toSorted.
  * @param source - Settings object owned by the caller.
@@ -127,6 +137,33 @@ function getPluginSettings<TRaw>(source: BindingSettings<TRaw>) {
 }
 
 /**
+ * Compare selected names by membership, including in-place reactive edits.
+ * @param only - Current built-in selection, or undefined for the complete preset.
+ * @returns The size and sorted names, treating omission as the complete preset.
+ */
+function snapshotSelection(only: unknown): readonly unknown[] {
+  if (only === undefined) {
+    return [DEFAULT_SELECTION.length, ...DEFAULT_SELECTION]
+  }
+
+  if (!Array.isArray(only)) {
+    throw new TypeError('Expected only to be an array of recognizer names')
+  }
+
+  const values: readonly unknown[] = only
+
+  if (!values.every(name => typeof name === 'string')) {
+    throw new TypeError('Expected recognizer names to be strings')
+  }
+
+  const names = values.slice()
+
+  names.sort()
+
+  return [names.length, ...names]
+}
+
+/**
  * Capture thresholds and rules independently of callback identities.
  * @param options - Current component props.
  * @param preset - Include shortcuts only for bindings using the default preset.
@@ -144,6 +181,7 @@ export function collectSettings<TRaw>(
     clock,
     !!trace,
     lifecycleNow,
+    ...snapshotSelection(preset ? options.only : undefined),
     ...(plugins ?? []),
   ]
 

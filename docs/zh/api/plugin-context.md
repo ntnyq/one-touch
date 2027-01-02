@@ -97,6 +97,12 @@ pageClass: api-detail
 
   ```ts
   interface PluginHooks<TRaw> {
+    readonly blockNative?: {
+      readonly panX?: boolean
+      readonly panY?: boolean
+      readonly pinchZoom?: boolean
+      readonly doubleTapZoom?: boolean
+    }
     onFrame?: (frame: GestureFrame<TRaw>) => void
     onStart?: (frame: GestureFrame<TRaw>) => void
     onMove?: (frame: GestureFrame<TRaw>) => void
@@ -114,6 +120,7 @@ pageClass: api-detail
 
 - **成员**
 
+  - `blockNative` 按需将横向滚动、纵向滚动、双指缩放或双击缩放留给插件。 在 `setup` 返回的钩子中用 `blockNative` 声明插件需要接管的原生行为。例如 `blockNative: { panX: true }` 将横向拖动留给插件。可根据解析后的配置生成声明。省略的字段不限制浏览器行为。
   - `onFrame` 处理输入帧。
   - `onStart` 处理会话首帧。
   - `onMove` 处理移动。

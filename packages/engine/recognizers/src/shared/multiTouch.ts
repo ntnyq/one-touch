@@ -1,7 +1,7 @@
 import { INPUT_TYPE } from '@one-touch/core'
 import type { GestureFrame } from '@one-touch/core'
 import { POINTER_COUNT } from '@one-touch/plugin'
-import { PHASE_INDEX } from '../constants.ts'
+import { BLOCK_MULTI_TOUCH, PHASE_INDEX } from '../constants.ts'
 import type { PhaseIndex, TransformEvent } from '../types.ts'
 import { hasSameContacts, measureTransform } from './geometry.ts'
 
@@ -89,6 +89,7 @@ export function createPairHooks<TRaw>(
   })
 
   return {
+    blockNative: BLOCK_MULTI_TOUCH,
     onFrame(frame: GestureFrame<TRaw>) {
       const sample = pair.read(frame)
 

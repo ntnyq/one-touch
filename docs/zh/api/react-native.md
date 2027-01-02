@@ -63,10 +63,13 @@ pageClass: api-detail
   ```ts
   function useNativeGesture<
     const TPlugins extends readonly PluginRegistration[] = readonly [],
+    const TOnly extends NonNullable<GestureOptions['only']> = NonNullable<
+      GestureOptions['only']
+    >,
   >(
-    options?: GestureOptions<NativeTouchEvent, TPlugins>,
+    options?: GestureOptions<NativeTouchEvent, TPlugins, TOnly>,
   ): {
-    gesture: GestureBinding<NativeTouchEvent, TPlugins>['gesture']
+    gesture: GestureBinding<NativeTouchEvent, TPlugins, true, TOnly>['gesture']
     handlers: ReturnType<typeof createNativeTouchHandlers<NativeTouchEvent>>
   }
   ```
@@ -78,6 +81,8 @@ pageClass: api-detail
 - **返回值**
 
   返回稳定的触摸属性和会话控制接口，卸载时自动释放。
+
+  通过 `only: ['pan', 'tap']` 选择内置识别器。省略 `only` 时安装全部九个，传入 `[]` 时仅安装追加的插件。选择 `tap` 即可监听单击和双击。名称顺序不影响派发顺序。 替换为相同名称集合会保留活动会话和定时器。增删名称会重建管理器。使用内联数组或 `as const` 保留事件和配置的类型推导。
 
 - **示例**
 

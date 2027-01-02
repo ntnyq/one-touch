@@ -6,6 +6,7 @@ import { useController } from './controller.ts'
 /**
  * Own one gesture session for the lifetime of a React component.
  * @param options - Thresholds, callbacks, plugins and optional touch-action.
+ * @template TOnly - Names selected from the built-in preset.
  * @returns A browser ref, component handlers and session controls.
  * @example
  * ```typescript
@@ -18,10 +19,16 @@ import { useController } from './controller.ts'
 export function useGesture<
   TRaw = unknown,
   const TPlugins extends readonly PluginRegistration[] = readonly [],
->(options: UseGestureOptions<TRaw, TPlugins>): GestureBinding<TRaw, TPlugins>
+  const TOnly extends NonNullable<UseGestureOptions['only']> = NonNullable<
+    UseGestureOptions['only']
+  >,
+>(
+  options: UseGestureOptions<TRaw, TPlugins, TOnly>,
+): GestureBinding<TRaw, TPlugins, true, TOnly>
 /**
  * Create a session with the default recognizers and no initial callbacks.
  * @template TRaw - Native event retained on input frames.
+ * @template TOnly - Names selected from the built-in preset.
  * @returns Session controls, component handlers and a browser callback ref.
  * @example
  * ```typescript
@@ -48,6 +55,7 @@ export function useGesture<TRaw = unknown>(): GestureBinding<TRaw>
 export function useGesture<
   TRaw,
   TPlugins extends readonly PluginRegistration[],
->(options?: UseGestureOptions<TRaw, TPlugins>) {
-  return useController(createBinding<TRaw, TPlugins>, options ?? {})
+  TOnly extends NonNullable<UseGestureOptions['only']>,
+>(options?: UseGestureOptions<TRaw, TPlugins, TOnly>) {
+  return useController(createBinding<TRaw, TPlugins, TOnly>, options ?? {})
 }

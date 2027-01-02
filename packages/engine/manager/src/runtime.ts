@@ -1,5 +1,5 @@
 import { createSession, INPUT_TYPE } from '@one-touch/core'
-import type { GestureFrame } from '@one-touch/core'
+import type { GestureFrame, GestureInput } from '@one-touch/core'
 import { attemptCleanup, cleanupHooks } from './cleanup.ts'
 import { createComposition } from './composition.ts'
 import type { Participant } from './composition.ts'
@@ -393,6 +393,20 @@ export class Runtime<TPlugins extends readonly PluginRegistration[], TRaw> {
         timeStamp: this.timeStamp,
       })
     }
+  }
+
+  /**
+   * Reset after a terminal cancellation while retaining surviving contacts.
+   * @param input - Native sample normalized by the platform adapter.
+   * @returns The accepted frame, or undefined for ignored input.
+   */
+  feed(input: GestureInput<TRaw>) {
+    return this.isDestroyed
+      ? undefined
+      : this.execute(
+          () => this.session.feed(input),
+          input.type === INPUT_TYPE.cancel && !!this.session.getState(),
+        )
   }
 
   /**

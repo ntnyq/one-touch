@@ -17,11 +17,14 @@ pageClass: api-detail
   function createGesture<
     TRaw = unknown,
     const TPlugins extends readonly PluginRegistration[] = readonly [],
+    const TOnly extends NonNullable<UseGestureOptions['only']> = NonNullable<
+      UseGestureOptions['only']
+    >,
   >(
     options?:
-      | UseGestureOptions<TRaw, TPlugins>
-      | (() => UseGestureOptions<TRaw, TPlugins>),
-  ): GestureBinding<TRaw, TPlugins, true>
+      | UseGestureOptions<TRaw, TPlugins, TOnly>
+      | (() => UseGestureOptions<TRaw, TPlugins, TOnly>),
+  ): GestureBinding<TRaw, TPlugins, true, TOnly>
   ```
 
 - **参数**
@@ -31,6 +34,8 @@ pageClass: api-detail
 - **返回值**
 
   返回稳定的控制接口和 JSX 元素引用。
+
+  通过 `only: ['pan', 'tap']` 选择内置识别器。省略 `only` 时安装全部九个，传入 `[]` 时仅安装追加的插件。选择 `tap` 即可监听单击和双击。名称顺序不影响派发顺序。 替换为相同名称集合会保留活动会话和定时器。增删名称会重建管理器。使用内联数组或 `as const` 保留事件和配置的类型推导。
 
 - **示例**
 

@@ -14,16 +14,19 @@ Create a gesture manager with the built-in recognizers for one interaction surfa
 - **Type**
 
   ```ts
-  function createGesture<TRaw = unknown>(
-    options?: GestureOptions<TRaw>,
-  ): GestureManager<PresetPlugins, TRaw>
-
   function createGesture<
     TRaw = unknown,
     const TPlugins extends readonly PluginRegistration[] = readonly [],
+    const TOnly extends PresetSelection = PresetSelection,
   >(
-    options: GestureOptions<TRaw, TPlugins> & { plugins: TPlugins },
-  ): GestureManager<PresetPlugins<TPlugins>, TRaw>
+    options: GestureOptions<TRaw, TPlugins, TOnly> & { plugins: TPlugins },
+  ): GestureManager<PresetPlugins<TPlugins, TOnly>, TRaw>
+  function createGesture<
+    TRaw = unknown,
+    const TOnly extends PresetSelection = PresetSelection,
+  >(
+    options?: GestureOptions<TRaw, readonly [], TOnly>,
+  ): GestureManager<PresetPlugins<readonly [], TOnly>, TRaw>
   ```
 
 - **Parameters**
@@ -40,12 +43,15 @@ Create a gesture manager with the built-in recognizers for one interaction surfa
 
   The root entry exports `createBasicGesture` from `one-touch/recognizers` as `createGesture`. Built-in recognizers process input before additional plugins. For contact tracking alone, use [createSession() from one-touch/core](./core.md#create-session).
 
+  Select built-ins with `only: ['pan', 'tap']`. Omit `only` for all nine or pass `[]` for just the appended plugins. Select `tap` for single and double taps. Array order does not change dispatch order.
+
 - **Example**
 
   ```ts
   import { createGesture, INPUT_TYPE } from 'one-touch'
 
   const gesture = createGesture({
+    only: ['tap'],
     onTap: frame => console.log(frame.center),
   })
   const point = { id: 1, x: 24, y: 36 }
@@ -80,14 +86,16 @@ Append user plugins to the built-in preset in declaration order. The root entry 
   function createBasicGesture<
     TRaw = unknown,
     const TPlugins extends readonly PluginRegistration[] = readonly [],
+    const TOnly extends PresetSelection = PresetSelection,
   >(
-    options: GestureOptions<TRaw, TPlugins> & {
-      plugins: TPlugins
-    },
-  ): GestureManager<PresetPlugins<TPlugins>, TRaw>
-  function createBasicGesture<TRaw = unknown>(
-    options?: GestureOptions<TRaw>,
-  ): GestureManager<PresetPlugins, TRaw>
+    options: GestureOptions<TRaw, TPlugins, TOnly> & { plugins: TPlugins },
+  ): GestureManager<PresetPlugins<TPlugins, TOnly>, TRaw>
+  function createBasicGesture<
+    TRaw = unknown,
+    const TOnly extends PresetSelection = PresetSelection,
+  >(
+    options?: GestureOptions<TRaw, readonly [], TOnly>,
+  ): GestureManager<PresetPlugins<readonly [], TOnly>, TRaw>
   ```
 
 - **Parameters**
@@ -97,6 +105,8 @@ Append user plugins to the built-in preset in declaration order. The root entry 
 - **Returns**
 
   A manager exposing events and extensions from the complete tuple.
+
+  Select built-ins with `only: ['pan', 'tap']`. Omit `only` for all nine or pass `[]` for just the appended plugins. Select `tap` for single and double taps. Array order does not change dispatch order.
 
 - **Example**
 
@@ -135,29 +145,41 @@ Append user plugins to the built-in preset in declaration order. The root entry 
 
 ## createDefaultPlugins() {#create-default-plugins}
 
-Configure the built-in preset in legacy callback order.
+Create a reusable tuple in preset dispatch order.
 
 - **Import** `one-touch/recognizers`, `@one-touch/recognizers`
 
 - **Type**
 
   ```ts
-  type PresetOptions = Partial<BuiltinOptions> & {
-    tap?: BuiltinOptions['tap'] & { doubleTap?: never }
-  }
+  type PresetSelection = readonly (
+    | 'tap'
+    | 'longPress'
+    | 'pan'
+    | 'swipe'
+    | 'pinch'
+    | 'rotate'
+    | 'twoFingerPan'
+    | 'transform'
+    | 'multiTouch'
+  )[]
 
   function createDefaultPlugins<
-    const TPlugins extends readonly PluginRegistration[],
+    const TPlugins extends readonly PluginRegistration[] = readonly [],
+    const TOnly extends PresetSelection = PresetSelection,
   >(
-    options: PresetOptions & {
-      plugins: CheckedPlugins<TPlugins, ReturnType<typeof createBuiltinPlugins>>
+    options: PresetOptions<TOnly> & {
+      plugins: CheckedPlugins<
+        TPlugins,
+        PresetPlugins<readonly [], NoInfer<TOnly>>
+      >
     },
-  ): readonly [...ReturnType<typeof createBuiltinPlugins>, ...TPlugins]
-  function createDefaultPlugins(
-    options?: PresetOptions & {
-      plugins?: readonly []
-    },
-  ): ReturnType<typeof createBuiltinPlugins>
+  ): PresetPlugins<TPlugins, TOnly>
+  function createDefaultPlugins<
+    const TOnly extends PresetSelection = PresetSelection,
+  >(
+    options?: PresetOptions<TOnly> & { plugins?: readonly [] },
+  ): PresetPlugins<readonly [], TOnly>
   ```
 
 - **Parameters**
@@ -168,11 +190,13 @@ Configure the built-in preset in legacy callback order.
 
   A reusable plugin tuple. TypeScript checks extra registrations for event and callback conflicts with the built-ins.
 
+  Default dispatch order is `tap`, `longPress`, `pan`, `swipe`, `pinch`, `rotate`, `twoFingerPan`, `transform`, `multiTouch`. Pass `only` to select a subset or `[]` to skip all built-ins. Additional `plugins` always follow in declaration order. Duplicate or unknown names, non-array values and settings for excluded recognizers throw. The `tap` recognizer emits `singleTap` and `doubleTap`. Select `tap` and use the top-level `doubleTap` option to configure pair matching.
+
 - **Example**
 
   ```ts
   import { createDefaultPlugins } from 'one-touch/recognizers'
-  const plugins = createDefaultPlugins({ pan: { threshold: 5 } })
+  const plugins = createDefaultPlugins({ only: ['pan'], pan: { threshold: 5 } })
   ```
 
 - **See also**
@@ -191,9 +215,10 @@ Preserve top-level thresholds and derive callbacks, overrides and rules from the
   type GestureOptions<
     TRaw = unknown,
     TPlugins extends readonly PluginRegistration[] = readonly [],
-  > = PresetOptions
+    TOnly extends PresetSelection = readonly [...PresetSelection],
+  > = PresetOptions<TOnly>
     & Omit<
-      ManagerOptions<PresetPlugins<TPlugins>, TRaw>,
+      ManagerOptions<PresetPlugins<TPlugins, NoInfer<TOnly>>, TRaw>,
       'plugins' | 'options'
     > & {
       options?: ManagerOptions<NoInfer<TPlugins>, TRaw>['options'] & {
@@ -204,7 +229,10 @@ Preserve top-level thresholds and derive callbacks, overrides and rules from the
           plugins?: TPlugins
         }
       : {
-          plugins: CheckedPlugins<TPlugins, PresetPlugins>
+          plugins: CheckedPlugins<
+            TPlugins,
+            PresetPlugins<readonly [], NoInfer<TOnly>>
+          >
         })
   ```
 
@@ -215,6 +243,8 @@ Preserve top-level thresholds and derive callbacks, overrides and rules from the
   The tuple determines callbacks, option overrides and composition rules. Event and callback name checks include the preset plugins.
 
   The default preset takes built-in settings such as `pan` at the top level. Only additional plugins belong in `options`, for example `{ plugins: [edge], pan: { threshold: 8 }, options: { edge: { width: 32 } } }`.
+
+  Inline arrays and `as const` tuples narrow callbacks, subscriptions, composition rules, options and extensions. Dynamic arrays use their element type, with actual names checked at runtime. When specifying a native event type explicitly, use `GestureOptions<MyEvent, readonly [], readonly ['tap']>` to retain the selection.
 
 - **Example**
 

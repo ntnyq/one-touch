@@ -447,3 +447,40 @@ export function useVueTarget() {
     target: surface,
   })
 }
+
+export function useSelectedPreset() {
+  const react = useGesture({
+    only: ['pan'],
+    onPan: frame => frame.movement.x.toFixed(),
+  })
+  const vue = useVueGesture(() => ({
+    only: ['tap'] as const,
+    onTap: frame => frame.center.x.toFixed(),
+  }))
+
+  react.gesture.subscribe('panEnd', frame => frame.movement.x.toFixed())
+  vue.gesture.subscribe('doubleTap', frame => frame.center.x.toFixed())
+  // @ts-expect-error React only selected pan.
+  react.gesture.subscribe('tap', () => {})
+
+  vue.gesture.updateOptions({
+    // @ts-expect-error Vue only selected tap.
+    pan: {
+      threshold: 8,
+    },
+  })
+
+  useGesture({
+    only: ['pan'],
+    // @ts-expect-error React did not select tap.
+    onTap: () => {},
+  })
+
+  useVueGesture({
+    only: ['tap'],
+    // @ts-expect-error Vue did not select pan.
+    pan: {
+      threshold: 8,
+    },
+  })
+}

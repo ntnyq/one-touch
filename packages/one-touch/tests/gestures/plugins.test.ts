@@ -172,6 +172,26 @@ it('registers every built-in through the same protocol', () => {
   manager.destroy()
 })
 
+it('installs every subset in default order without mutating the selection', () => {
+  const names = createDefaultPlugins().map(plugin => plugin.name)
+
+  for (let mask = 0; mask < 2 ** names.length; mask++) {
+    const expected = names.filter((_, index) => (mask & (1 << index)) !== 0)
+    const only = Object.freeze(expected.toReversed())
+    const plugins = createDefaultPlugins({
+      only,
+    })
+    const manager = createBasicGesture({
+      only,
+    })
+
+    expect(plugins.map(plugin => plugin.name)).toStrictEqual(expected)
+    expect(manager.getDependencyGraph().nodes).toStrictEqual(expected)
+    expect(manager.feed(start)?.isFirst).toBe(true)
+    manager.destroy()
+  }
+})
+
 it('shares exclusions independently of registration order', () => {
   const onTap = vi.fn<() => void>()
   const onLongPress = vi.fn<() => void>()
@@ -528,4 +548,54 @@ it('resolves named dependencies through the augmented registries', () => {
   manager.feed(start)
   expect(observed).toStrictEqual([4, 1])
   manager.destroy()
+})
+
+it('lets tap accept a nine-unit move only when pan does not compete', () => {
+  const log: string[] = []
+
+  for (const only of [['tap'], ['pan', 'tap']] as const) {
+    const driver = createGestureDriver(clock =>
+      createBasicGesture({
+        clock,
+        only,
+        onTap: () => log.push('tap'),
+        onPanStart: () => log.push('pan'),
+      }),
+    )
+
+    driver.press({
+      x: 0,
+      y: 0,
+    })
+    driver.move({
+      x: 9,
+      y: 0,
+    })
+    driver.release()
+    driver.destroy()
+  }
+
+  expect(log).toStrictEqual(['tap', 'pan'])
+})
+
+it('keeps double tap inside the selected tap recognizer', () => {
+  const log: string[] = []
+  const driver = createGestureDriver(clock =>
+    createBasicGesture({
+      clock,
+      only: ['tap'],
+      doubleTap: {
+        interval: 200,
+      },
+      onSingleTap: () => log.push('single'),
+      onDoubleTap: () => log.push('pair'),
+    }),
+  )
+
+  driver.tap()
+  driver.advance(100)
+  driver.tap()
+  driver.advance(201)
+  expect(log).toStrictEqual(['pair'])
+  driver.destroy()
 })

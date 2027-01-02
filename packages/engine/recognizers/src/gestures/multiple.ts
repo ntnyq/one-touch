@@ -12,6 +12,7 @@ import type {
 import { ADVANCED_DEFAULTS, GESTURE_EVENTS, PHASE_INDEX } from '../constants.ts'
 import {
   hasExceededGroupTolerance,
+  reserveGroupMotion,
   resolveGroupOptions,
   trackGroup,
 } from '../shared/group.ts'
@@ -314,7 +315,9 @@ export function createMultiFingerPan(
 
       return resolveGroupOptions(settings)
     },
-    setup: trackPan,
+    setup(context) {
+      return reserveGroupMotion(trackPan(context))
+    },
   })
 }
 
@@ -458,7 +461,7 @@ export function createMultiFingerSwipe(
       const { maxDuration, distance: minimum, velocity } = settings
       let previous: MotionEvent | undefined
 
-      return trackGroup(settings, context, (frame, contacts) => {
+      const hooks = trackGroup(settings, context, (frame, contacts) => {
         if (frame.duration > maxDuration) {
           return false
         }
@@ -503,6 +506,8 @@ export function createMultiFingerSwipe(
 
         return true
       })
+
+      return reserveGroupMotion(hooks)
     },
   })
 }

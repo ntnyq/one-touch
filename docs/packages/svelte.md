@@ -38,7 +38,9 @@ Explicit bindings read plugin settings from `options[name]`. Browser policies st
 
 The default preset takes built-in settings such as `pan` at the top level. Only additional plugins belong in `options`, for example `{ plugins: [edge], pan: { threshold: 8 }, options: { edge: { width: 32 } } }`.
 
-`gesture` checks `plugins` after the nine built-ins. Refer to these providers by name, such as `requires: ['tap']`. `pluginGesture` checks only the supplied tuple. Required providers and any installed optional providers must precede their consumers. Pass an inline tuple or preserve it with `as const`. TypeScript checks event names and generated callbacks across the tuple, including any preset plugins. The manager checks dynamic arrays and object identity before setup.
+Select built-ins with `only: ['pan', 'tap']`. Omit `only` for all nine or pass `[]` for just the appended plugins. Select `tap` for single and double taps. Array order does not change dispatch order. An equivalent set of names preserves active contacts and timers. Adding or removing a name rebuilds the manager. Use an inline array or `as const` for precise event and option types.
+
+`gesture` checks `plugins` after the selected built-ins. Refer to these providers by name, such as `requires: ['tap']`. `pluginGesture` checks only the supplied tuple. Required providers and any installed optional providers must precede their consumers. Pass an inline tuple or preserve it with `as const`. TypeScript checks event names and generated callbacks across the tuple, including any preset plugins. The manager checks dynamic arrays and object identity before setup.
 
 Call `gesture(node, options)` or `pluginGesture(node, options)` directly to get the action. Use `action.gesture` to access the session. Registered plugins determine the event names and payloads for `subscribe(name, listener)` and `once(name, listener)`. Both return an unsubscribe function. Access typed extensions by plugin name, for example `action.gesture.extensions.tap?.hasPendingTap()` with the preset.
 

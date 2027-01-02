@@ -3,15 +3,15 @@
  */
 // @ts-nocheck
 // #region Types
-export type GestureBinding<TRaw = unknown, TPlugins extends readonly PluginRegistration[] = readonly [], TPreset extends boolean = true> = Omit<GestureBinding$1<TRaw, TPlugins, TPreset>, 'ref'> & {
+export type GestureBinding<TRaw = unknown, TPlugins extends readonly PluginRegistration[] = readonly [], TPreset extends boolean = true, TOnly extends NonNullable<UseGestureOptions$1['only']> = NonNullable<UseGestureOptions$1['only']>> = Omit<GestureBinding$1<TRaw, TPlugins, TPreset, TOnly>, 'ref'> & {
   readonly ref: (target: TemplateTarget | GestureTarget) => void;
 };
 export type PluginGestureOptions<TPlugins extends readonly PluginRegistration[], TRaw = unknown> = PluginGestureOptions$1<TPlugins, TRaw> & TargetOptions;
-export type UseGestureOptions<TRaw = unknown, TPlugins extends readonly PluginRegistration[] = readonly []> = UseGestureOptions$1<TRaw, TPlugins> & TargetOptions;
+export type UseGestureOptions<TRaw = unknown, TPlugins extends readonly PluginRegistration[] = readonly [], TOnly extends NonNullable<UseGestureOptions$1['only']> = NonNullable<UseGestureOptions$1['only']>> = UseGestureOptions$1<TRaw, TPlugins, TOnly> & TargetOptions;
 // #endregion
 
 // #region Functions
-export declare function useGesture<TRaw = unknown, const TPlugins extends readonly PluginRegistration[] = readonly []>(options: MaybeRefOrGetter<UseGestureOptions<TRaw, TPlugins>>): GestureBinding<TRaw, TPlugins>;
+export declare function useGesture<TRaw = unknown, const TPlugins extends readonly PluginRegistration[] = readonly [], const TOnly extends NonNullable<UseGestureOptions['only']> = NonNullable<UseGestureOptions['only']>>(options: MaybeRefOrGetter<UseGestureOptions<TRaw, TPlugins, TOnly>>): GestureBinding<TRaw, TPlugins, true, TOnly>;
 export declare function useGesture<TRaw = unknown>(): GestureBinding<TRaw>;
 export declare function usePluginGesture<const TPlugins extends readonly PluginRegistration[], TRaw = unknown>(options: MaybeRefOrGetter<PluginGestureOptions<TPlugins, TRaw>>): GestureBinding<TRaw, TPlugins, false>;
 // #endregion

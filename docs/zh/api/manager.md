@@ -152,6 +152,11 @@ pageClass: api-detail
     TPlugins extends readonly PluginRegistration[],
     TRaw = unknown,
   > = Omit<GestureInstance<TRaw>, 'enable' | 'disable'> & {
+    observeNativeBehavior(
+      listener: (
+        blocked: NonNullable<PluginHooks<TRaw>['blockNative']>,
+      ) => void,
+    ): () => void
     updateOptions: (patch: OptionPatch<TPlugins>) => void
     disable(name?: TPlugins[number]['name']): void
     enable(name?: TPlugins[number]['name']): void
@@ -196,6 +201,8 @@ pageClass: api-detail
   调用 `disable()` 会取消当前会话并清理待执行任务。禁用期间，插件无法调度新任务，包括通过 `updateOptions()` 重新安装插件时。`enable()` 从下一次按下开始接收输入，保留单独禁用的插件。传入已注册的插件名可单独控制该插件。
 
 - **插件检查**
+
+  调用 `observeNativeBehavior(listener)` 立即读取已启用插件的限制。任一插件声明 `true` 即保留对应操作。启停插件、暂停或恢复管理器、成功替换配置后会重新汇总。仅当限制变化时再次通知。调用返回的函数停止订阅，销毁管理器时自动清理。暂停管理器或替换配置时，即使清理旧状态失败，已生效的策略仍会通知其他订阅者。清理与通知均抛出异常时，调用方收到先发生的异常。
 
   使用 `getPlugins()` 按调度顺序查看插件，使用 `getDependencyGraph()` 检查直接依赖。`getPluginOptions(name)` 返回指定插件的默认值、工厂配置、管理器覆盖项和最终配置快照。
 

@@ -2,6 +2,24 @@ import { AXIS, VELOCITY_MODE, EDGE, POINTER_COUNT } from '@one-touch/plugin'
 import type { AdvancedOptions, BuiltinOptions } from '@one-touch/plugin'
 
 /**
+ * Multi-contact motion needs uninterrupted input on both axes and during zoom.
+ */
+export const BLOCK_MULTI_TOUCH = Object.freeze({
+  /**
+   * Keep horizontal motion in the application.
+   */
+  panX: true,
+  /**
+   * Keep vertical motion in the application.
+   */
+  panY: true,
+  /**
+   * Track changes in finger separation.
+   */
+  pinchZoom: true,
+})
+
+/**
  * Axis and movement decisions for a single pan session.
  */
 export const PAN_INTENT = {

@@ -36,7 +36,7 @@ pageClass: api-detail
 
 - **成员**
 
-  - `touchAction` 绑定期间使用的浏览器触摸策略。
+  - `touchAction` 设置 `touchAction: 'compute'` 后，DOM 绑定按已启用的识别器推导滚动和缩放策略。横向拖动可用 `only: ['pan']` 和 `pan: { axis: 'x' }` 保留纵向滚动和页面双指缩放。省略 `touchAction` 保留现有 CSS，显式 CSS 值优先。
   - `pointerTypes` 允许的指针类型。
   - `buttons` 允许的鼠标按钮。
   - `ignore` 按可见事件路径中的后代元素或判断函数过滤按下事件，支持开放式 Shadow DOM。被忽略触点的移动、抬起与取消不会影响其他触点。
@@ -104,7 +104,7 @@ pageClass: api-detail
 
   - `style` 读写元素的触摸策略。
   - `addEventListener` 注册事件监听器。
-  - `ownerDocument` 通过元素所属文档的窗口跟踪活动指针，并在窗口失焦时取消会话。
+  - `ownerDocument` 通过元素所属文档及其窗口跟踪活动指针，在窗口失焦、页面离开或文档隐藏时取消会话。
   - `removeEventListener` 移除事件监听器。
   - `setPointerCapture` 捕获指定指针。
   - `releasePointerCapture` 释放已捕获的指针。

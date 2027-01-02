@@ -400,6 +400,28 @@ export interface PluginContext<
  */
 export interface PluginHooks<TRaw> {
   /**
+   * Native actions reserved by this installation before the first contact.
+   * Omitted actions remain available unless another recognizer reserves them.
+   */
+  readonly blockNative?: {
+    /**
+     * Reserve horizontal movement.
+     */
+    readonly panX?: boolean
+    /**
+     * Reserve vertical movement.
+     */
+    readonly panY?: boolean
+    /**
+     * Reserve two-finger zoom.
+     */
+    readonly pinchZoom?: boolean
+    /**
+     * Reserve double taps while allowing continuous zoom.
+     */
+    readonly doubleTapZoom?: boolean
+  }
+  /**
    * Process every accepted frame after its phase hook, including contact changes.
    * @param frame - Normalized input in the manager’s coordinate system.
    * @example

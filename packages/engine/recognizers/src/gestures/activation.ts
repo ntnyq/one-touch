@@ -55,6 +55,10 @@ export function createFlick(
       onReset(contact.reset)
 
       return {
+        blockNative: {
+          panX: true,
+          panY: true,
+        },
         onFrame(frame) {
           const sample = contact.readPress(frame)
 
@@ -210,6 +214,10 @@ function trackPanHold(context: PanHoldContext): PluginHooks<unknown> {
   context.onDispose(reset)
 
   return {
+    blockNative: {
+      panX: true,
+      panY: true,
+    },
     onStart() {
       reset()
       done = false

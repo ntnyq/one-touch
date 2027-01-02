@@ -10,7 +10,7 @@ import {
   isOutsideTarget,
   validateFilters,
 } from './filter.ts'
-import { createListeners } from './listeners.ts'
+import { createListeners, listenForInterruptions } from './listeners.ts'
 import {
   applyPolicy,
   preventDefault,
@@ -53,7 +53,7 @@ function toPointerPoint(event: PointerSample): TouchPoint {
  * Reconcile locally captured contacts with the session after external resets.
  * @param gesture - Source of live contact identifiers.
  * @param release - Drop capture when an identifier disappears.
- * @returns Raw viewport samples, mouse identifiers and a synchronization callback.
+ * @returns Raw samples, device tracking and contact cleanup callbacks.
  */
 function createContacts(
   gesture: GestureInstance,
@@ -64,8 +64,12 @@ function createContacts(
   const pointers = new Map<number, TouchPoint>()
 
   const mice = new Set<number>()
+  // Some pens always report zero. Require a pressed button before inferring
+  // a missed release from a subsequent move.
+  const pressedPens = new Set<number>()
 
   function remove(id: number) {
+    pressedPens.delete(id)
     mice.delete(id)
     pointers.delete(id)
     release(id)
@@ -99,7 +103,13 @@ function createContacts(
     remove,
     pointers,
     mice,
+    pressedPens,
     syncPointers,
+    clear() {
+      pressedPens.clear()
+      mice.clear()
+      pointers.clear()
+    },
   }
 }
 
@@ -174,11 +184,41 @@ function createPointers(
     interruptMouse: () => contacts.interrupt(true),
     interrupt: () => contacts.interrupt(false),
     clear() {
-      mice.clear()
-      pointers.clear()
+      contacts.clear()
       clear()
     },
   }
+}
+
+/**
+ * Convert a missing pen release into a scoped cancellation.
+ * @param type - Phase reported by the browser.
+ * @param event - Valid sample for an accepted pointer.
+ * @param pressedPens - Active pens that have reported a pressed button.
+ * @returns The phase to forward to the session.
+ */
+function resolvePointerPhase(
+  type: InputType,
+  event: PointerSample,
+  pressedPens: Set<number>,
+) {
+  const { buttons, pointerId } = event
+
+  if (type === INPUT_TYPE.move && buttons === 0 && pressedPens.has(pointerId)) {
+    return INPUT_TYPE.cancel
+  }
+
+  if (
+    (type === INPUT_TYPE.start || type === INPUT_TYPE.move)
+    && event.pointerType === POINTER_TYPE.pen
+    && buttons !== undefined
+    && Number.isSafeInteger(buttons)
+    && buttons > 0
+  ) {
+    pressedPens.add(pointerId)
+  }
+
+  return type
 }
 
 /**
@@ -317,7 +357,7 @@ function attachGestureListeners(
   const restore =
     options.touchAction === undefined
       ? undefined
-      : applyPolicy(target, options.touchAction)
+      : applyPolicy(target, gesture, options.touchAction)
   const listeners = createListeners()
   const pointers = createPointers(target, gesture, options)
 
@@ -397,12 +437,8 @@ function registerInputListeners({
     })
   }
 
-  const host = target.ownerDocument?.defaultView
-
   if ('onpointerdown' in target) {
-    if (host) {
-      listeners.listen(host, 'blur', pointers.interrupt)
-    }
+    listenForInterruptions(listeners, target.ownerDocument, pointers.interrupt)
 
     listenForMouse(target, listeners, pointers.interruptMouse, options)
 
@@ -422,9 +458,9 @@ function registerInputListeners({
       return
     }
 
-    if (host) {
-      listeners.listen(host, 'blur', () => gesture.cancel())
-    }
+    listenForInterruptions(listeners, target.ownerDocument, () =>
+      gesture.cancel(),
+    )
 
     bindTouches(target, gesture, listeners, {
       resetClick,
@@ -477,7 +513,7 @@ function createPointerHandler({
         }
 
         if (isValidPointerSample(event)) {
-          forward(type, event)
+          forward(resolvePointerPhase(type, event, contacts.pressedPens), event)
 
           return
         }

@@ -4,6 +4,8 @@ Pass `rules` to `useGesture` in [Vue](vue.md) or [React](react.md). Rerendering 
 
 `reset()` and `destroy()` attempt every timer cancellation and plugin cleanup before reporting the first error. A trace failure cannot replace an earlier error. After a failed reset the manager accepts new sessions. Destruction remains permanent.
 
+Call `observeNativeBehavior(listener)` for an immediate snapshot of enabled plugins’ restrictions. Any `true` flag reserves that action. The manager recomputes after enablement changes, pause, resume and successful configuration replacements. Call the returned function to unsubscribe. Destruction clears observers.
+
 ## Exports
 
 Import these names from `@one-touch/manager` or `one-touch/manager`.

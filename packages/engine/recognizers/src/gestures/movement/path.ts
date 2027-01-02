@@ -54,6 +54,10 @@ function trackStroke<TRaw>(
   onReset(reset)
 
   return {
+    blockNative: {
+      panX: true,
+      panY: true,
+    },
     onStart: reset,
     onFrame(frame) {
       const sample = contact.readPress(frame)

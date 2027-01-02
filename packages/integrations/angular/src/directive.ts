@@ -1,5 +1,5 @@
 import { Directive, EventEmitter, signal } from '@angular/core'
-import type { UseGestureOptions } from '@one-touch/bindings'
+import type { GestureBinding, UseGestureOptions } from '@one-touch/bindings'
 import { injectGesture } from './core.ts'
 
 /**
@@ -115,7 +115,7 @@ export class OneTouchDirective {
   /**
    * Stable host controls shared by template listeners and configured callbacks.
    */
-  readonly binding = injectGesture(() => {
+  readonly binding: GestureBinding = injectGesture(() => {
     const options = this.options()
 
     return {

@@ -31,13 +31,15 @@ Bind one session to a browser element using exactly one input source.
 
   Idempotent cleanup function. Destroy the session separately on unmount.
 
+  The binding applies `pointerCancel` when a pen moves with `buttons: 0` after reporting a pressed button, or emits `pointerout` with `buttons: 0` and no `relatedTarget`. Crossing between elements or consistently reporting zero buttons on moves does not trigger this check.
+
 - **Example**
 
   ```ts
   import { createGesture } from 'one-touch'
   import { bindGesture } from 'one-touch/dom'
-  const gesture = createGesture()
-  const unbind = bindGesture(document.body, gesture, { touchAction: 'pan-y' })
+  const gesture = createGesture({ only: ['pan'], pan: { axis: 'x' } })
+  const unbind = bindGesture(document.body, gesture, { touchAction: 'compute' })
   try {
     unbind()
   } finally {

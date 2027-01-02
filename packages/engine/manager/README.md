@@ -31,6 +31,8 @@ With `pointerCancel: 'contact'` on the manager, partial cancellation reaches plu
 
 ## Usage
 
+Call `observeNativeBehavior(listener)` for an immediate snapshot of enabled plugins’ restrictions. Any `true` flag reserves that action. The manager recomputes after enablement changes, pause, resume and successful configuration replacements. Call the returned function to unsubscribe. Destruction clears observers.
+
 ```ts
 import { createManager, createRaceRule } from '@one-touch/manager'
 import { createLongPress, createPan } from '@one-touch/recognizers'

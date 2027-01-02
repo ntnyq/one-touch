@@ -8,6 +8,7 @@ import type { GestureBinding, UseGestureOptions } from './types.ts'
 /**
  * Own a session in a component or effect scope. A reactive target follows element replacement.
  * @param options - Preset settings and optional target, supplied directly or through a ref or getter.
+ * @template TOnly - Names selected from the built-in preset.
  * @returns Stable component handlers, session controls and a callback ref.
  * @example
  * ```typescript
@@ -20,12 +21,16 @@ import type { GestureBinding, UseGestureOptions } from './types.ts'
 export function useGesture<
   TRaw = unknown,
   const TPlugins extends readonly PluginRegistration[] = readonly [],
+  const TOnly extends NonNullable<UseGestureOptions['only']> = NonNullable<
+    UseGestureOptions['only']
+  >,
 >(
-  options: MaybeRefOrGetter<UseGestureOptions<TRaw, TPlugins>>,
-): GestureBinding<TRaw, TPlugins>
+  options: MaybeRefOrGetter<UseGestureOptions<TRaw, TPlugins, TOnly>>,
+): GestureBinding<TRaw, TPlugins, true, TOnly>
 /**
  * Create a session with the default recognizers and no initial callbacks.
  * @template TRaw - Native event retained on input frames.
+ * @template TOnly - Names selected from the built-in preset.
  * @returns Session controls, component handlers and a browser callback ref.
  * @example
  * ```typescript
@@ -49,12 +54,13 @@ export function useGesture<TRaw = unknown>(): GestureBinding<TRaw>
 export function useGesture<
   TRaw,
   TPlugins extends readonly PluginRegistration[],
->(options?: MaybeRefOrGetter<UseGestureOptions<TRaw, TPlugins>>) {
+  TOnly extends NonNullable<UseGestureOptions['only']>,
+>(options?: MaybeRefOrGetter<UseGestureOptions<TRaw, TPlugins, TOnly>>) {
   // Share each options getter result between the settings and post-render target watchers.
   const source = computed(() => toValue(options))
 
   return useController(
-    createBinding<TRaw, TPlugins>(),
+    createBinding<TRaw, TPlugins, TOnly>(),
     () => source.value ?? {},
     options === undefined ? undefined : () => toValue(source.value?.target),
   )

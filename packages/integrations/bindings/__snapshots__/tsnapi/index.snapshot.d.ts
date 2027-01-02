@@ -3,9 +3,9 @@
  */
 // @ts-nocheck
 // #region Interfaces
-export interface GestureBinding<TRaw = unknown, TPlugins extends readonly PluginRegistration[] = readonly [], TPreset extends boolean = true> {
-  readonly gesture: Omit<GestureInstance<TRaw>, 'enable' | 'disable'> & Pick<GestureManager<BindingPlugins<TPlugins, TPreset>, TRaw>, 'subscribe' | 'once' | 'enable' | 'disable' | 'updateOptions'> & PluginInspection<BindingPlugins<TPlugins, TPreset>[number], undefined> & {
-    readonly extensions: Partial<GestureManager<BindingPlugins<TPlugins, TPreset>, TRaw>['extensions']>;
+export interface GestureBinding<TRaw = unknown, TPlugins extends readonly PluginRegistration[] = readonly [], TPreset extends boolean = true, TOnly extends PresetSelection = PresetSelection> {
+  readonly gesture: Omit<GestureInstance<TRaw>, 'enable' | 'disable'> & Pick<GestureManager<BindingPlugins<TPlugins, TPreset, TOnly>, TRaw>, 'subscribe' | 'once' | 'enable' | 'disable' | 'updateOptions'> & PluginInspection<BindingPlugins<TPlugins, TPreset, TOnly>[number], undefined> & {
+    readonly extensions: Partial<GestureManager<BindingPlugins<TPlugins, TPreset, TOnly>, TRaw>['extensions']>;
   };
   readonly handlers: ReturnType<typeof createTouchHandlers<TRaw>>;
   readonly ref: (element: GestureTarget | null) => void;
@@ -14,19 +14,20 @@ export interface GestureBinding<TRaw = unknown, TPlugins extends readonly Plugin
 
 // #region Types
 export type PluginGestureOptions<TPlugins extends readonly PluginRegistration[], TRaw = unknown> = ManagerOptions<TPlugins, TRaw> & BindGestureOptions;
-export type UseGestureOptions<TRaw = unknown, TPlugins extends readonly PluginRegistration[] = readonly []> = GestureOptions<TRaw, TPlugins> & BindGestureOptions;
+export type UseGestureOptions<TRaw = unknown, TPlugins extends readonly PluginRegistration[] = readonly [], TOnly extends PresetSelection = PresetSelection> = GestureOptions<TRaw, TPlugins, TOnly> & BindGestureOptions;
 // #endregion
 
 // #region Functions
-export declare function createBinding<TRaw = unknown, TPlugins extends readonly PluginRegistration[] = readonly []>(): BindingController<TRaw, UseGestureOptions<TRaw> | UseGestureOptions<TRaw, TPlugins>, TPlugins, true>;
+export declare function createBinding<TRaw = unknown, TPlugins extends readonly PluginRegistration[] = readonly [], TOnly extends PresetSelection = PresetSelection>(): BindingController<TRaw, Record<string, never> | UseGestureOptions<TRaw, TPlugins, TOnly> | UseGestureOptions<TRaw, readonly [], TOnly>, TPlugins, true, TOnly>;
 export declare function createPluginBinding<const TPlugins extends readonly PluginRegistration[], TRaw = unknown>(): BindingController<TRaw, PluginGestureOptions<TPlugins, TRaw>, TPlugins, false>;
 // #endregion
 
 // #region Referenced (internal)
-interface BindingController<TRaw, TOptions, TPlugins extends readonly PluginRegistration[], TPreset extends boolean> {
-  binding: GestureBinding<TRaw, TPlugins, TPreset>;
+interface BindingController<TRaw, TOptions, TPlugins extends readonly PluginRegistration[], TPreset extends boolean, TOnly extends PresetSelection = PresetSelection> {
+  binding: GestureBinding<TRaw, TPlugins, TPreset, TOnly>;
   update: (options: TOptions) => void;
   dispose: () => void;
 }
-type BindingPlugins<TPlugins extends readonly PluginRegistration[], TPreset extends boolean> = TPreset extends true ? readonly [...ReturnType<typeof createDefaultPlugins>, ...TPlugins] : TPlugins;
+type BindingPlugins<TPlugins extends readonly PluginRegistration[], TPreset extends boolean, TOnly extends PresetSelection> = TPreset extends true ? ReturnType<typeof createDefaultPlugins<TPlugins, TOnly>> : TPlugins;
+type PresetSelection = NonNullable<GestureOptions['only']>;
 // #endregion

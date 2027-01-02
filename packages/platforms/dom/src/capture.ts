@@ -1,6 +1,6 @@
 import { INPUT_TYPE } from '@one-touch/core'
 import type { InputType, TouchPoint } from '@one-touch/core'
-import { POINTER_UPDATES } from './constants.ts'
+import { POINTER_TYPE, POINTER_UPDATES } from './constants.ts'
 import { getEventPath } from './filter.ts'
 import { createListeners } from './listeners.ts'
 import type { GestureTarget } from './types.ts'
@@ -120,7 +120,6 @@ export function createCapture(
   handle: (type: InputType, event: PointerSample) => void,
   sync: () => void,
 ) {
-  const host = target.ownerDocument?.defaultView
   const watched = new Set<number>()
   let detach: (() => void) | undefined
   const { captured, acquire, drop } = createCaptureOwner(target)
@@ -143,10 +142,8 @@ export function createCapture(
 
     // Register in pointerdown bubbling order so a child processes updates
     // before its parent, including when only the child holds capture.
-    if (host) {
-      detach ??= listenForUpdates(host, watched, handle, enterFrame)
-      watched.add(id)
-    }
+    detach ??= listenForUpdates(target, watched, handle, enterFrame)
+    watched.add(id)
 
     // Capturing a descendant's press redirects its release and native click.
     if (origin === undefined || origin === target) {
@@ -197,30 +194,39 @@ export function isPointer(event: unknown): event is PointerSample {
 
 /**
  * Share one set of temporary window listeners across watched contacts.
- * @param host - Window that owns the surface.
+ * @param target - Surface used for exits when no window is available.
  * @param watched - Contacts that require window tracking.
  * @param handle - Dispatch a move, release or cancellation.
  * @param enterFrame - Secure capture before the pointer crosses documents.
  * @returns Cleanup for the final contact or unbind.
  */
 function listenForUpdates(
-  host: Pick<GestureTarget, 'addEventListener' | 'removeEventListener'>,
+  target: GestureTarget,
   watched: ReadonlySet<number>,
   handle: (type: InputType, event: PointerSample) => void,
   enterFrame: (event: PointerSample) => void,
 ) {
+  const host = target.ownerDocument?.defaultView
   const listeners = createListeners()
 
   return listeners.bind(() => {
     listeners.listen(
-      host,
+      host ?? target,
       'pointerout',
       event => {
+        if (!isPointer(event) || !watched.has(event.pointerId)) {
+          return
+        }
+
+        // A pen can leave proximity without a final pointerup. Ignore transitions
+        // between elements, including those caused by a change of capture.
         if (
-          isPointer(event)
-          && watched.has(event.pointerId)
-          && entersFrame(event)
+          event.pointerType === POINTER_TYPE.pen
+          && event.buttons === 0
+          && (!('relatedTarget' in event) || event.relatedTarget == null)
         ) {
+          handle(INPUT_TYPE.cancel, event)
+        } else if (entersFrame(event)) {
           enterFrame(event)
         }
       },
@@ -228,6 +234,11 @@ function listenForUpdates(
         capture: true,
       },
     )
+
+    // The surface already receives move, up and cancel through its permanent listeners.
+    if (!host) {
+      return
+    }
 
     for (const [name, type] of Object.entries(POINTER_UPDATES)) {
       listeners.listen(

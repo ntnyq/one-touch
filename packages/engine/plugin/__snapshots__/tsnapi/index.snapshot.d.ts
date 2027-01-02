@@ -154,6 +154,12 @@ export interface PluginDefinition<Name extends string, Event extends string, Def
   } : unknown);
 }
 export interface PluginHooks<TRaw> {
+  readonly blockNative?: {
+    readonly panX?: boolean;
+    readonly panY?: boolean;
+    readonly pinchZoom?: boolean;
+    readonly doubleTapZoom?: boolean;
+  };
   onFrame?: (frame: GestureFrame<TRaw>) => void;
   onStart?: (frame: GestureFrame<TRaw>) => void;
   onMove?: (frame: GestureFrame<TRaw>) => void;

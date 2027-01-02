@@ -931,3 +931,149 @@ it('ignores late subscriptions and controls after permanent destruction', () => 
   stop()
   controller.dispose()
 })
+
+it('compares selected names by membership and keeps the last valid installation', () => {
+  const controller = createBinding()
+  const { gesture, handlers } = controller.binding
+  const only: ('tap' | 'pan')[] = ['tap', 'pan']
+  const tap = vi.fn<() => void>()
+
+  controller.update({
+    only,
+  })
+  gesture.subscribe('tap', tap)
+  handlers.onTouchStart(start)
+  controller.update({
+    only: ['pan', 'tap'],
+  })
+  expect(gesture.getState()).toBeDefined()
+  only.push('pan')
+  expect(() =>
+    controller.update({
+      only,
+    }),
+  ).toThrow('Duplicate')
+  expect(gesture.getState()).toBeDefined()
+  only.splice(0, 2)
+  controller.update({
+    only,
+  })
+  expect(gesture.getState()).toBeUndefined()
+  expect(gesture.getDependencyGraph()?.nodes).toStrictEqual(['pan'])
+  handlers.onTouchStart(start)
+  handlers.onTouchEnd(end)
+  expect(tap).not.toHaveBeenCalled()
+  controller.update({
+    only: [],
+  })
+  expect(gesture.getDependencyGraph()?.nodes).toStrictEqual([])
+  controller.update({})
+  expect(gesture.getPlugins()).toHaveLength(9)
+  handlers.onTouchStart(start)
+  handlers.onTouchEnd(end)
+  expect(tap).toHaveBeenCalledOnce()
+  controller.dispose()
+})
+
+it('restricts explicitly typed preset controllers to the requested callbacks', () => {
+  const controller = createBinding<unknown, readonly [], readonly ['pan']>()
+
+  controller.update({
+    only: ['pan'],
+    onPan: frame => frame.movement.x.toFixed(),
+  })
+  expect(controller.binding.gesture.getDependencyGraph()?.nodes).toStrictEqual([
+    'pan',
+  ])
+
+  function invalid() {
+    controller.update({
+      only: ['pan'],
+      // @ts-expect-error A pan-only binding excludes tap.
+      onTap: () => {},
+    })
+  }
+
+  expect(invalid).toBeTypeOf('function')
+  controller.dispose()
+})
+
+it('recomputes native actions across preset replacements and ref changes', () => {
+  const controller = createBinding()
+  const target = {
+    style: {
+      touchAction: 'pan-x',
+    },
+    addEventListener: vi.fn<() => void>(),
+    removeEventListener: vi.fn<() => void>(),
+  }
+  const next = {
+    ...target,
+    style: {
+      touchAction: 'auto',
+    },
+  }
+
+  controller.binding.ref(target)
+  controller.update({
+    only: ['pan'],
+    pan: {
+      axis: 'x',
+    },
+    touchAction: 'compute',
+  })
+  expect(target.style.touchAction).toBe('pan-y pinch-zoom')
+  controller.binding.gesture.disable('pan')
+  expect(target.style.touchAction).toBe('auto')
+  controller.update({
+    only: ['pan', 'tap'],
+    pan: {
+      axis: 'y',
+    },
+    touchAction: 'compute',
+  })
+  expect(target.style.touchAction).toBe('manipulation')
+  controller.binding.gesture.enable('pan')
+  expect(target.style.touchAction).toBe('pan-x pinch-zoom')
+  controller.binding.ref(next)
+  expect(target.style.touchAction).toBe('pan-x')
+  expect(next.style.touchAction).toBe('pan-x pinch-zoom')
+  controller.update({
+    only: ['tap'],
+    touchAction: 'none',
+  })
+  expect(next.style.touchAction).toBe('none')
+  controller.dispose()
+  expect(next.style.touchAction).toBe('auto')
+})
+
+it('keeps active input when switching between omitted and explicit full presets', () => {
+  const controller = createBinding()
+  const { gesture, handlers } = controller.binding
+  const tap = vi.fn<() => void>()
+
+  controller.update({})
+  handlers.onTouchStart(start)
+  const frame = gesture.getState()
+
+  controller.update({
+    only: [
+      'multiTouch',
+      'transform',
+      'rotate',
+      'pinch',
+      'swipe',
+      'pan',
+      'longPress',
+      'tap',
+      'twoFingerPan',
+    ],
+  })
+  expect(gesture.getState()).toBe(frame)
+  controller.update({
+    onTap: tap,
+  })
+  handlers.onTouchEnd(end)
+  expect(tap).toHaveBeenCalledOnce()
+  controller.dispose()
+})

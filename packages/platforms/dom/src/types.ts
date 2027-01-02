@@ -33,7 +33,7 @@ export interface GestureTarget {
     options?: { passive?: boolean; capture?: boolean },
   ): void
   /**
-   * Hosting window for active pointer updates and cancellation on window blur.
+   * Owner document and window for pointer updates and cancellation on blur, pagehide or document hiding.
    */
   readonly ownerDocument?: {
     readonly defaultView: Pick<
@@ -92,7 +92,7 @@ export interface GestureTarget {
  */
 export interface BindGestureOptions {
   /**
-   * Inline touch-action value. Omit to keep the element's CSS policy.
+   * Inline CSS value or 'compute' for enabled plugins. Omit to keep the element's CSS policy.
    */
   touchAction?: string
   /**

@@ -13,7 +13,7 @@ export declare class OneTouchDirective {
   readonly oneTouchSwipe: EventEmitter<Payload<'onSwipe'>>;
   readonly oneTouchPinch: EventEmitter<Payload<'onPinch'>>;
   readonly oneTouchRotate: EventEmitter<Payload<'onRotate'>>;
-  readonly binding: import("@one-touch/bindings").GestureBinding<unknown, readonly [], true>;
+  readonly binding: GestureBinding$1;
   static ɵfac: i0.ɵɵFactoryDeclaration<OneTouchDirective, never>;
   static ɵdir: i0.ɵɵDirectiveDeclaration<OneTouchDirective, "[oneTouch]", ["oneTouch"], {
     "oneTouch": {
@@ -33,7 +33,7 @@ export declare class OneTouchDirective {
 // #endregion
 
 // #region Functions
-export declare function injectGesture<TRaw = unknown, const TPlugins extends readonly PluginRegistration[] = readonly []>(options?: UseGestureOptions$1<TRaw, TPlugins> | (() => UseGestureOptions$1<TRaw, TPlugins>)): GestureBinding$1<TRaw, TPlugins, true>;
+export declare function injectGesture<TRaw = unknown, const TPlugins extends readonly PluginRegistration[] = readonly [], const TOnly extends NonNullable<UseGestureOptions$1['only']> = NonNullable<UseGestureOptions$1['only']>>(options?: UseGestureOptions$1<TRaw, TPlugins, TOnly> | (() => UseGestureOptions$1<TRaw, TPlugins, TOnly>)): GestureBinding$1<TRaw, TPlugins, true, TOnly>;
 export declare function injectPluginGesture<const TPlugins extends readonly PluginRegistration[], TRaw = unknown>(options: PluginGestureOptions$1<TPlugins, TRaw> | (() => PluginGestureOptions$1<TPlugins, TRaw>)): GestureBinding$1<TRaw, TPlugins, false>;
 // #endregion
 

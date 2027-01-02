@@ -2,7 +2,7 @@ import { INPUT_TYPE } from '@one-touch/core'
 import type { GestureFrame, TouchPoint } from '@one-touch/core'
 import { getDistance } from '@one-touch/math'
 import type { PluginHooks } from '@one-touch/plugin'
-import { ADVANCED_DEFAULTS } from '../constants.ts'
+import { ADVANCED_DEFAULTS, BLOCK_MULTI_TOUCH } from '../constants.ts'
 import { assertLimits } from './limits.ts'
 
 /**
@@ -222,5 +222,19 @@ function createGroupTimingWindow(timing: {
           || frame.duration - firstRelease <= maxReleaseInterval)
       )
     },
+  }
+}
+
+/**
+ * Reserve multi-contact movement for group drags, swipes and transforms.
+ * @param hooks - Per-installation contact tracking.
+ * @returns Group handlers with native motion restrictions.
+ */
+export function reserveGroupMotion<TRaw>(
+  hooks: PluginHooks<TRaw>,
+): PluginHooks<TRaw> {
+  return {
+    ...hooks,
+    blockNative: BLOCK_MULTI_TOUCH,
   }
 }

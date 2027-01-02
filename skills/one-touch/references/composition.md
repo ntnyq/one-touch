@@ -2,6 +2,8 @@
 
 Append optional recognizers to the preset with `createGesture({ plugins: [createLongPressPan()], options: { longPressPan: { delay: 350 } } })`. Import factories from `one-touch/recognizers`. Other choices include `createEdgeSwipe`, `createMultiTap`, `createTwoFingerTap`, `createMultiFingerTap`, `createMultiFingerLongPress`, `createMultiFingerPan`, `createMultiFingerSwipe`, `createDoubleTapPan` and `createPressRepeat`. Keep configuration at the top level under the registered name.
 
+Use `onLongPress` for a single action at the delay. For hold-to-preview, register `createLongPressPan()` and handle `onLongPressPanStart`, `onLongPressPanEnd` and `onLongPressPanCancel`. An early release emits none of these phases. Call `gesture.cancel()` on interruption while mounted. Reset and destruction are silent.
+
 For a minimal set, register only the required plugins. Keep separately declared plugin tuples `as const` for event inference.
 
 ```ts
