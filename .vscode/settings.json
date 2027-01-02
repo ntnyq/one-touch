@@ -53,7 +53,8 @@
     "webp",
     "wechatide",
     "weixin",
-    "wxml"
+    "wxml",
+    "wxss"
   ],
   "cSpell.allowCompoundWords": true
 }

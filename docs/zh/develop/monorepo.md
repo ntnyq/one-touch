@@ -65,7 +65,7 @@ packages/
 
 ## 验证
 
-运行 `pnpm run release:check` 检查源码、文档、压缩包、示例和两端真机记录。详见[发布检查与真机验收](release.md)。
+运行 `pnpm run release:check` 检查源码、文档、压缩包和示例，按变更风险追加性能基准或双端真机验收。详见[发布检查与真机验收](release.md)。
 
 执行 `pnpm run test:contracts` 运行技能示例并核对双语导出列表。CI 还通过 `pnpm run test:packages` 对照同一份 API 清单检查打包后的运行时入口与类型声明。
 

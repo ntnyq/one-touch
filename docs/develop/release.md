@@ -21,7 +21,7 @@ pnpm install --frozen-lockfile
 pnpm run release:check
 ```
 
-Run `pnpm run release:local` without device reports to check formatting, lint, types, builds, unit tests, packed packages, examples and the docs build. After these checks pass, `pnpm run release:check` also runs `pnpm run release:devices`. Both commands leave versions, tags and the registry unchanged.
+`pnpm run release:local` checks formatting, lint, types, builds, unit tests, packed packages, examples and the docs build. `pnpm run release:check` then runs `pnpm run release:devices` to apply the checks required for this change. Both commands leave versions, tags and the registry unchanged.
 
 Run `pnpm run release:pack` to check runtime exports, examples and declarations against the same archives. After the checks pass, the script saves all archives and a `SHA256SUMS` file in dependency order under `.artifacts/tarballs/`. Tag releases still build fresh archives.
 
@@ -37,9 +37,23 @@ For an intentional API change, run `pnpm run api:update` at the repository root.
 
 The `pnpm run test:packages` command also runs the Taro and uni-app compilers and checks their WeChat output. Run [local simulator checks](compatibility.md) separately with `pnpm run test:simulator` after signing in to WeChat DevTools.
 
+## Checks by release risk
+
+Run `pnpm run release:risk` to preview the baseline, risk level and paths that require extra checks. The preview writes `.artifacts/release-risk.md` and `.artifacts/release-risk.json`. Run `pnpm run release:check` to execute the checks.
+
+| Risk   | Typical changes                                                                                                                                    | Additional checks                                         |
+| ------ | -------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
+| Low    | Documentation, tests, version bumps, dedicated type files, DOM and framework adapters                                                              | None                                                      |
+| Medium | General engine logic, recognizers, benchmark code                                                                                                  | `pnpm run bench` covers drag, pinch and lifecycle tracing |
+| High   | WeChat mini program and game adapters, WeChat examples and build inputs, touch normalization, session lifetime, dispatch and hot paths such as pan | Benchmarks and device sign-off on both iOS and Android    |
+
+`scripts/releaseRisk.ts` classifies paths and applies the highest risk in the diff. Dedicated type files include `*.d.ts`, `src/types.ts` and `src/types/`. Type and comment edits inside runtime files inherit the risk of the file. Benchmark execution failures block publication. The release owner reviews timing changes.
+
+The baseline is the highest stable `vX.Y.Z` tag reachable from the candidate, excluding the tag being published. Local checks include committed, staged, unstaged and non-ignored untracked files. Renames count both paths. Shallow clones or missing baselines require full checks. Fetch the complete history and tags to reassess. Low and medium risk releases can keep older device records. High risk releases validate both platforms against the current build ID.
+
 ## Device sign-off
 
-`pnpm run test:packages` builds the WeChat test page from packed libraries, checks both scroll bindings and uses a mock host to exercise hide, cancellation, removal, remount and isolation of late callbacks after reset. Before tagging, the release owner follows the [device procedure](compatibility.md#wechat-device-regression-on-ios-and-android) on both iOS and Android. Keep separate records for each device.
+`pnpm run test:packages` builds the WeChat test page from packed libraries, checks both scroll bindings and uses a mock host to exercise hide, cancellation, removal, remount and isolation of late callbacks after reset. Before tagging a high-risk release, the release owner follows the [device procedure](compatibility.md#wechat-device-regression-on-ios-and-android) on both iOS and Android. Keep separate records for each device.
 
 | Check                             | Acceptance                                                                                                                     | Evidence                                                                                            |
 | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------- |
@@ -78,13 +92,13 @@ Review all six entries in `scenarios` using `scroll`, `background`, `remount`, `
 
 ```sh
 pnpm run device:report
-pnpm run release:devices
+pnpm run device:check
 ```
 
 - `device:report` writes `report.md` and `report.json` under `.artifacts/wechat/`. Markdown summarizes environments, medians and deltas. JSON includes review details. Missing samples produce a pending report.
-- `release:devices` regenerates the report from the inputs and exits with a nonzero status for missing platforms, invalid samples, mismatched source or sample IDs, or any scenario without a pass. Reviewers check the evidence and performance changes.
+- `device:check` always regenerates the report from the inputs and exits with a nonzero status for missing platforms, invalid samples, mismatched source or sample IDs, or any scenario without a pass. Reviewers check the evidence and performance changes.
 - Review each platform’s `review.json` and either the two manual JSONL files or the replay data and captures before committing. Include only device metadata and references approved for publication. Remove personal details, credentials and signed URLs. Keep recordings and profiler files separately.
-- Routine CI runs automated tests. Local `release:check` checks device results before versioning. The tag workflow rechecks both committed device records, writes a GitHub Actions summary and stops publication if verification fails.
+- Local versioning and the tag workflow use the same risk assessment. GitHub Actions summarizes the decision and any required device results. A failed required check stops publication.
 
 Both WeChat examples passed [simulator regression checks](compatibility.md). The WeChat replay results for iOS and Android are archived for build `ae8f71f`. After sign-off, run `pnpm run release` on the reviewed branch to check and bump all packages together. Pushing the matching `v<version>` tag starts the publication workflow. It verifies every manifest against the tag and reruns checks before publishing to npm. If a check fails, fix the candidate and rerun the checks before publishing.
 

@@ -1,6 +1,8 @@
 # Roadmap
 
-See the [current API](../guide/api.md). Stage 10 adds automated release checks. The v0.0.1 tag is published. Device sign-off remains pending. The [workspace](monorepo.md) publishes both `one-touch` and individual `@one-touch/*` packages.
+See the [current API](../guide/api.md). Stage 10 adds automated release checks. Device sign-off remains pending. The [workspace](monorepo.md) publishes both `one-touch` and individual `@one-touch/*` packages.
+
+The v0.0.2 release includes multi-finger tap, long press, pan and plugin bindings from stage 17. Regression tests cover these features as well as contact replacement, cancellation, timer cleanup and packed imports.
 
 The [plugin development plan](../plans/plugins.md) tracks completed stages 12–19 separately from the project roadmap.
 
@@ -47,7 +49,6 @@ Versions indicate the intended order of work. Track implementation on the curren
 
 | Stage | Target | Work and acceptance criteria                                                                                                                                                                                                                                                    |
 | ----- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 17    | v0.0.2 | Multi-finger tap, long press, pan and plugin bindings are implemented. Recheck input validation, replacement, cancellation, timer cleanup and package imports.                                                                                                                  |
 | 18    | v0.1.0 | Start with swipe direction, angle and contact arrival timing, then DOM input filters and accidental clicks after dragging. Check scrolling, cancellation, teardown and WXS latency on WeChat iOS and Android.                                                                   |
 | 19    | v0.2.0 | Add edge pan, release-speed flicks, repeated multi-finger taps, holds after dragging and pressure activation. Test short travel, reversals, interruptions and competition.                                                                                                      |
 | 20    | v0.3.0 | Reuse mini game bindings for Douyin. Add mini program WebView, PixiJS coordinate mapping and Three.js camera and object examples. Verify teardown and coordinate transforms.                                                                                                    |
@@ -57,7 +58,7 @@ Versions indicate the intended order of work. Track implementation on the curren
 
 ### Workspace progress
 
-Stage 17 regression tests cover multi-contact recognition, plugin bindings, contact replacement, cancellation, timer cleanup and packed imports. Stage 18 implements `swipe.direction`, `axis`, `maxAngle`, `minDuration`, group press and release timing, and DOM `pointerTypes`, `preventClick`, `preventContextMenu` and `signal`. The five stage 19 [optional recognizers](../packages/recognizers.md) are implemented. Stage 18 still needs WeChat scroll, cancellation, unmount and WXS latency checks on iOS and Android.
+Stage 18 implements `swipe.direction`, `axis`, `maxAngle`, `minDuration`, group press and release timing, and DOM `pointerTypes`, `preventClick`, `preventContextMenu` and `signal`. The five stage 19 [optional recognizers](../packages/recognizers.md) are implemented. Stage 18 still needs WeChat scroll, cancellation, unmount and WXS latency checks on iOS and Android.
 
 Stage 20 covers [WeChat WebView packaging](compatibility.md#wechat-webview) and Chromium, Firefox and WebKit tests with PixiJS and Three.js. The Douyin Mini Game example passes bundling and simulated input replay, including a pixel ratio change on resume. Generated Alipay and Douyin mini programs pass page lifecycle tests. Loading the hosted page in WeChat and running the game in Douyin developer tools and on devices remain open.
 
@@ -105,7 +106,7 @@ Stage 14 supports fractional scrolling and optional reverse handoff. Stage 15 co
 
 Allow 30 minutes per host. Record time to first swipe, native vertical scroll and cancel rollback, plus any source reading needed. For failures include package version, host, configuration, minimal input, expected and observed events and a redacted replay. Prioritize blockers shared by two projects. Review continued use across three trials before expanding examples.
 
-The [npm release v0.0.1](https://www.npmjs.com/package/one-touch/v/0.0.1) predates these input and binding fixes. Use the workspace build for trials. The WeChat replay results for iOS and Android are archived for build `ae8f71f`.
+Install [one-touch v0.0.2](https://www.npmjs.com/package/one-touch/v/0.0.2) from npm to try plugin bindings. This release also fixes input validation and binding issues. The WeChat replay results for iOS and Android are archived for build `ae8f71f`.
 
 ## Image preview cancellation experiment
 

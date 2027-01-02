@@ -3,6 +3,7 @@
 import { createTestClock } from '@one-touch/test-utils'
 import { createDOMDriver } from '@one-touch/test-utils/dom'
 import { createMiniProgramDriver } from '@one-touch/test-utils/miniprogram'
+import type { Window as HappyWindow } from 'happy-dom'
 import { definePlugin } from 'one-touch/plugin'
 import { createTap } from 'one-touch/recognizers'
 import { act, createElement, StrictMode, useState } from 'react'
@@ -11,6 +12,8 @@ import { createRoot } from 'react-dom/client'
 import { assert, expect, it, vi } from 'vitest'
 import { usePluginGesture, useGesture } from '../src/index.ts'
 import type { GestureBinding } from '../src/index.ts'
+
+declare const happyDOM: HappyWindow['happyDOM']
 
 const touch = {
   identifier: 0,
@@ -421,10 +424,20 @@ it('disposes installed plugins when the first browser binding fails', () => {
     })
   }
 
-  expect(() => act(() => root.render(createElement(Surface)))).toThrow(
-    'Unknown gesture event: panEnd',
-  )
-  root.unmount()
+  const settings: { disableErrorCapturing: boolean } = happyDOM.settings
+  const { disableErrorCapturing } = settings
+
+  try {
+    // React 18 relies on the window error event to recover from commit errors.
+    settings.disableErrorCapturing = false
+    expect(() => act(() => root.render(createElement(Surface)))).toThrow(
+      'Unknown gesture event: panEnd',
+    )
+  } finally {
+    settings.disableErrorCapturing = disableErrorCapturing
+    root.unmount()
+  }
+
   expect(dispose).toHaveBeenCalledOnce()
   expect(clock.getPendingCount()).toBe(0)
   clock.advance(10)

@@ -57,7 +57,7 @@ Verify framework compilers and event forwarding in the Taro React, Taro Vue and 
 
 ## Verification
 
-Run `pnpm run release:check` to check source, documentation, archives, examples and device records for both platforms. See [release checks and device sign-off](release.md) for the version and tag workflow.
+Run `pnpm run release:check` to check source, documentation, archives and examples, with benchmarks and device checks based on risk. See [release checks and device sign-off](release.md) for the version and tag workflow.
 
 Run `pnpm run test:contracts` for the skill examples and bilingual export lists. CI also checks the same API manifest against packed runtime entries and declarations with `pnpm run test:packages`.
 
