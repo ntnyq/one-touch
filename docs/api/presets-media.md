@@ -104,6 +104,7 @@ Move or resize a crop in image coordinates without mutating image data.
           readonly axisAngle: 45
           readonly activationDelay: 0
           readonly maxPointers: 1
+          readonly resumeAfterMultiTouch: false
           readonly filterTaps: false
           readonly velocityWindow: 60
           readonly axis: 'auto'
@@ -112,6 +113,7 @@ Move or resize a crop in image coordinates without mutating image data.
           readonly threshold: 8
         },
         {
+          resumeAfterMultiTouch: boolean
           maxPointers: number
           velocityWindow: number
           isAxisLocked: boolean

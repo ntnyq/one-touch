@@ -132,3 +132,99 @@ it('updates callbacks through a hold and disposes timers across remounts', () =>
   expect(log).toHaveBeenLastCalledWith('new', 12)
   root.unmount()
 })
+
+it.each(['onTouchEnd', 'onTouchCancel'] as const)(
+  'clears a rejected %s before the same identifier is reused',
+  phase => {
+    const gesture = createGesture()
+    const handlers = createNativeTouchHandlers(gesture)
+    const error = new Error('rejected input')
+
+    handlers.onTouchStart(createNativeTouchEvent(1))
+    vi.spyOn(gesture, 'feed').mockImplementationOnce(() => {
+      throw error
+    })
+    expect(() => handlers[phase](createNativeTouchEvent(2, []))).toThrow(error)
+    expect(gesture.getState()).toBeUndefined()
+    expect(handlers.onTouchStart(createNativeTouchEvent(3))?.isFirst).toBe(true)
+    gesture.destroy()
+  },
+)
+
+it('preserves the active native contact when a move is rejected', () => {
+  const gesture = createGesture()
+  const handlers = createNativeTouchHandlers(gesture)
+
+  handlers.onTouchStart(createNativeTouchEvent(1))
+  const before = gesture.getState()
+
+  vi.spyOn(gesture, 'feed').mockImplementationOnce(() => {
+    throw new Error('move')
+  })
+  expect(() => handlers.onTouchMove(createNativeTouchEvent(2))).toThrow('move')
+  expect(gesture.getState()).toBe(before)
+  expect(handlers.onTouchEnd(createNativeTouchEvent(3, []))?.isLast).toBe(true)
+  gesture.destroy()
+})
+
+it('distinguishes blank identifiers from contact zero and preserves missing force', () => {
+  const gesture = createGesture()
+  const handlers = createNativeTouchHandlers(gesture)
+  const blank = {
+    ...touch,
+    identifier: '  ',
+  }
+
+  expect(
+    handlers.onTouchStart(createNativeTouchEvent(1, [blank], [blank])),
+  ).toBeUndefined()
+  const contact = {
+    identifier: 0,
+    pageX: 4,
+    pageY: 9,
+  }
+  const frame = handlers.onTouchStart({
+    nativeEvent: {
+      timestamp: 2,
+      touches: [contact],
+      changedTouches: [contact],
+    },
+  })
+
+  expect(frame?.points).toStrictEqual([
+    {
+      id: 0,
+      x: 4,
+      y: 9,
+    },
+  ])
+  expect(
+    handlers.onTouchEnd(createNativeTouchEvent(3, [], [blank]))?.type,
+  ).toBe('cancel')
+  expect(gesture.getState()).toBeUndefined()
+  gesture.destroy()
+})
+
+it('drops a stale release after an optionless native hook unmounts', () => {
+  const root = createRoot(document.createElement('div'))
+  const bindings: ReturnType<typeof useNativeGesture>[] = []
+
+  function Surface() {
+    bindings.push(useNativeGesture())
+
+    return null
+  }
+
+  flushSync(() => root.render(createElement(Surface)))
+  const binding = bindings.at(-1)
+
+  expect(
+    binding?.handlers.onTouchStart(createNativeTouchEvent(1))?.isFirst,
+  ).toBe(true)
+  root.unmount()
+  expect(
+    binding?.handlers.onTouchEnd(createNativeTouchEvent(2, [])),
+  ).toBeUndefined()
+  expect(binding?.gesture.getState()).toBeUndefined()
+  expect(binding?.gesture.getPlugins()).toBeUndefined()
+})

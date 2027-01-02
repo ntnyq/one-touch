@@ -118,7 +118,7 @@ pageClass: api-detail
   - `onStart` 处理会话首帧。
   - `onMove` 处理移动。
   - `onEnd` 处理最后一次正常抬起。
-  - `onCancel` 处理中断。
+  - `onCancel` 仅在整个会话取消时调用。局部取消通过 `onFrame` 传递。
   - `shouldPreserveOnRelease` 正常抬指且未发出事件时保留匹配历史。当前轮次失败只取消本轮任务，上一轮已胜出的识别器仍可完成延迟确认。
   - `reset` 重置识别状态。
   - `destroy` 释放插件资源。

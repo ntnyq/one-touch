@@ -23,6 +23,8 @@
 pnpm add @one-touch/plugin @one-touch/manager
 ```
 
+With `pointerCancel: 'contact'` on the manager, partial cancellation reaches plugin `onFrame` and manager `onInput`. Only terminal cancellation invokes the plugin’s `onCancel` hook and clears the session.
+
 ## Local plugin types
 
 Use an event dictionary with `definePlugin` to keep types local to an installation. Each `event<T>()` declares the payload for one key. TypeScript checks `emit`, callback parameters, `subscribe` and `once` against that key. The marker performs no runtime validation.

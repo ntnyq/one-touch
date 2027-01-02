@@ -45,7 +45,7 @@ export function mount(surface: HTMLElement) {
 ## 滚动与清理
 
 - 省略 `touchAction` 时保留页面 CSS。横向拖动区可用 `pan-y` 保留纵向滚动。仅在需要接管平移和缩放的区域使用 `none`。绑定器不调用 `preventDefault()`。
-- 按下时尝试捕获指针，忽略悬停和鼠标非主键按下。抬起只移除对应指针。活动指针失去捕获或收到取消事件时，整个会话取消。抬起后收到的捕获丢失事件会被忽略。
+- 直接按下绑定元素时尝试捕获指针，忽略悬停和鼠标非主键按下。抬起只移除对应指针。默认情况下，活动指针失去捕获或收到取消事件时，整个会话取消。抬起后收到的捕获丢失事件会被忽略。
 - 解绑移除监听、释放捕获、恢复设置前的行内样式，并调用 `reset()` 清理会话和定时器。实例可再次绑定。永久卸载时再调用 `destroy()`。
 
 在仓库根目录执行 `pnpm run example:h5`，打开 Vite 输出的地址，路径为 `/examples/h5/`。在真机上分别测试区域内外的滚动、双指缩放、移出边界后抬指，以及按住时卸载。
@@ -105,9 +105,11 @@ export function mountDesktop(surface: HTMLElement) {
 
 `bindWheel` 和 `bindTrackpad` 的第三个参数为 `WheelOptions`，默认使用被动监听。已有回调若需阻止滚动，升级时传入 `{ passive: false }`，并且仅在 `event.cancelable === true` 时调用 `event.preventDefault?.()`。
 
-鼠标拖动期间，元素或窗口失焦、打开上下文菜单，或移动事件的 `buttons` 明确显示主键已松开时，绑定器取消会话并释放捕获。缺少 `buttons` 时跳过按键判断，触控笔和触摸输入也跳过该判断。
+鼠标拖动期间，元素失焦、打开上下文菜单，或移动事件的 `buttons` 明确显示主键已松开时，绑定器取消会话并释放捕获。缺少 `buttons` 时跳过按键判断，触控笔和触摸输入也跳过该判断。
 
 ## 浏览器输入策略
+
+在 `createGesture` 或 `createSession` 上设置 `pointerCancel: 'contact'`，可在 `pointercancel`、`lostpointercapture` 或 `touchcancel` 时保留其余活动触点。窗口失焦和 `cancelOnLeave` 仍取消整个会话。
 
 `pointerTypes` 按按下时的设备类型过滤，例如 `['touch', 'pen']`。省略时接受所有设备，空数组禁用触点输入。Touch Events 回退按 `touch` 处理。`preventClick: true` 需要注册了 `pan` 的管理器，在 `panEnd` 后捕获并拦截下一次指针点击。新按下会清除拦截标记，键盘点击保留。`preventContextMenu: true` 阻止目标上的默认菜单。两项默认关闭。传入 `signal` 后，调用 `AbortController.abort()` 会解绑；已中止的信号跳过绑定。
 
@@ -115,7 +117,11 @@ export function mountDesktop(surface: HTMLElement) {
 
 `buttons` 是允许的鼠标按键位掩码，范围为 0 到 31。主键为 1（默认），次键为 2，中键为 4，后退和前进键分别为 8 和 16。设为 3 可接受主键或次键，0 禁用鼠标。使用次键拖动时，设置 `preventContextMenu: true` 避免浏览器菜单中断拖动。移动时允许的按键全部松开会取消会话。
 
-`ignore` 接受 CSS 选择器（例如 `'button, input'`）或接收原始事件的判断函数。仅在按下时检查。目标匹配选择器或判断函数返回 `true` 时，忽略该触点及其后续的移动、抬起和取消。`cancelOnLeave` 默认关闭。开启后，移动或抬起时任一参与触点超出目标的 `getBoundingClientRect()` 会取消整个会话，包括待触发的长按。边界上的点仍有效，检查使用坐标映射前的浏览器坐标。
+按下子元素时，绑定元素保留子元素的原生点击和指针捕获。绑定器在窗口的捕获阶段跟踪活动指针，即使子元素阻止冒泡也能处理松开事件。未捕获的指针即将进入 iframe 时，绑定器会请求指针捕获。若捕获失败，则取消会话。窗口失焦会取消当前的鼠标、触控笔和触摸会话。
+
+同一元素上的多个绑定共享同一指针的捕获，最后一个绑定停止跟踪该指针时才释放捕获。恢复原有行内 `touch-action` 时保留 `!important`，解绑也会保留外部代码对优先级的修改。
+
+`ignore` 接受 CSS 选择器（例如 `'button, input'`）或接收原始事件的判断函数。仅在按下时检查。选择器匹配事件路径中绑定元素以内的后代，包括开放式 Shadow DOM 中的元素。后代匹配选择器或判断函数返回 `true` 时，忽略该触点及其后续的移动、抬起和取消。`cancelOnLeave` 默认关闭。开启后，移动或抬起时任一参与触点超出目标的 `getBoundingClientRect()` 会取消整个会话，包括待触发的长按。边界上的点仍有效，检查使用坐标映射前的浏览器坐标。
 
 将滚动容器传入 `createAutoScroll({ container })`。拖动时调用 `update({ x, y })` 传入视口坐标，松手或取消时调用 `stop()`，卸载时调用 `destroy()`。
 

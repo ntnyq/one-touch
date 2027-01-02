@@ -23,6 +23,8 @@
 
 动态组装列表时，可在 `createManager` 前调用 `validatePlugins(plugins, rules)`。通过[诊断码](../develop/plugin-api.md#registration-diagnostics)定位命名冲突、依赖缺失、对象引用不匹配、顺序错误、循环依赖和无效规则。校验保留原始输入，跳过配置解析和初始化。
 
+管理器设置 `pointerCancel: 'contact'` 后，局部取消会触发插件的 `onFrame` 和管理器的 `onInput`。`onCancel` 和会话清理只在整场取消时执行。
+
 ## 示例
 
 从 `one-touch/manager` 导入 `createManager`。每个交互区域创建一个实例。下面的配置允许双指缩放和旋转同时生效，拖动和长按由最先激活的识别器处理。

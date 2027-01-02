@@ -44,6 +44,7 @@ export declare function createCarouselPreset<const P extends readonly PluginRegi
   readonly axisAngle: 45;
   readonly activationDelay: 0;
   readonly maxPointers: 1;
+  readonly resumeAfterMultiTouch: false;
   readonly filterTaps: false;
   readonly velocityWindow: 60;
   readonly axis: "auto";
@@ -51,6 +52,7 @@ export declare function createCarouselPreset<const P extends readonly PluginRegi
   readonly shouldLockAxis: false;
   readonly threshold: 8;
 }, {
+  resumeAfterMultiTouch: boolean;
   maxPointers: number;
   velocityWindow: number;
   isAxisLocked: boolean;
@@ -81,6 +83,7 @@ export declare function createDrawerPreset<const P extends readonly PluginRegist
   readonly axisAngle: 45;
   readonly activationDelay: 0;
   readonly maxPointers: 1;
+  readonly resumeAfterMultiTouch: false;
   readonly filterTaps: false;
   readonly velocityWindow: 60;
   readonly axis: "auto";
@@ -88,6 +91,7 @@ export declare function createDrawerPreset<const P extends readonly PluginRegist
   readonly shouldLockAxis: false;
   readonly threshold: 8;
 }, {
+  resumeAfterMultiTouch: boolean;
   maxPointers: number;
   velocityWindow: number;
   isAxisLocked: boolean;
@@ -100,6 +104,7 @@ export declare function createImageCropPreset<const P extends readonly PluginReg
   readonly axisAngle: 45;
   readonly activationDelay: 0;
   readonly maxPointers: 1;
+  readonly resumeAfterMultiTouch: false;
   readonly filterTaps: false;
   readonly velocityWindow: 60;
   readonly axis: "auto";
@@ -107,6 +112,7 @@ export declare function createImageCropPreset<const P extends readonly PluginReg
   readonly shouldLockAxis: false;
   readonly threshold: 8;
 }, {
+  resumeAfterMultiTouch: boolean;
   maxPointers: number;
   velocityWindow: number;
   isAxisLocked: boolean;
@@ -150,6 +156,7 @@ export declare function createSplitPanePreset<const P extends readonly PluginReg
   readonly axisAngle: 45;
   readonly activationDelay: 0;
   readonly maxPointers: 1;
+  readonly resumeAfterMultiTouch: false;
   readonly filterTaps: false;
   readonly velocityWindow: 60;
   readonly axis: "auto";
@@ -157,6 +164,7 @@ export declare function createSplitPanePreset<const P extends readonly PluginReg
   readonly shouldLockAxis: false;
   readonly threshold: 8;
 }, {
+  resumeAfterMultiTouch: boolean;
   maxPointers: number;
   velocityWindow: number;
   isAxisLocked: boolean;

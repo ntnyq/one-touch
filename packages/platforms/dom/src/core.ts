@@ -1,6 +1,8 @@
 import { INPUT_TYPE } from '@one-touch/core'
 import type { GestureInstance, InputType, TouchPoint } from '@one-touch/core'
-import { POINTER_TYPE } from './constants.ts'
+import { createCapture, isPointer } from './capture.ts'
+import type { PointerSample } from './capture.ts'
+import { POINTER_TYPE, POINTER_UPDATES } from './constants.ts'
 import {
   PRIMARY_MASK,
   acceptsButton,
@@ -22,84 +24,6 @@ import type { GestureTarget, BindGestureOptions } from './types.ts'
  * DOM button index for the secondary mouse button used by the context menu.
  */
 const SECONDARY_BUTTON = 2
-
-/**
- * Coordinates and button state supplied by pointer events.
- */
-interface PointerSample extends Partial<NonNullable<TouchPoint['pen']>> {
-  /**
-   * Identifier stable until release or cancellation.
-   */
-  pointerId: number
-  /**
-   * Device category used to filter mouse buttons.
-   */
-  pointerType: string
-  /**
-   * Changed button, zero for primary mouse down.
-   */
-  button: number
-  /**
-   * Bit mask of held buttons when reported by the host.
-   */
-  buttons?: number
-  /**
-   * Horizontal viewport position in CSS pixels.
-   */
-  clientX: number
-  /**
-   * Vertical viewport position in CSS pixels.
-   */
-  clientY: number
-  /**
-   * Normalized device pressure, including zero on release.
-   */
-  pressure: number
-  /**
-   * Event time in milliseconds.
-   */
-  timeStamp: number
-}
-
-/**
- * Manage pointer capture independently of the gesture session.
- * @param target - Element receiving pointer events.
- * @returns Capture operations and cleanup for contacts dropped by a reset.
- */
-function createCapture(target: GestureTarget) {
-  const captured = new Set<number>()
-
-  function release(id: number) {
-    if (captured.delete(id)) {
-      try {
-        target.releasePointerCapture?.(id)
-      } catch {
-        // The browser may already have retired this pointer.
-      }
-    }
-  }
-
-  function capture(id: number) {
-    try {
-      if (target.setPointerCapture) {
-        target.setPointerCapture(id)
-        captured.add(id)
-      }
-    } catch {
-      // Detached elements and inactive pointers can reject capture.
-    }
-  }
-
-  function clear() {
-    captured.forEach(release)
-  }
-
-  return {
-    capture,
-    release,
-    clear,
-  }
-}
 
 /**
  * Copy stylus axes only for pen input. Older devices report neutral values.
@@ -158,10 +82,10 @@ function createContacts(
     }
   }
 
-  function interruptMouse() {
+  function interrupt(mouseOnly: boolean) {
     syncPointers()
 
-    if (mice.size) {
+    if (mouseOnly ? mice.size : pointers.size) {
       try {
         gesture.cancel()
       } finally {
@@ -171,7 +95,7 @@ function createContacts(
   }
 
   return {
-    interruptMouse,
+    interrupt,
     remove,
     pointers,
     mice,
@@ -191,7 +115,17 @@ function createPointers(
   gesture: GestureInstance,
   options: BindGestureOptions,
 ) {
-  const { capture, release, clear } = createCapture(target)
+  // A window listener can see a different path from a closed shadow root.
+  // Deduplicate by event identity within this binding only.
+  const forwarded = new WeakSet<object>()
+  const { capture, release, clear } = createCapture(
+    target,
+    (type, event) => {
+      forwarded.add(event)
+      handle(type, event)
+    },
+    () => contacts.syncPointers(),
+  )
 
   const contacts = createContacts(gesture, release)
   const { pointers, mice } = contacts
@@ -204,11 +138,11 @@ function createPointers(
       contacts.remove(id)
     } else if (type !== INPUT_TYPE.cancel) {
       if (type === INPUT_TYPE.start) {
+        capture(event)
+
         if (event.pointerType === POINTER_TYPE.mouse) {
           mice.add(id)
         }
-
-        capture(id)
       }
 
       pointers.set(id, point)
@@ -223,15 +157,22 @@ function createPointers(
     })
   }
 
+  const handle = createPointerHandler({
+    target,
+    gesture,
+    contacts,
+    options,
+    forward,
+  })
+
   return {
-    handle: createPointerHandler({
-      target,
-      gesture,
-      contacts,
-      options,
-      forward,
-    }),
-    interruptMouse: contacts.interruptMouse,
+    handle(type: InputType, event: unknown) {
+      if (!isPointer(event) || !forwarded.delete(event)) {
+        handle(type, event)
+      }
+    },
+    interruptMouse: () => contacts.interrupt(true),
+    interrupt: () => contacts.interrupt(false),
     clear() {
       mice.clear()
       pointers.clear()
@@ -301,20 +242,6 @@ function isValidPointerSample(event: Partial<PointerSample>) {
         event.twist,
         event.tangentialPressure,
       ].every(value => value === undefined || Number.isFinite(value)))
-  )
-}
-
-/**
- * Identify the pointer event family before accessing pointer coordinates.
- * @param event - Value delivered by a pointer listener.
- * @returns Whether the event carries a pointer identifier.
- */
-function isPointer(event: unknown): event is PointerSample {
-  return (
-    typeof event === 'object'
-    && event !== null
-    && 'pointerId' in event
-    && Number.isFinite(event.pointerId)
   )
 }
 
@@ -470,13 +397,21 @@ function registerInputListeners({
     })
   }
 
+  const host = target.ownerDocument?.defaultView
+
   if ('onpointerdown' in target) {
+    if (host) {
+      listeners.listen(host, 'blur', pointers.interrupt)
+    }
+
     listenForMouse(target, listeners, pointers.interruptMouse, options)
 
     listenForPointerEvent('pointerdown', INPUT_TYPE.start)
-    listenForPointerEvent('pointermove', INPUT_TYPE.move)
-    listenForPointerEvent('pointerup', INPUT_TYPE.end)
-    listenForPointerEvent('pointercancel', INPUT_TYPE.cancel)
+
+    for (const [name, type] of Object.entries(POINTER_UPDATES)) {
+      listenForPointerEvent(name, type)
+    }
+
     listenForPointerEvent('lostpointercapture', INPUT_TYPE.cancel)
   } else {
     if (options.preventContextMenu === true) {
@@ -485,6 +420,10 @@ function registerInputListeners({
 
     if (allowed && !allowed.has(POINTER_TYPE.touch)) {
       return
+    }
+
+    if (host) {
+      listeners.listen(host, 'blur', () => gesture.cancel())
     }
 
     bindTouches(target, gesture, listeners, {
@@ -569,8 +508,6 @@ function listenForMouse(
   interrupt: () => void,
   options: BindGestureOptions,
 ) {
-  const host = target.ownerDocument?.defaultView
-
   listeners.listen(target, 'contextmenu', event => {
     if (options.preventContextMenu === true) {
       preventDefault(event)
@@ -584,8 +521,4 @@ function listenForMouse(
     interrupt()
   })
   listeners.listen(target, 'blur', interrupt)
-
-  if (host) {
-    listeners.listen(host, 'blur', interrupt)
-  }
 }

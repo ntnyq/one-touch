@@ -181,3 +181,26 @@ it.each([
     manager.destroy()
   },
 )
+
+it('stops the release frame when a deferred winner resets the manager', () => {
+  const onInput = vi.fn<() => void>()
+  const manager = createManager({
+    plugins: [high, low],
+    rules: [createExclusiveRule('high', 'low')],
+    onInput,
+  })
+  const onTap = vi.fn<() => void>(() => manager.reset())
+
+  manager.subscribe('tap', onTap)
+  manager.feed(start)
+  expect(onTap).not.toHaveBeenCalled()
+  manager.feed({
+    ...start,
+    type: 'end',
+    points: [],
+  })
+  expect(onTap).toHaveBeenCalledOnce()
+  expect(onInput).toHaveBeenCalledOnce()
+  expect(manager.feed(start)?.isFirst).toBe(true)
+  manager.destroy()
+})

@@ -1,5 +1,5 @@
 import type { Point } from '@one-touch/math'
-import type { INPUT_TYPE } from './constants.ts'
+import type { INPUT_TYPE, POINTER_CANCEL } from './constants.ts'
 
 export type { Point } from '@one-touch/math'
 
@@ -101,6 +101,11 @@ export interface GestureFrame<TRaw = unknown> extends GestureInput<TRaw> {
  * @template TRaw - Native event type passed to the input callback.
  */
 export interface CoreGestureOptions<TRaw = unknown> {
+  /**
+   * Retain surviving contacts on a scoped cancellation. Explicit cancel() always ends the session.
+   * @default 'session'
+   */
+  pointerCancel?: (typeof POINTER_CANCEL)[keyof typeof POINTER_CANCEL]
   /**
    * Convert viewport coordinates before computing geometry. Identifiers and
    * pressure are preserved. Omit to keep the input coordinate system.

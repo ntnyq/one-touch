@@ -608,3 +608,87 @@ it('maps each list entry independently even with a shared id or reused object', 
   session.cancel()
   expect(mapPoint).toHaveBeenCalledTimes(4)
 })
+
+it('scopes cancellation to admitted contacts without mapping survivors twice', () => {
+  const c = {
+    ...b,
+    id: 3,
+  }
+  const session = createSession({
+    pointerCancel: 'contact',
+    mapPoint({ x, y }) {
+      return {
+        x: x + 10,
+        y,
+      }
+    },
+  })
+
+  session.feed(createInput('start', 20, [a, b, c]))
+  const partial = session.feed(
+    createInput(
+      'cancel',
+      32,
+      [
+        c,
+        b,
+        a,
+        {
+          ...a,
+          id: 9,
+        },
+      ],
+      [b],
+    ),
+  )
+
+  expect(partial).toMatchObject({
+    type: 'cancel',
+    isLast: false,
+    isFirst: false,
+    duration: 12,
+    points: [
+      {
+        id: 0,
+        x: 10,
+      },
+      {
+        id: 3,
+        x: 14,
+      },
+    ],
+    changedPoints: [
+      {
+        id: 2,
+        x: 14,
+      },
+    ],
+    center: {
+      x: 12,
+      y: 3,
+    },
+  })
+  expect(session.feed(createInput('cancel', 34, [a, c], [b]))).toBeUndefined()
+  expect(session.getState()).toBe(partial)
+  expect(session.feed(createInput('cancel', 36, [a, c], []))?.isLast).toBe(true)
+  session.feed(createInput('start', 40, [a, b]))
+  session.cancel()
+  expect(session.getState()).toBeUndefined()
+  session.destroy()
+})
+
+it('keeps session-wide cancellation as the default and validates the scope', () => {
+  const session = createSession()
+
+  session.feed(createInput('start', 0, [a, b]))
+  expect(
+    session.feed(createInput('cancel', 1, [a], [b]))?.points,
+  ).toStrictEqual([])
+  expect(() =>
+    createSession({
+      // @ts-expect-error Unknown cancellation scope from an untyped host.
+      pointerCancel: 'unknown',
+    }),
+  ).toThrow(RangeError)
+  session.destroy()
+})

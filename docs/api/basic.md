@@ -30,6 +30,8 @@ Create a gesture manager with the built-in recognizers for one interaction surfa
 
   Use `options` for thresholds and callbacks, `mapPoint` to transform coordinates and `plugins` to append recognizers.
 
+  Set `pointerCancel: 'contact'` at the top level and `resumeAfterMultiTouch: true` under `pan`. [Contact cancellation and continuous dragging](../guide/api.md#contact-cancellation)
+
 - **Returns**
 
   The manager accepts snapshots through `feed()` and event subscriptions through `subscribe()`. Call `destroy()` when the surface is removed.

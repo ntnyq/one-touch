@@ -24,6 +24,7 @@ Pass `gesture.getState()?.points ?? []` as the third argument to `normalizeTouch
 
 - `normalizeTouch(type: InputType, event: TouchEventLike, previous?: readonly TouchPoint[])` returns a `GestureInput`. It copies identifier, clientX, clientY and optional force to id, x, y and pressure. Both touch lists accept array-like objects.
 - `createSession<T>({ onInput })` creates a session. `feed(input)` returns the same `GestureFrame<T>` delivered to the callback, or undefined for ignored input. Supply the full active list in `points` and include lifted contacts in `changedPoints`.
+- `pointerCancel` defaults to `'session'`. Set `pointerCancel: 'contact'` to retain previously tracked contacts still in `points` and absent from `changedPoints` on a `cancel` frame. A partial cancellation has `isLast: false`. Changes containing only unrelated IDs are ignored. The session ends when no contacts remain, when `changedPoints` is empty or when you call `cancel()`.
 - `getState()` returns the active frame. `cancel()` sends a cancellation while `reset()` clears silently. `disable()` cancels and pauses input, `enable()` resumes it and `destroy()` stops it permanently.
 
 ## Example

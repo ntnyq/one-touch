@@ -32,6 +32,32 @@ function isElement(
 }
 
 /**
+ * Check for the native path method without depending on a global Event class.
+ * @param event - Browser event or custom host sample.
+ * @returns Whether the event exposes its propagation path.
+ */
+function hasComposedPath(
+  event: object,
+): event is { composedPath(): readonly unknown[] } {
+  return 'composedPath' in event && typeof event.composedPath === 'function'
+}
+
+/**
+ * Read the propagation path visible to the listener across shadow boundaries.
+ * @param event - Native event or a sample from a custom host.
+ * @returns The visible path when the host supplies one.
+ */
+export function getEventPath(event: object): readonly unknown[] | undefined {
+  if (hasComposedPath(event)) {
+    const path = event.composedPath()
+
+    return path.length ? path : undefined
+  }
+
+  return undefined
+}
+
+/**
  * Inspect descendants only, including nested content inside ignored controls.
  * @param target - Surface at which to stop walking up the tree.
  * @param event - Original pointer or touch start.
@@ -54,6 +80,12 @@ export function isIgnoredTarget(
     || !('target' in event)
   ) {
     return false
+  }
+
+  const path = getEventPath(event)
+
+  if (path) {
+    return matchesPath(path, target, ignore)
   }
 
   let node: unknown = event.target
@@ -172,4 +204,29 @@ function canMeasureTarget(target: GestureTarget): target is GestureTarget & {
     'getBoundingClientRect' in target
     && typeof target.getBoundingClientRect === 'function'
   )
+}
+
+/**
+ * Match only descendants visible below the binding in the propagation path.
+ * @param path - Nodes ordered from the press origin to the window.
+ * @param target - Exclusive boundary for selector matching.
+ * @param selector - Validated ignore selector.
+ * @returns Whether a descendant matches the selector.
+ */
+function matchesPath(
+  path: readonly unknown[],
+  target: GestureTarget,
+  selector: string,
+) {
+  for (const node of path) {
+    if (node === target) {
+      break
+    }
+
+    if (isElement(node) && node.matches(selector)) {
+      return true
+    }
+  }
+
+  return false
 }

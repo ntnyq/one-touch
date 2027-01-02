@@ -480,3 +480,41 @@ it('checks identifiers before scoping a partial move or release', () => {
   ).toBe('cancel')
   expect(gesture.getState()).toBeUndefined()
 })
+
+it('continues the remaining local touch after a scoped native cancellation', () => {
+  const gesture = createSession({
+    pointerCancel: 'contact',
+  })
+  const handlers = createTouchHandlers(gesture)
+  const other = {
+    ...touch,
+    identifier: 2,
+  }
+  const foreign = {
+    ...touch,
+    identifier: 3,
+  }
+
+  handlers.onTouchStart({
+    ...event,
+    touches: [touch, other],
+    changedTouches: [touch, other],
+  })
+  const partial = handlers.onTouchCancel({
+    ...event,
+    touches: [other, foreign],
+    changedTouches: [touch],
+  })
+
+  expect(partial?.isLast).toBe(false)
+  expect(partial?.points.map(point => point.id)).toStrictEqual([2])
+  expect(
+    handlers.onTouchCancel({
+      ...event,
+      touches: [],
+      changedTouches: [other],
+    })?.isLast,
+  ).toBe(true)
+  expect(gesture.getState()).toBeUndefined()
+  gesture.destroy()
+})

@@ -68,6 +68,7 @@ export interface BuiltinOptions {
     axisAngle?: number;
     activationDelay?: number;
     maxPointers?: number;
+    resumeAfterMultiTouch?: boolean;
     filterTaps?: boolean;
     velocityWindow?: number;
     axis?: Axis;

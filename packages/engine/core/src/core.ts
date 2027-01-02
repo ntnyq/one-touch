@@ -1,4 +1,4 @@
-import { INPUT_TYPE } from './constants.ts'
+import { INPUT_TYPE, POINTER_CANCEL } from './constants.ts'
 import { isFinitePoint, resolveFrame } from './session.ts'
 import type {
   CoreGestureOptions,
@@ -29,14 +29,14 @@ export function createSession<TRaw = unknown>(
   let isEnabled = true
   let isDestroyed = false
   let onInput = options.onInput
-  const mapPoint = options.mapPoint
+  const { mapPoint, retainContacts } = resolveSessionOptions(options)
 
   /**
    * Update the active session before notifying the input observer.
    * @returns The resolved frame, or `undefined` for ignored input.
    */
   function applyInputFrame(input: GestureInput<TRaw>) {
-    const frame = resolveFrame(input, active)
+    const frame = resolveFrame(input, active, retainContacts)
 
     if (frame) {
       active = frame.isLast ? undefined : frame
@@ -70,7 +70,7 @@ export function createSession<TRaw = unknown>(
 
   return {
     /**
-     * Process a complete snapshot. Cancellation ends the entire session.
+     * Process a complete snapshot. Cancellation ends the entire session by default.
      * @param input - Normalized touch input.
      * @returns The accepted frame, or undefined for ignored input.
      * @example
@@ -228,4 +228,22 @@ function prepareInput<TRaw>(
   }
 
   return mapPoint ? mapInputCoordinates(input, mapPoint) : input
+}
+
+/**
+ * Capture coordinate mapping and validate the scope before accepting input.
+ * @param options - Session settings supplied by the caller.
+ * @returns Fixed mapping and cancellation behavior for this session.
+ */
+function resolveSessionOptions<TRaw>(options: CoreGestureOptions<TRaw>) {
+  const { mapPoint, pointerCancel = POINTER_CANCEL.session } = options
+
+  if (!Object.values(POINTER_CANCEL).includes(pointerCancel)) {
+    throw new RangeError('Invalid pointerCancel policy')
+  }
+
+  return {
+    mapPoint,
+    retainContacts: pointerCancel === POINTER_CANCEL.contact,
+  }
 }

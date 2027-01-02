@@ -1,7 +1,7 @@
 import { INPUT_TYPE } from '@one-touch/core'
 import type { GestureFrame, Point } from '@one-touch/core'
 import type { BuiltinOptions, MotionEvent } from '@one-touch/plugin'
-import { AXIS } from '@one-touch/plugin'
+import { AXIS, POINTER_COUNT } from '@one-touch/plugin'
 import { GESTURE_DEFAULTS } from '../constants.ts'
 import type { createContact } from './contact.ts'
 import { assertDelay, assertLimits } from './limits.ts'
@@ -23,13 +23,14 @@ export function createPanSampler<TRaw>(
   contact: ReturnType<typeof createContact<TRaw>>,
   settings: Pick<
     Required<BuiltinOptions['pan']>,
-    'maxPointers' | 'velocityWindow'
+    'maxPointers' | 'velocityWindow' | 'resumeAfterMultiTouch'
   >,
 ) {
   const { maxPointers, velocityWindow } = settings
 
   if (
-    maxPointers === 1
+    !settings.resumeAfterMultiTouch
+    && maxPointers === POINTER_COUNT.single
     && velocityWindow === GESTURE_DEFAULTS.pan.velocityWindow
   ) {
     return contact
@@ -52,6 +53,7 @@ function trackPrimary<TRaw>(
 ) {
   let first: GestureFrame<TRaw>['points'][number] | undefined
   let last: MotionEvent<TRaw> | undefined
+  let start = 0
 
   function reset() {
     first = undefined
@@ -62,9 +64,19 @@ function trackPrimary<TRaw>(
   return {
     reset,
     flags: contact.flags,
+    /**
+     * Seed the next delta and velocity without restarting press recognition.
+     * @param frame - Transition to one remaining contact.
+     */
+    resume(frame: GestureFrame<TRaw>) {
+      first = frame.points[0]
+      start = frame.timeStamp
+      last = computeMotion(frame.center, undefined, frame, velocityWindow)
+    },
     read(frame: GestureFrame<TRaw>) {
       if (frame.isFirst) {
         last = undefined
+        start = frame.timeStamp
         first = frame.points[0]
         contact.read(frame)
       }
@@ -79,15 +91,13 @@ function trackPrimary<TRaw>(
         last,
         {
           ...frame,
-          center: {
-            x: center.x,
-            y: center.y,
-          },
+          duration: frame.timeStamp - start,
+          center,
         },
         velocityWindow,
       )
       const isInterrupted =
-        frame.type === INPUT_TYPE.cancel
+        (frame.isLast && frame.type === INPUT_TYPE.cancel)
         || frame.points.length > maxPointers
         || interrupted
 
@@ -153,9 +163,14 @@ export function createPanPolicy(settings: Required<BuiltinOptions['pan']>) {
     axisAngle,
     filterTaps,
     activationDelay,
+    resumeAfterMultiTouch,
     maxPointers,
     velocityWindow,
   } = settings
+
+  if (typeof resumeAfterMultiTouch !== 'boolean') {
+    throw new TypeError('Expected a boolean resumeAfterMultiTouch')
+  }
 
   assertDelay(velocityWindow)
 
@@ -179,6 +194,7 @@ export function createPanPolicy(settings: Required<BuiltinOptions['pan']>) {
   const radians = (axisAngle * Math.PI) / 180
 
   return {
+    resumeAfterMultiTouch,
     maxPointers,
     velocityWindow,
     isAxisLocked: shouldLockAxis || axis !== AXIS.auto,
@@ -219,8 +235,13 @@ function getPrimaryPosition(
   const current = frame.points.find(point => point.id === first.id)
   const lifted = frame.changedPoints.find(point => point.id === first.id)
 
+  const { x, y } = current ?? lifted ?? last?.center ?? first
+
   return {
-    center: current ?? lifted ?? last?.center ?? first,
+    center: {
+      x,
+      y,
+    },
     interrupted:
       !current
       && (!frame.isLast || (frame.changedPoints.length > 0 && !lifted)),
@@ -255,5 +276,26 @@ function resolveAxis(settings: Required<BuiltinOptions['pan']>) {
     axis,
     axisThreshold,
     shouldLockAxis,
+  }
+}
+
+/**
+ * Identify the transition from multiple contacts to one surviving identifier.
+ * @returns A per-pan frame check that ignores replacements and new sessions.
+ */
+export function createPanTransition() {
+  let previous: GestureFrame['points'] = []
+
+  return (frame: GestureFrame) => {
+    const before = previous
+
+    previous = frame.points
+
+    return (
+      before.length >= POINTER_COUNT.pair
+      && frame.points.length === POINTER_COUNT.single
+      && (frame.type === INPUT_TYPE.end || frame.type === INPUT_TYPE.cancel)
+      && before.some(point => point.id === frame.points[0]?.id)
+    )
   }
 }

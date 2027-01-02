@@ -33,7 +33,7 @@ export interface GestureTarget {
     options?: { passive?: boolean; capture?: boolean },
   ): void
   /**
-   * Hosting window for mouse interruption when focus leaves the page.
+   * Hosting window for active pointer updates and cancellation on window blur.
    */
   readonly ownerDocument?: {
     readonly defaultView: Pick<
@@ -106,7 +106,7 @@ export interface BindGestureOptions {
    */
   buttons?: number
   /**
-   * Skip presses on matching descendants or when the native start predicate returns true.
+   * Skip matching descendants on the visible event path, including open shadow roots, or skip presses when the predicate returns true.
    */
   ignore?: string | ((event: unknown) => boolean)
   /**

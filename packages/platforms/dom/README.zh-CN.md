@@ -67,9 +67,15 @@ export function mount(surface: HTMLElement) {
 
 ## 输入过滤与移出取消
 
+在 `createGesture` 或 `createSession` 上设置 `pointerCancel: 'contact'`，可在 `pointercancel`、`lostpointercapture` 或 `touchcancel` 时保留其余活动触点。窗口失焦和 `cancelOnLeave` 仍取消整个会话。
+
 `buttons` 是允许的鼠标按键位掩码，范围为 0 到 31。主键为 1（默认），次键为 2，中键为 4，后退和前进键分别为 8 和 16。设为 3 可接受主键或次键，0 禁用鼠标。使用次键拖动时，设置 `preventContextMenu: true` 避免浏览器菜单中断拖动。移动时允许的按键全部松开会取消会话。
 
-`ignore` 接受 CSS 选择器（例如 `'button, input'`）或接收原始事件的判断函数。仅在按下时检查。目标匹配选择器或判断函数返回 `true` 时，忽略该触点及其后续的移动、抬起和取消。`cancelOnLeave` 默认关闭。开启后，移动或抬起时任一参与触点超出目标的 `getBoundingClientRect()` 会取消整个会话，包括待触发的长按。边界上的点仍有效，检查使用坐标映射前的浏览器坐标。
+按下子元素时，绑定元素保留子元素的原生点击和指针捕获。绑定器在窗口的捕获阶段跟踪活动指针，即使子元素阻止冒泡也能处理松开事件。未捕获的指针即将进入 iframe 时，绑定器会请求指针捕获。若捕获失败，则取消会话。窗口失焦会取消当前的鼠标、触控笔和触摸会话。
+
+同一元素上的多个绑定共享同一指针的捕获，最后一个绑定停止跟踪该指针时才释放捕获。恢复原有行内 `touch-action` 时保留 `!important`，解绑也会保留外部代码对优先级的修改。
+
+`ignore` 接受 CSS 选择器（例如 `'button, input'`）或接收原始事件的判断函数。仅在按下时检查。选择器匹配事件路径中绑定元素以内的后代，包括开放式 Shadow DOM 中的元素。后代匹配选择器或判断函数返回 `true` 时，忽略该触点及其后续的移动、抬起和取消。`cancelOnLeave` 默认关闭。开启后，移动或抬起时任一参与触点超出目标的 `getBoundingClientRect()` 会取消整个会话，包括待触发的长按。边界上的点仍有效，检查使用坐标映射前的浏览器坐标。
 
 ## 拖动自动滚动
 

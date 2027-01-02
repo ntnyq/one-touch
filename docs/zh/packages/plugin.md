@@ -19,6 +19,8 @@
 
 已有的 `AdvancedOptions` 对象可以省略 `multiFingerTap`、`multiFingerLongPress` 和 `multiFingerPan`。三项配置均可通过 `pointers` 指定触点数。注册后，`GestureEventMap` 为 `multiFingerTap` 和 `multiFingerLongPress` 提供 `GestureFrame`，为 `multiFingerPanStart`、`multiFingerPan`、`multiFingerPanEnd` 和 `multiFingerPanCancel` 提供 `MotionEvent`。
 
+管理器设置 `pointerCancel: 'contact'` 后，局部取消会触发插件的 `onFrame` 和管理器的 `onInput`。`onCancel` 和会话清理只在整场取消时执行。
+
 ## 插件局部类型
 
 使用 `definePlugin` 时，可通过事件对象声明插件局部类型。每个 `event<T>()` 声明一个事件的载荷类型，TypeScript 据此检查 `emit`、回调参数、`subscribe` 和 `once`。事件标记仅用于类型推导，运行时不校验载荷。

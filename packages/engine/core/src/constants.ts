@@ -15,7 +15,21 @@ export const INPUT_TYPE = {
    */
   end: 'end',
   /**
-   * The current session is interrupted.
+   * One or more contacts are interrupted. The default policy ends the session.
    */
   cancel: 'cancel',
+} as const
+
+/**
+ * Scope of a cancellation sample supplied to feed().
+ */
+export const POINTER_CANCEL = {
+  /**
+   * Interrupt all contacts, including those still reported by the host.
+   */
+  session: 'session',
+  /**
+   * Retire only the changed contacts in a complete snapshot.
+   */
+  contact: 'contact',
 } as const

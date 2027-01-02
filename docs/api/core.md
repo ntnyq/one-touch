@@ -118,9 +118,9 @@ Identify the four phases of touch input.
 
 - **Details**
 
-  A contact joins on `start`, changes position on `move` and lifts on `end`. A `cancel` interrupts the session.
+  A contact joins on `start`, changes position on `move` and lifts on `end`. A `cancel` interrupts the session by default.
 
-  An `end` can leave other fingers on the surface. Check `frame.isLast` to detect the end of the entire session.
+  An `end` or a scoped `cancel` can leave other fingers on the surface. Check `frame.isLast` to detect the end of the entire session.
 
 - **Example**
 
@@ -264,6 +264,7 @@ Input subscription for one gesture session.
 
   ```ts
   interface CoreGestureOptions<TRaw = unknown> {
+    pointerCancel?: 'session' | 'contact'
     mapPoint?: (point: Point) => Point
     onInput?: (frame: GestureFrame<TRaw>) => void
   }
@@ -271,6 +272,7 @@ Input subscription for one gesture session.
 
 - **Members**
 
+  - `pointerCancel` defaults to `'session'`. Set `pointerCancel: 'contact'` to retain previously tracked contacts still in `points` and absent from `changedPoints` on a `cancel` frame. A partial cancellation has `isLast: false`. Changes containing only unrelated IDs are ignored. The session ends when no contacts remain, when `changedPoints` is empty or when you call `cancel()`.
   - `mapPoint` Convert viewport coordinates before computing geometry. Identifiers and pressure are preserved. Omit to keep the input coordinate system.
   - `onInput` Called synchronously for each accepted frame, including end and cancel.
 

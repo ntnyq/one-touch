@@ -19,6 +19,8 @@ Only `@one-touch/plugin` exports the following members.
 
 Existing `AdvancedOptions` objects can omit `multiFingerTap`, `multiFingerLongPress` and `multiFingerPan`. Set `pointers` on each option to specify the contact count. `GestureEventMap` maps `multiFingerTap` and `multiFingerLongPress` to `GestureFrame` and `multiFingerPanStart`, `multiFingerPan`, `multiFingerPanEnd` and `multiFingerPanCancel` to `MotionEvent`.
 
+With `pointerCancel: 'contact'` on the manager, partial cancellation reaches plugin `onFrame` and manager `onInput`. Only terminal cancellation invokes the plugin’s `onCancel` hook and clears the session.
+
 ## Local plugin types
 
 Use an event dictionary with `definePlugin` to keep types local to an installation. Each `event<T>()` declares the payload for one key. TypeScript checks `emit`, callback parameters, `subscribe` and `once` against that key. The marker performs no runtime validation.

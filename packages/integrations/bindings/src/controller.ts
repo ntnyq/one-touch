@@ -64,6 +64,9 @@ function installGesturePlugins<TRaw>(
       ...settings,
     },
     plugins,
+    ...(options.pointerCancel !== undefined && {
+      pointerCancel: options.pointerCancel,
+    }),
     ...(options.mapPoint && {
       mapPoint: options.mapPoint,
     }),
@@ -91,10 +94,10 @@ function installGesturePlugins<TRaw>(
     ref: browser.ref,
     dispose: () => detachManager(browser.clear, manager),
     update(next: BindingSettings<TRaw>) {
+      browser.update(next)
       trace = next.trace
       onInput = next.onInput
       updateCallbacks(next)
-      browser.update(next)
     },
   }
 }

@@ -1,5 +1,5 @@
 import { INPUT_TYPE } from '@one-touch/core'
-import { definePlugin } from '@one-touch/plugin'
+import { definePlugin, POINTER_COUNT } from '@one-touch/plugin'
 import type {
   BuiltinOptions,
   MotionEvent,
@@ -12,9 +12,14 @@ import {
   PAN_INTENT,
   PHASE_INDEX,
 } from '../../constants.ts'
+import type { ContactSample } from '../../shared/contact.ts'
 import { createContact } from '../../shared/contact.ts'
 import { getDirection, getDominantAxis } from '../../shared/motion.ts'
-import { createPanSampler, createPanPolicy } from '../../shared/pan.ts'
+import {
+  createPanSampler,
+  createPanPolicy,
+  createPanTransition,
+} from '../../shared/pan.ts'
 import type { PanIntent } from '../../types.ts'
 
 /**
@@ -59,73 +64,104 @@ type PanContext<TRaw> = PluginContext<
  * @returns Hooks for one drag session.
  */
 function trackPan<TRaw>(context: PanContext<TRaw>): PluginHooks<TRaw> {
-  const { getShared, fail, emit, options: settings } = context
-  const events = GESTURE_EVENTS.pan
+  const { getShared, options: settings } = context
   const contact = createPanSampler(getShared(createContact<TRaw>), settings)
-  const intent = createIntent<TRaw>(contact.flags, settings)
-  let isRejected = false
+  const progress = createPanProgress(context, contact)
+  const shouldResume = settings.resumeAfterMultiTouch
+    ? createPanTransition()
+    : undefined
 
-  /**
-   * Check movement intent before updating the pan.
-   */
-  function handlePanMove(event: MotionEvent<TRaw>, offset: number) {
-    const { flags } = contact
-    const intentState = intent.resolve(event, offset)
-
-    if (intentState === PAN_INTENT.rejected) {
-      isRejected = true
-      fail('Pan axis mismatch')
-    } else if (intentState === PAN_INTENT.accepted) {
-      const payload = intent.createPayload(event)
-
-      flags.isPanning = true
-      emit(events[PHASE_INDEX.start], payload)
-      emit(events[PHASE_INDEX.update], payload)
-    }
-  }
-
-  context.onReset(() => intent.reset())
+  context.onReset(progress.reset)
   context.onReset(contact.reset)
 
   return {
-    onStart() {
-      intent.reset()
-      isRejected = false
-    },
+    onStart: progress.reset,
     onFrame(frame) {
-      if (isRejected) {
-        return
-      }
-
+      const transition = shouldResume?.(frame) === true
       const sample = contact.read(frame)
+      const interrupted = !sample || sample.isInterrupted
 
-      if (!sample) {
-        fail('Contact interrupted')
+      if (transition && 'resume' in contact && interrupted) {
+        // A tracked primary may itself be the finger that just lifted.
+        progress.finish(sample, true)
+        progress.reset()
+        contact.resume(frame)
 
         return
       }
 
-      const { event, flags, isInterrupted, offset } = sample
+      if (progress.isRejected()) {
+        return
+      }
 
-      if (isInterrupted || frame.isLast) {
-        if (flags.isPanning) {
-          emit(
-            isInterrupted
-              ? events[PHASE_INDEX.cancel]
-              : events[PHASE_INDEX.end],
-            intent.createPayload(event),
-          )
-        } else {
-          fail(
-            isInterrupted ? 'Contact interrupted' : 'Pan threshold not reached',
-          )
-        }
+      if (interrupted || frame.isLast) {
+        progress.finish(sample, frame.points.length >= POINTER_COUNT.pair)
       } else if (frame.type === INPUT_TYPE.move) {
-        if (flags.isPanning) {
-          emit(events[PHASE_INDEX.update], intent.createPayload(event))
-        } else {
-          handlePanMove(event, offset)
-        }
+        progress.move(sample)
+      }
+    },
+  }
+}
+
+/**
+ * Resolve activation and deliver one drag segment at a time.
+ * @param context - Pan callbacks and gesture competition controls.
+ * @param contact - Shared activation and tap tolerance state.
+ * @returns Operations for movement, interruption and a fresh motion baseline.
+ */
+function createPanProgress<TRaw>(
+  context: PanContext<TRaw>,
+  contact: Pick<ContactSample<TRaw>, 'flags'>,
+) {
+  const { fail, emit, options: settings } = context
+  const events = GESTURE_EVENTS.pan
+  const { flags } = contact
+  const intent = createIntent<TRaw>(flags, settings)
+  let isRejected = false
+
+  function reset() {
+    intent.reset()
+    isRejected = false
+    flags.isPanning = false
+  }
+
+  return {
+    reset,
+    isRejected: () => isRejected,
+    finish(sample: ContactSample<TRaw> | undefined, waiting: boolean) {
+      if (sample && flags.isPanning) {
+        emit(
+          sample.isInterrupted
+            ? events[PHASE_INDEX.cancel]
+            : events[PHASE_INDEX.end],
+          intent.createPayload(sample.event),
+        )
+      } else if (!waiting || !settings.resumeAfterMultiTouch) {
+        fail(
+          !sample || sample.isInterrupted
+            ? 'Contact interrupted'
+            : 'Pan threshold not reached',
+        )
+      }
+    },
+    move({ event, offset }: ContactSample<TRaw>) {
+      if (flags.isPanning) {
+        emit(events[PHASE_INDEX.update], intent.createPayload(event))
+
+        return
+      }
+
+      const intentState = intent.resolve(event, offset)
+
+      if (intentState === PAN_INTENT.rejected) {
+        isRejected = true
+        fail('Pan axis mismatch')
+      } else if (intentState === PAN_INTENT.accepted) {
+        const payload = intent.createPayload(event)
+
+        flags.isPanning = true
+        emit(events[PHASE_INDEX.start], payload)
+        emit(events[PHASE_INDEX.update], payload)
       }
     },
   }

@@ -233,6 +233,10 @@ export const GESTURE_DEFAULTS = {
      */
     maxPointers: POINTER_COUNT.single,
     /**
+     * Require a new press after interrupted multi-touch by default.
+     */
+    resumeAfterMultiTouch: false,
+    /**
      * Apply only the pan threshold by default.
      */
     filterTaps: false,

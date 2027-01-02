@@ -21,17 +21,20 @@ Track dragging until release or interruption.
 
 - **Parameters**
 
-  | Option            | Default | Meaning                                                     |
-  | ----------------- | ------- | ----------------------------------------------------------- |
-  | `axisAngle`       | `45`    | Maximum initial deviation from the dominant axis in degrees |
-  | `activationDelay` | `0`     | Earliest activation time in ms                              |
-  | `maxPointers`     | `1`     | Maximum simultaneous contacts                               |
-  | `filterTaps`      | `false` | Require travel beyond the tap tolerance                     |
-  | `velocityWindow`  | `60`    | Release smoothing window in ms, zero disables smoothing     |
-  | `axis`            | `auto`  | Required axis                                               |
-  | `axisThreshold`   | `0`     | Axis decision distance, zero uses the activation distance   |
-  | `shouldLockAxis`  | `false` | Lock the first dominant axis                                |
-  | `threshold`       | `8`     | Minimum activation distance                                 |
+  | Option                  | Default | Meaning                                                     |
+  | ----------------------- | ------- | ----------------------------------------------------------- |
+  | `axisAngle`             | `45`    | Maximum initial deviation from the dominant axis in degrees |
+  | `activationDelay`       | `0`     | Earliest activation time in ms                              |
+  | `maxPointers`           | `1`     | Maximum simultaneous contacts                               |
+  | `resumeAfterMultiTouch` | `false` | Allow the remaining finger to start a new drag segment      |
+  | `filterTaps`            | `false` | Require travel beyond the tap tolerance                     |
+  | `velocityWindow`        | `60`    | Release smoothing window in ms, zero disables smoothing     |
+  | `axis`                  | `auto`  | Required axis                                               |
+  | `axisThreshold`         | `0`     | Axis decision distance, zero uses the activation distance   |
+  | `shouldLockAxis`        | `false` | Lock the first dominant axis                                |
+  | `threshold`             | `8`     | Minimum activation distance                                 |
+
+  `resumeAfterMultiTouch` defaults to `false`. Enable it to start a new drag segment when one finger remains after multi-touch interrupted the drag. Displacement, velocity, axis and activation delay restart at the surviving position. The next qualifying move emits `panStart` followed by `pan`. If `maxPointers` allows the original primary finger to keep dragging, its baseline stays unchanged. A normal lift needs only the pan option. To resume after an interruption, also set `pointerCancel: 'contact'` on the manager. Pan duration measures the segment while `onInput` keeps the full session duration. No new press is synthesized, so tap, hold and swipe recognition stay interrupted. Existing competition rules still apply.
 
 - **Returns**
 

@@ -137,6 +137,7 @@ export declare function createPan(options?: BuiltinOptions['pan']): import("@one
   readonly axisAngle: 45;
   readonly activationDelay: 0;
   readonly maxPointers: 1;
+  readonly resumeAfterMultiTouch: false;
   readonly filterTaps: false;
   readonly velocityWindow: 60;
   readonly axis: "auto";
@@ -144,6 +145,7 @@ export declare function createPan(options?: BuiltinOptions['pan']): import("@one
   readonly shouldLockAxis: false;
   readonly threshold: 8;
 }, {
+  resumeAfterMultiTouch: boolean;
   maxPointers: number;
   velocityWindow: number;
   isAxisLocked: boolean;

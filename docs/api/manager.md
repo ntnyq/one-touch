@@ -24,6 +24,8 @@ Create an isolated input session with a chosen set of recognizers and compositio
 
   Provide plugins in processing order through `config.plugins`. Fixed tuples are checked for [event and callback name conflicts](./registrations.md#checked-plugins). Use `config.rules` to coordinate recognizers. Set `config.options` by plugin name, for example `options: { tap: { tolerance: 8 } }`.
 
+  `pointerCancel` defaults to `'session'`. Set `pointerCancel: 'contact'` to retain previously tracked contacts still in `points` and absent from `changedPoints` on a `cancel` frame. A partial cancellation has `isLast: false`. Changes containing only unrelated IDs are ignored. The session ends when no contacts remain, when `changedPoints` is empty or when you call `cancel()`. Partial cancellation reaches plugin `onFrame` and manager `onInput`. Only terminal cancellation invokes the plugin’s `onCancel` hook and clears the session.
+
 - **Returns**
 
   A `GestureManager`. TypeScript infers event names, callback payloads and methods on `extensions` from the plugin tuple.

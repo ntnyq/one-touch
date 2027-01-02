@@ -1,3 +1,23 @@
+import { INPUT_TYPE } from '@one-touch/core'
+
+/**
+ * Pointer updates that may arrive outside the surface after an accepted press.
+ */
+export const POINTER_UPDATES = {
+  /**
+   * Continue tracking motion beyond the bounds.
+   */
+  pointermove: INPUT_TYPE.move,
+  /**
+   * Retire the released contact.
+   */
+  pointerup: INPUT_TYPE.end,
+  /**
+   * Report the interrupted pointer to the session cancellation policy.
+   */
+  pointercancel: INPUT_TYPE.cancel,
+} as const
+
 /**
  * Native pointer categories used by the DOM input filters.
  */

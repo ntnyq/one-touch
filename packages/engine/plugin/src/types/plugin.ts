@@ -448,7 +448,7 @@ export interface PluginHooks<TRaw> {
    */
   onEnd?: (frame: GestureFrame<TRaw>) => void
   /**
-   * Handle cancellation before session reset.
+   * Handle terminal cancellation before session reset. Partial cancellations reach onFrame.
    * @param frame - Normalized session input.
    * @example
    * ```typescript

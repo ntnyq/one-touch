@@ -33,6 +33,7 @@ Drag horizontally between adjacent slides.
           readonly axisAngle: 45
           readonly activationDelay: 0
           readonly maxPointers: 1
+          readonly resumeAfterMultiTouch: false
           readonly filterTaps: false
           readonly velocityWindow: 60
           readonly axis: 'auto'
@@ -41,6 +42,7 @@ Drag horizontally between adjacent slides.
           readonly threshold: 8
         },
         {
+          resumeAfterMultiTouch: boolean
           maxPointers: number
           velocityWindow: number
           isAxisLocked: boolean
@@ -114,6 +116,7 @@ Drag a bottom drawer upward to open it.
           readonly axisAngle: 45
           readonly activationDelay: 0
           readonly maxPointers: 1
+          readonly resumeAfterMultiTouch: false
           readonly filterTaps: false
           readonly velocityWindow: 60
           readonly axis: 'auto'
@@ -122,6 +125,7 @@ Drag a bottom drawer upward to open it.
           readonly threshold: 8
         },
         {
+          resumeAfterMultiTouch: boolean
           maxPointers: number
           velocityWindow: number
           isAxisLocked: boolean
@@ -196,6 +200,7 @@ Resize two adjacent panes using the leading pane's share of the available span.
           readonly axisAngle: 45
           readonly activationDelay: 0
           readonly maxPointers: 1
+          readonly resumeAfterMultiTouch: false
           readonly filterTaps: false
           readonly velocityWindow: 60
           readonly axis: 'auto'
@@ -204,6 +209,7 @@ Resize two adjacent panes using the leading pane's share of the available span.
           readonly threshold: 8
         },
         {
+          resumeAfterMultiTouch: boolean
           maxPointers: number
           velocityWindow: number
           isAxisLocked: boolean

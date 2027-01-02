@@ -1,6 +1,6 @@
 import { createSession } from '@one-touch/core'
 import { createGestureDriver } from '@one-touch/test-utils'
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
 import { createNestedGesture } from '../src/index.ts'
 
 it('hands off once at the boundary and leaves vertical input to native scrolling', () => {
@@ -147,3 +147,104 @@ it('keeps native ownership through reversals when reselection is enabled', () =>
   driver.destroy()
   child.destroy()
 })
+
+it('hands the full movement to the parent when the child consumes zero pixels', () => {
+  const frames: string[] = []
+  const child = createSession({
+    onInput: frame => frames.push(`child ${frame.type}`),
+  })
+  const parent = createSession({
+    onInput(frame) {
+      frames.push(`parent ${frame.type} ${frame.center.x}`)
+    },
+  })
+  const driver = createGestureDriver(() =>
+    createNestedGesture([
+      {
+        gesture: child,
+        accepts() {
+          return {
+            x: 0,
+            y: 0,
+          }
+        },
+      },
+      {
+        gesture: parent,
+      },
+    ]),
+  )
+
+  driver.press({
+    x: 5,
+  })
+  driver.move({
+    x: 25,
+  })
+  driver.release()
+  expect(frames).toStrictEqual([
+    'child start',
+    'child cancel',
+    'parent start 5',
+    'parent move 25',
+    'parent end 25',
+  ])
+  driver.destroy()
+  child.destroy()
+  parent.destroy()
+})
+
+it.each([
+  ['native', 1],
+  ['accepts', 2],
+] as const)(
+  'stops routing a stale move after reset in the %s callback',
+  (phase, calls) => {
+    const child = createSession()
+    const parent = createSession()
+    const native = vi.fn<() => boolean>(() => false)
+    const accepts = vi.fn<() => boolean>(() => true)
+    const parentAccepts = vi.fn<() => boolean>(() => true)
+    const nested = createNestedGesture(
+      [
+        {
+          gesture: child,
+          accepts,
+        },
+        {
+          gesture: parent,
+          accepts: parentAccepts,
+        },
+      ],
+      {
+        native,
+      },
+    )
+    const driver = createGestureDriver(() => nested)
+    const predicates = {
+      native,
+      accepts,
+    }
+
+    driver.press()
+    predicates[phase].mockImplementationOnce(() => {
+      nested.reset()
+
+      return false
+    })
+    driver.move({
+      x: 20,
+    })
+    expect(nested.getState()).toBeUndefined()
+    expect(child.getState()).toBeUndefined()
+    expect(parent.getState()).toBeUndefined()
+    expect(accepts).toHaveBeenCalledTimes(calls)
+    expect(parentAccepts).not.toHaveBeenCalled()
+    driver.release()
+    driver.press()
+    expect(child.getState()?.isFirst).toBe(true)
+    driver.destroy()
+    child.destroy()
+    parent.destroy()
+  },
+)

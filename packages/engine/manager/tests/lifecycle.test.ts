@@ -835,3 +835,197 @@ it('replaces nested option values as a unit and skips a patch with identical ref
   })
   manager.destroy()
 })
+
+it.each([-1, Number.NaN, Infinity])(
+  'rejects a plugin delay of %s and clears earlier work in the same frame',
+  delay => {
+    const clock = createTestClock()
+    const run = vi.fn<() => void>()
+    const plugin = definePlugin({
+      name: 'timer',
+      events: [],
+      setup({ schedule }) {
+        return {
+          onStart() {
+            schedule(5, run)
+            schedule(delay, run)
+          },
+        }
+      },
+    })
+    const manager = createManager({
+      clock,
+      plugins: [plugin],
+    })
+
+    expect(() => manager.feed(start)).toThrow('Invalid timer delay')
+    expect(manager.getState()).toBeUndefined()
+    expect(clock.getPendingCount()).toBe(0)
+    clock.advance(10)
+    expect(run).not.toHaveBeenCalled()
+    manager.destroy()
+  },
+)
+
+it('rejects nested input and admits a fresh session after the outer frame fails', () => {
+  const clock = createTestClock()
+  const run = vi.fn<() => void>()
+  const onInput = vi.fn<() => void>()
+  const manager = createManager({
+    clock,
+    plugins: [createDelayedPlugin(run)],
+    onInput,
+  })
+
+  onInput.mockImplementationOnce(() => {
+    manager.feed(start)
+  })
+  expect(() => manager.feed(start)).toThrow('Nested gesture dispatch')
+  expect(manager.getState()).toBeUndefined()
+  expect(clock.getPendingCount()).toBe(0)
+  expect(manager.feed(start)?.isFirst).toBe(true)
+  clock.advance(10)
+  expect(run).toHaveBeenCalledOnce()
+  manager.destroy()
+})
+
+it('skips remaining filters when the first predicate resets the session', () => {
+  const first = vi.fn<() => boolean>(() => true)
+  const second = vi.fn<() => boolean>(() => true)
+  const manager = createManager({
+    plugins: [
+      definePlugin({
+        name: 'first',
+        events: [],
+        enabled: first,
+        setup() {
+          return {
+            onFrame() {},
+          }
+        },
+      }),
+      definePlugin({
+        name: 'second',
+        events: [],
+        apply: second,
+        setup() {
+          return {
+            onFrame() {},
+          }
+        },
+      }),
+    ],
+  })
+
+  first.mockImplementationOnce(() => {
+    manager.reset()
+
+    return true
+  })
+  manager.feed(start)
+  expect(second).not.toHaveBeenCalled()
+  expect(manager.getState()).toBeUndefined()
+  manager.feed(start)
+  expect(second).toHaveBeenCalledOnce()
+  manager.destroy()
+})
+
+it('ignores cancellation and timer registration during cleanup and after destruction', () => {
+  const clock = createTestClock()
+  const run = vi.fn<() => void>()
+  const reset = vi.fn<() => void>()
+  const plugin = definePlugin({
+    name: 'cleanup',
+    events: [],
+    setup({ schedule, onReset }) {
+      onReset(reset)
+
+      return {
+        extension: {
+          enqueue: () => schedule(1, run),
+        },
+      }
+    },
+  })
+  const manager = createManager({
+    clock,
+    plugins: [plugin],
+  })
+  const { enqueue } = manager.extensions.cleanup
+
+  reset.mockImplementation(() => {
+    manager.cancel()
+    enqueue()
+  })
+  manager.feed(start)
+  manager.reset()
+  expect(reset).toHaveBeenCalledOnce()
+  expect(clock.getPendingCount()).toBe(0)
+  manager.destroy()
+  manager.cancel()
+  const stop = enqueue()
+
+  expect(clock.getPendingCount()).toBe(0)
+  stop()
+  clock.advance(1)
+  expect(run).not.toHaveBeenCalled()
+})
+
+it('preserves plugin tasks on partial cancel and cleans up on terminal cancel', () => {
+  const clock = createTestClock()
+  const run = vi.fn<() => void>()
+  const phases: string[] = []
+  const probe = definePlugin({
+    name: 'probe',
+    events: [],
+    setup({ schedule, onReset }) {
+      onReset(() => phases.push('reset'))
+
+      return {
+        onStart() {
+          schedule(10, run)
+        },
+        onCancel: () => phases.push('terminal'),
+        onFrame: frame => phases.push(frame.type),
+      }
+    },
+  })
+  const manager = createManager({
+    plugins: [probe],
+    clock,
+    pointerCancel: 'contact',
+  })
+  const second = {
+    ...point,
+    id: 2,
+  }
+
+  manager.feed(
+    createInput('start', {
+      points: [point, second],
+    }),
+  )
+  manager.feed(
+    createInput('cancel', {
+      points: [point],
+      changedPoints: [second],
+    }),
+  )
+  clock.advance(10)
+  expect(run).toHaveBeenCalledOnce()
+  expect(phases).toStrictEqual(['start', 'cancel'])
+  manager.feed(
+    createInput('cancel', {
+      points: [],
+      changedPoints: [point],
+    }),
+  )
+  expect(phases).toStrictEqual([
+    'start',
+    'cancel',
+    'terminal',
+    'cancel',
+    'reset',
+  ])
+  manager.destroy()
+})

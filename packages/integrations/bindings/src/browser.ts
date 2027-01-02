@@ -26,19 +26,38 @@ export function createBrowserTarget<TRaw>(manager: GestureInstance<TRaw>) {
   let detach: (() => void) | undefined
 
   /**
-   * Bind browser input once a session and target are available.
+   * Install the next policy before detaching the previous listeners.
+   * @param next - Private policy snapshot to commit after successful registration.
    */
-  function attachBrowserListeners() {
-    if (!target || detach) {
+  function attachBrowserListeners(next = current) {
+    if (!target || (detach && next === current)) {
+      current = next
+
       return
+    }
+
+    // A replacement needs its own binding identity. Signal setup may roll
+    // back the new listeners before they own the shared manager's reset.
+    const previous = detach
+    let committed = false
+    const session = {
+      ...manager,
+      reset() {
+        if (committed) {
+          manager.reset()
+        }
+      },
     }
 
     detach = bindGesture(
       target,
       // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- The caller selects the native event type for the bound platform.
-      manager as GestureInstance,
-      current,
+      session as GestureInstance,
+      next,
     )
+    committed = true
+    current = next
+    previous?.()
   }
 
   function clear() {
@@ -59,8 +78,14 @@ export function createBrowserTarget<TRaw>(manager: GestureInstance<TRaw>) {
 
   function update(options: BindGestureOptions) {
     if (hasBrowserPolicyChanged(current, options)) {
-      clear()
-      current = snapshotBrowserPolicy(options)
+      attachBrowserListeners(snapshotBrowserPolicy(options))
+
+      return
+    }
+
+    // Both input families consult this private snapshot only on press.
+    if (typeof options.ignore === 'function') {
+      current.ignore = options.ignore
     }
 
     attachBrowserListeners()
@@ -86,7 +111,15 @@ function hasBrowserPolicyChanged(
   const { pointerTypes } = options
 
   return (
-    BROWSER_KEYS.some(key => current[key] !== options[key])
+    BROWSER_KEYS.some(
+      key =>
+        current[key] !== options[key]
+        && !(
+          key === 'ignore'
+          && typeof current.ignore === 'function'
+          && typeof options.ignore === 'function'
+        ),
+    )
     || current.pointerTypes?.length !== pointerTypes?.length
     || pointerTypes?.some((type, i) => type !== current.pointerTypes?.[i])
       === true

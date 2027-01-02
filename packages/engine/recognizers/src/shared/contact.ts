@@ -119,7 +119,7 @@ export interface ContactFlags {
 /**
  * Per-frame motion and shared recognition state.
  */
-interface ContactSample<TRaw> {
+export interface ContactSample<TRaw> {
   /**
    * Motion relative to the initial contact.
    */

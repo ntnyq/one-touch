@@ -110,7 +110,7 @@ Per-manager state returned by setup.
   - `onStart` Handle the first frame of a session.
   - `onMove` Handle each movement.
   - `onEnd` Handle the final normal release.
-  - `onCancel` Handle cancellation before session reset.
+  - `onCancel` runs only when the entire session is cancelled. Observe partial cancellations in `onFrame`.
   - `shouldPreserveOnRelease` Keep matching history after a silent release. A losing round cancels its own tasks. A previous winner can still confirm its pending result.
   - `reset` Clear session state while retaining subscriptions.
   - `destroy` Release all resources even when reset has never run.

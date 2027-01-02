@@ -132,6 +132,26 @@ Recognizers validate and capture settings during setup. Invalid values throw `Ra
 
 A pan begins on a qualifying move and suppresses taps and pending holds. By default, a second finger interrupts single-contact recognition until the next session. Pan and swipe events expose delta since the previous frame, movement since touch down and average velocity in input units per millisecond. A swipe may follow a pan.
 
+## Contact cancellation and continuous dragging {#contact-cancellation}
+
+```ts
+import { createGesture } from 'one-touch'
+
+const gesture = createGesture({
+  pointerCancel: 'contact',
+  pan: { resumeAfterMultiTouch: true },
+  onPan: event => console.log(event.delta, event.movement),
+})
+```
+
+`pointerCancel` defaults to `'session'`. Set `pointerCancel: 'contact'` to retain previously tracked contacts still in `points` and absent from `changedPoints` on a `cancel` frame. A partial cancellation has `isLast: false`. Changes containing only unrelated IDs are ignored. The session ends when no contacts remain, when `changedPoints` is empty or when you call `cancel()`.
+
+`pan.resumeAfterMultiTouch` defaults to `false`. Enable it to start a new drag segment when one finger remains after multi-touch interrupted the drag. Displacement, velocity, axis and activation delay restart at the surviving position. The next qualifying move emits `panStart` followed by `pan`. If `maxPointers` allows the original primary finger to keep dragging, its baseline stays unchanged.
+
+A normal lift needs only the pan option. To resume after an interruption, enable both options. Pan duration measures the segment while `onInput` keeps the full session duration. No new press is synthesized, so tap, hold and swipe recognition stay interrupted. Existing competition rules still apply.
+
+Partial cancellation reaches plugin `onFrame` and manager `onInput`. Only terminal cancellation invokes the plugin’s `onCancel` hook and clears the session.
+
 ## Pair gestures and transforms {#pair-gestures-and-transforms}
 
 | Option and default                                                | Callbacks                                                                    |
@@ -231,7 +251,7 @@ When a bare session rejects a release or cancellation during coordinate mapping,
 
 Both `bindWheel` and `bindTrackpad` accept a third argument of type `WheelOptions`. Listeners are passive by default. If an existing handler calls `preventDefault`, pass `{ passive: false }` and call `event.preventDefault?.()` only when `event.cancelable === true`.
 
-A mouse drag is canceled on element or window blur, a context menu, or a move whose `buttons` mask reports the primary button released. Capture is released. Missing button data and pen or touch moves do not trigger this check.
+A mouse drag is canceled on element blur, a context menu, or a move whose `buttons` mask reports the primary button released. Capture is released. Missing button data and pen or touch moves do not trigger this check.
 
 ## Choosing a factory {#choosing-a-factory}
 
@@ -266,7 +286,9 @@ Import `createEdgePan`, `createFlick`, `createForcePress`, `createMultiFingerMul
 
 `buttons` accepts a mouse button mask from 0 to 31. Primary is 1 (default), secondary 2, middle 4, back 8 and forward 16. Use 3 for either primary or secondary, or 0 to exclude mice. Use `preventContextMenu: true` for secondary-button drags to keep the browser menu from interrupting them. A move with no allowed button held cancels the session.
 
-`ignore` accepts a CSS selector such as `'button, input'` or a predicate receiving the native event. It skips presses on matching descendants and their children or when the predicate returns `true`. The check runs once per press. Later moves, releases and cancellations from ignored contacts are skipped. `cancelOnLeave` defaults to false. Enable it to cancel the entire session, including pending holds, when a tracked contact moves or lifts outside the target's `getBoundingClientRect()`. Edges are inclusive. The check uses client coordinates before mapping.
+Pressing a descendant preserves its native click and pointer capture. The binding tracks active pointers in the window capture phase even when a child stops propagation. Before an uncaptured pointer enters an iframe, the binding requests capture and cancels the session if capture fails. Window blur cancels active mouse, pen and touch sessions.
+
+`ignore` accepts a CSS selector such as `'button, input'` or a predicate receiving the native event. Selectors follow the event path up to, but excluding, the bound element, including visible descendants in open shadow roots. It skips presses on matching descendants and their children or when the predicate returns `true`. The check runs once per press. Later moves, releases and cancellations from ignored contacts are skipped. `cancelOnLeave` defaults to false. Enable it to cancel the entire session, including pending holds, when a tracked contact moves or lifts outside the target's `getBoundingClientRect()`. Edges are inclusive. The check uses client coordinates before mapping.
 
 ## Zoom, rotation and snapping {#zoom-rotation-and-snapping}
 

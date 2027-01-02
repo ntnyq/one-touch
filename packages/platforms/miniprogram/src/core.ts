@@ -101,7 +101,7 @@ export function createTouchHandlers<TRaw>(gesture: GestureInstance<TRaw>) {
      */
     onTouchEnd: createTouchHandler(INPUT_TYPE.end),
     /**
-     * Cancel the entire session on touchcancel.
+     * Forward touchcancel according to the session cancellation policy.
      * @param event - Platform event with current and changed touches.
      * @returns The accepted frame, or undefined if the session ignored the input.
      * @example

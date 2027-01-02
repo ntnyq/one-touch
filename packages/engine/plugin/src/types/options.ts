@@ -79,6 +79,11 @@ export interface BuiltinOptions {
      */
     maxPointers?: number
     /**
+     * Start a fresh pan segment when multi-touch leaves one finger without a tracked primary.
+     * @default false
+     */
+    resumeAfterMultiTouch?: boolean
+    /**
      * Require travel beyond the tap tolerance before activating.
      * @default false
      */

@@ -4,6 +4,7 @@
 // @ts-nocheck
 // #region Interfaces
 export interface CoreGestureOptions<TRaw = unknown> {
+  pointerCancel?: (typeof POINTER_CANCEL)[keyof typeof POINTER_CANCEL];
   mapPoint?: (point: Point$1) => Point$1;
   onInput?: (frame: GestureFrame<TRaw>) => void;
 }

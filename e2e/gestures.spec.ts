@@ -597,3 +597,244 @@ test('exports a local recording with recognition and dispatch statistics', async
   await control.click()
   await expect(link).toBeHidden()
 })
+
+test.describe('pointer bindings', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.evaluate(
+      url => import(url),
+      `./@fs/${import.meta.dirname}/pointerBindings.ts`,
+    )
+  })
+
+  test('continues a pinch as a drag after one pointer is cancelled', async ({
+    page,
+  }) => {
+    const surface = page.locator('#continuous')
+    const send = (type: string, pointerId: number, clientX: number) =>
+      surface.dispatchEvent(type, {
+        pointerId,
+        pointerType: 'touch',
+        clientX,
+        clientY: 30,
+      })
+
+    await send('pointerdown', 1, 20)
+    await send('pointerdown', 2, 60)
+    await send('pointermove', 2, 120)
+    await send('pointercancel', 1, 20)
+    await send('lostpointercapture', 1, 20)
+    await send('pointermove', 2, 140)
+    await send('pointerup', 2, 145)
+    await expect(surface).toHaveAttribute('data-pinch', 'cancel')
+    await expect(surface).toHaveAttribute('data-distance', '25')
+  })
+
+  test('keeps capture for another binding during a drag', async ({ page }) => {
+    const surface = page.locator('#shared')
+
+    await surface.hover()
+    await page.mouse.down()
+    await page.mouse.move(90, 20)
+    await expect(surface).toHaveAttribute('data-phase', 'move')
+    await surface.dispatchEvent('release-first')
+    await page.mouse.move(220, 20)
+    await page.mouse.up()
+    await expect(surface).toHaveAttribute('data-phase', 'end')
+  })
+
+  test('restores inline touch-action priority after the last owner leaves', async ({
+    page,
+  }) => {
+    const surface = page.locator('#shared')
+
+    await surface.dispatchEvent('release-second')
+    await expect(surface).toHaveCSS('touch-action', 'none')
+    await surface.dispatchEvent('release-first')
+    await expect(surface).toHaveCSS('touch-action', 'pan-y')
+    expect(
+      await surface.evaluate(el =>
+        el.style.getPropertyPriority('touch-action'),
+      ),
+    ).toBe('important')
+  })
+
+  test('preserves external changes to only the touch-action priority', async ({
+    page,
+  }) => {
+    const surface = page.locator('#shared')
+
+    await surface.evaluate(el =>
+      el.style.setProperty('touch-action', 'pan-x', 'important'),
+    )
+    await surface.dispatchEvent('release-second')
+    await surface.dispatchEvent('release-first')
+    await expect(surface).toHaveCSS('touch-action', 'pan-x')
+    expect(
+      await surface.evaluate(el =>
+        el.style.getPropertyPriority('touch-action'),
+      ),
+    ).toBe('important')
+  })
+
+  for (const id of ['parent', 'nested', 'shadow']) {
+    test(`preserves native clicks and ends child sessions in #${id}`, async ({
+      page,
+    }) => {
+      const surface = page.locator(`#${id}`)
+      const button = surface.locator('button')
+
+      await button.locator('span').click()
+      await expect(button).toHaveAttribute('data-click', 'yes')
+
+      if (id === 'nested') {
+        await button.dispatchEvent('check', {
+          bubbles: false,
+        })
+        await expect(button).toHaveAttribute('data-active', 'false')
+        await expect(button).toHaveAttribute('data-tap', 'yes')
+        await expect(surface).toHaveAttribute('data-order', 'child,parent')
+      }
+
+      if (id === 'shadow') {
+        await expect(surface).not.toHaveAttribute('data-tap', 'yes')
+      } else {
+        await expect(surface).toHaveAttribute('data-tap', 'yes')
+      }
+    })
+  }
+
+  test('keeps child taps ahead of parent taps on a direct button press', async ({
+    page,
+  }) => {
+    const surface = page.locator('#nested')
+    const button = surface.locator('button')
+
+    await button.evaluate(element => element.replaceChildren('Press'))
+    await button.click()
+    await expect(surface).toHaveAttribute('data-order', 'child,parent')
+  })
+
+  test('ends a drag outside the surface after capture fails', async ({
+    page,
+  }) => {
+    const surface = page.locator('#fallback')
+
+    await surface.hover()
+    await page.mouse.down()
+    await page.mouse.move(350, 300, {
+      steps: 4,
+    })
+    await page.mouse.up()
+    await expect(surface).toHaveAttribute('data-failed', 'yes')
+    await expect(surface).toHaveAttribute('data-pan', 'end')
+    await surface.dispatchEvent('check')
+    await expect(surface).toHaveAttribute('data-active', 'false')
+  })
+
+  test('ends the parent session when the button stops pointerup propagation', async ({
+    page,
+  }) => {
+    const surface = page.locator('#parent')
+    const button = surface.locator('button')
+
+    await button.dispatchEvent('stop-release')
+    await button.click()
+    await surface.dispatchEvent('check')
+    await expect(surface).toHaveAttribute('data-active', 'false')
+    await expect(surface).toHaveAttribute('data-tap', 'yes')
+    await expect(button).toHaveAttribute('data-click', 'yes')
+  })
+
+  for (const reject of [false, true]) {
+    test(`finishes a descendant drag over an iframe with capture rejection ${reject}`, async ({
+      page,
+    }) => {
+      const surface = page.locator('#parent')
+      const button = surface.locator('button')
+
+      await surface.evaluate((element, fail) => {
+        const frame = document.createElement('iframe')
+
+        frame.style.cssText =
+          'position:fixed;right:0;top:0;width:100px;height:100px;z-index:100'
+        document.body.append(frame)
+
+        if (fail) {
+          Object.assign(element, {
+            setPointerCapture: () => undefined,
+          })
+        }
+      }, reject)
+      await button.hover()
+      await page.mouse.down()
+      await page.mouse.move(350, 50)
+      await page.mouse.up()
+      await surface.dispatchEvent('check')
+      await expect(surface).toHaveAttribute('data-active', 'false')
+      await expect(surface).toHaveAttribute(
+        'data-phase',
+        reject ? 'cancel' : 'end',
+      )
+      await expect(button).not.toHaveAttribute('data-click', 'yes')
+      await button.click()
+      await expect(button).toHaveAttribute('data-click', 'yes')
+      await expect(surface).toHaveAttribute('data-tap', 'yes')
+    })
+  }
+
+  test('delivers one move inside a closed shadow root', async ({ page }) => {
+    const host = page.locator('#closed')
+
+    await host.hover({
+      position: {
+        x: 15,
+        y: 15,
+      },
+    })
+    await page.mouse.down()
+    await host.hover({
+      position: {
+        x: 35,
+        y: 25,
+      },
+    })
+    await page.mouse.up()
+    await host.dispatchEvent('check')
+    await expect(host).toHaveAttribute('data-moves', '1')
+  })
+
+  test('tracks outside release when capture returns without taking effect', async ({
+    page,
+  }) => {
+    const surface = page.locator('#fallback')
+
+    await surface.evaluate(element => {
+      Object.assign(element, {
+        setPointerCapture: () => undefined,
+      })
+    })
+    await surface.hover()
+    await page.mouse.down()
+    await page.mouse.move(350, 300)
+    await page.mouse.up()
+    await expect(surface).toHaveAttribute('data-phase', 'end')
+  })
+
+  test('cancels a pending touch hold on window blur', async ({ page }) => {
+    const surface = page.locator('#parent')
+
+    await page.clock.install()
+    await surface.dispatchEvent('pointerdown', {
+      pointerId: 42,
+      pointerType: 'touch',
+      buttons: 1,
+    })
+    await surface.dispatchEvent('check')
+    await expect(surface).toHaveAttribute('data-active', 'true')
+    await page.evaluate(() => window.dispatchEvent(new Event('blur')))
+    await page.clock.fastForward(1500)
+    await surface.dispatchEvent('check')
+    await expect(surface).toHaveAttribute('data-active', 'false')
+    await expect(surface).not.toHaveAttribute('data-held', 'yes')
+  })
+})

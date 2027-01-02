@@ -142,3 +142,41 @@ it('validates the override map before comparing it with the current binding', ()
   expect(gesture.extensions.longPress).toBe(installed)
   controller.dispose()
 })
+
+it('keeps the hold deadline when a reactive update adds an undefined field', () => {
+  const plugins = [createLongPress()] as const
+  const controller = createPluginBinding<typeof plugins>()
+  const clock = createTestClock()
+  const onLongPress = vi.fn<() => void>()
+  const driver = createMiniProgramDriver(controller.binding.handlers, clock)
+  const config = {
+    plugins,
+    clock,
+    onLongPress,
+  }
+
+  controller.update({
+    ...config,
+    options: {
+      longPress: {
+        delay: 100,
+      },
+    },
+  })
+  driver.press()
+  driver.advance(70)
+  controller.update({
+    ...config,
+    options: {
+      // @ts-expect-error JavaScript bindings can supply explicit undefined values.
+      longPress: {
+        delay: 100,
+        tolerance: undefined,
+      },
+    },
+  })
+  driver.advance(30)
+  expect(onLongPress).toHaveBeenCalledOnce()
+  controller.dispose()
+  driver.destroy()
+})

@@ -30,6 +30,8 @@ pageClass: api-detail
 
   通过 `options` 设置识别阈值和回调。用 `mapPoint` 转换输入坐标，用 `plugins` 追加识别器。
 
+  在顶层设置 `pointerCancel: 'contact'`，在 `pan` 中设置 `resumeAfterMultiTouch: true`。 [按触点取消与连续拖动](../guide/api.md#contact-cancellation)
+
 - **返回值**
 
   返回手势管理器。调用 `feed()` 传入触点快照，调用 `subscribe()` 监听事件，使用完毕后调用 `destroy()` 释放资源。

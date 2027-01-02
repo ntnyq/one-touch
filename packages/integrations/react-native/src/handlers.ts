@@ -172,7 +172,7 @@ export function createNativeTouchHandlers<TRaw>(
      */
     onTouchEnd: createTouchHandler(INPUT_TYPE.end),
     /**
-     * Cancel all contacts in the current session.
+     * Forward interrupted contacts according to the session cancellation policy.
      * @param event - View touch event.
      * @returns Accepted frame or undefined for ignored input.
      * @example

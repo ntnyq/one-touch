@@ -15,7 +15,7 @@ import type { GestureTrace, PluginRegistration } from './types.ts'
 export function getFramePhase(frame: GestureFrame) {
   if (frame.isFirst) {
     return PHASE.onStart
-  } else if (frame.type === INPUT_TYPE.cancel) {
+  } else if (frame.isLast && frame.type === INPUT_TYPE.cancel) {
     return PHASE.onCancel
   } else if (frame.isLast) {
     return PHASE.onEnd

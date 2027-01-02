@@ -123,9 +123,7 @@ export class Runtime<TPlugins extends readonly PluginRegistration[], TRaw> {
     this.config = copyManagerConfig(config)
     this.listeners = new Map(previous?.listeners)
     this.session = createSession<TRaw>({
-      ...(config.mapPoint && {
-        mapPoint: config.mapPoint,
-      }),
+      ...this.config,
       onInput: this.dispatch.bind(this),
     })
 
@@ -414,7 +412,11 @@ export class Runtime<TPlugins extends readonly PluginRegistration[], TRaw> {
     try {
       const result = run()
 
-      if (shouldResetOnCancel && !this.shouldStop()) {
+      if (
+        shouldResetOnCancel
+        && !this.session.getState()
+        && !this.shouldStop()
+      ) {
         this.clear()
       }
 
@@ -533,7 +535,7 @@ export class Runtime<TPlugins extends readonly PluginRegistration[], TRaw> {
         group.renew()
       }
 
-      group.begin(frame.type === INPUT_TYPE.cancel)
+      group.begin(frame.isLast && frame.type === INPUT_TYPE.cancel)
     }
 
     if (frame.isFirst) {

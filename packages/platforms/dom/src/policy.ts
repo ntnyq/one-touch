@@ -3,6 +3,11 @@ import type { createListeners } from './listeners.ts'
 import type { BindGestureOptions, GestureTarget } from './types.ts'
 
 /**
+ * CSS property name used by the declaration priority API.
+ */
+const TOUCH_ACTION = 'touch-action'
+
+/**
  * Guard native clicks after recognized pans and clear stale suppression on press.
  * @param target - Surface receiving browser clicks.
  * @param gesture - Manager with a registered pan recognizer.
@@ -138,7 +143,9 @@ const policies = new WeakMap<
   GestureTarget,
   {
     initial: string
+    initialPriority: string
     written: string
+    writtenPriority: string
     owners: { value: string }[]
   }
 >()
@@ -151,11 +158,20 @@ const policies = new WeakMap<
  */
 export function applyPolicy(target: GestureTarget, value: string) {
   const { style } = target
+  // Lightweight hosts may expose only the touchAction field.
+  const declaration = hasStylePriority(style) ? style : undefined
+  const priority = () => declaration?.getPropertyPriority(TOUCH_ACTION) ?? ''
   let state = policies.get(target)
 
-  if (!state || state.written !== style.touchAction) {
+  if (
+    !state
+    || state.written !== style.touchAction
+    || state.writtenPriority !== priority()
+  ) {
     state = {
       initial: style.touchAction,
+      initialPriority: priority(),
+      writtenPriority: priority(),
       written: style.touchAction,
       owners: [],
     }
@@ -169,6 +185,7 @@ export function applyPolicy(target: GestureTarget, value: string) {
   style.touchAction = value
   state.owners.push(owner)
   state.written = style.touchAction
+  state.writtenPriority = priority()
 
   return () => {
     if (policies.get(target) !== state) {
@@ -183,13 +200,52 @@ export function applyPolicy(target: GestureTarget, value: string) {
       return
     }
 
-    if (!state.owners.length || style.touchAction !== state.written) {
+    if (
+      style.touchAction !== state.written
+      || priority() !== state.writtenPriority
+    ) {
       policies.delete(target)
+
+      return
     }
 
-    if (style.touchAction === state.written) {
-      style.touchAction = state.owners.at(-1)?.value ?? state.initial
+    const previous = state.owners.at(-1)
+
+    if (previous) {
+      style.touchAction = previous.value
       state.written = style.touchAction
+      state.writtenPriority = priority()
+
+      return
+    }
+
+    policies.delete(target)
+
+    const { initial, initialPriority } = state
+
+    if (declaration) {
+      declaration.setProperty(TOUCH_ACTION, initial, initialPriority)
+    } else {
+      style.touchAction = initial
     }
   }
+}
+
+/**
+ * Check for CSS declaration methods without requiring global DOM types.
+ * @param style - Native or custom inline style object.
+ * @returns Whether the host can preserve declaration priorities.
+ */
+function hasStylePriority(
+  style: GestureTarget['style'],
+): style is GestureTarget['style'] & {
+  getPropertyPriority(name: string): string
+  setProperty(name: string, value: string, priority: string): void
+} {
+  return (
+    'getPropertyPriority' in style
+    && typeof style.getPropertyPriority === 'function'
+    && 'setProperty' in style
+    && typeof style.setProperty === 'function'
+  )
 }

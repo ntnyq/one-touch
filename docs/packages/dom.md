@@ -45,7 +45,7 @@ export function mount(surface: HTMLElement) {
 ## Scrolling and cleanup
 
 - Omit `touchAction` to keep the existing CSS. Use `pan-y` for horizontal dragging with vertical page scrolling. Reserve `none` for surfaces that own panning and zooming. The binding never calls `preventDefault()`.
-- The element attempts capture on down. Hover and secondary mouse buttons are ignored. Lifting removes only that pointer. Cancellation or unexpected loss of capture ends the whole session. Capture loss after release is ignored.
+- The element attempts capture on a direct press. Hover and secondary mouse buttons are ignored. Lifting removes only that pointer. By default, cancellation or unexpected loss of capture ends the whole session. Capture loss after release is ignored.
 - Unbinding removes listeners, releases capture, restores the previous inline policy and calls `reset()` to clear timers and session state. Rebind the instance or call `destroy()` on permanent unmount.
 
 Run `pnpm run example:h5` from the repository root and open the Vite URL ending in `/examples/h5/`. On devices, check scrolling inside and outside the surface, pinch, release outside the boundary and unmount during a hold.
@@ -105,9 +105,11 @@ When a bare session rejects a release or cancellation during coordinate mapping,
 
 Both `bindWheel` and `bindTrackpad` accept a third argument of type `WheelOptions`. Listeners are passive by default. If an existing handler calls `preventDefault`, pass `{ passive: false }` and call `event.preventDefault?.()` only when `event.cancelable === true`.
 
-A mouse drag is canceled on element or window blur, a context menu, or a move whose `buttons` mask reports the primary button released. Capture is released. Missing button data and pen or touch moves do not trigger this check.
+A mouse drag is canceled on element blur, a context menu, or a move whose `buttons` mask reports the primary button released. Capture is released. Missing button data and pen or touch moves do not trigger this check.
 
 ## Browser input policy
+
+Set `pointerCancel: 'contact'` on `createGesture` or `createSession` to keep the other active contacts after `pointercancel`, `lostpointercapture` or `touchcancel`. Window blur and `cancelOnLeave` still cancel the entire session.
 
 `pointerTypes` filters devices on press, e.g. `['touch', 'pen']`. Omit for all devices or pass an empty array to disable contact input. Touch Events count as `touch`. `preventClick: true` requires a manager with `pan` and intercepts the next pointer click in capture after `panEnd`. A new press clears the guard. Keyboard clicks remain available. `preventContextMenu: true` prevents the default menu on the surface. Both flags default to false. Pass `signal` to detach with `AbortController.abort()`. An already aborted signal skips installation.
 
@@ -115,7 +117,11 @@ A mouse drag is canceled on element or window blur, a context menu, or a move wh
 
 `buttons` accepts a mouse button mask from 0 to 31. Primary is 1 (default), secondary 2, middle 4, back 8 and forward 16. Use 3 for either primary or secondary, or 0 to exclude mice. Use `preventContextMenu: true` for secondary-button drags to keep the browser menu from interrupting them. A move with no allowed button held cancels the session.
 
-`ignore` accepts a CSS selector such as `'button, input'` or a predicate receiving the native event. It skips presses on matching descendants and their children or when the predicate returns `true`. The check runs once per press. Later moves, releases and cancellations from ignored contacts are skipped. `cancelOnLeave` defaults to false. Enable it to cancel the entire session, including pending holds, when a tracked contact moves or lifts outside the target's `getBoundingClientRect()`. Edges are inclusive. The check uses client coordinates before mapping.
+Pressing a descendant preserves its native click and pointer capture. The binding tracks active pointers in the window capture phase even when a child stops propagation. Before an uncaptured pointer enters an iframe, the binding requests capture and cancels the session if capture fails. Window blur cancels active mouse, pen and touch sessions.
+
+Bindings on the same element share capture for each pointer until the last binding stops tracking it. Cleanup restores the original inline `touch-action` including `!important` and preserves external changes to the priority.
+
+`ignore` accepts a CSS selector such as `'button, input'` or a predicate receiving the native event. Selectors follow the event path up to, but excluding, the bound element, including visible descendants in open shadow roots. It skips presses on matching descendants and their children or when the predicate returns `true`. The check runs once per press. Later moves, releases and cancellations from ignored contacts are skipped. `cancelOnLeave` defaults to false. Enable it to cancel the entire session, including pending holds, when a tracked contact moves or lifts outside the target's `getBoundingClientRect()`. Edges are inclusive. The check uses client coordinates before mapping.
 
 Pass the scroll container to `createAutoScroll({ container })`. Call `update({ x, y })` with viewport coordinates during a drag, `stop()` on release or cancellation, and `destroy()` on unmount.
 

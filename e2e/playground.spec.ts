@@ -428,15 +428,17 @@ test('shows live motion and failed recognizers', async ({
       exact: true,
     })
     .selectOption('race')
-  // Keep layout-induced mouse moves away from the synthetic touch pointer.
-  await page.mouse.move(0, 0)
+  // WebKit may dispatch a layout-induced mouse move with pointer ID 1.
+  const id = 2
   const driver = await createGestureDriver(panel.locator('.live-surface'))
 
   await driver.press({
+    id,
     x: 50,
     y: 60,
   })
   await driver.move({
+    id,
     x: 150,
     y: 60,
   })
@@ -448,8 +450,9 @@ test('shows live motion and failed recognizers', async ({
       hasText: /^pan$/,
     }),
   ).toBeVisible()
-  await driver.release()
+  await driver.release(id)
   await driver.tap({
+    id,
     x: 50,
     y: 60,
   })
@@ -457,6 +460,7 @@ test('shows live motion and failed recognizers', async ({
   await expect(panel).toContainText('Contacts 0')
   await driver.advance(400)
   await driver.press({
+    id,
     x: 40,
     y: 50,
   })
@@ -466,7 +470,7 @@ test('shows live motion and failed recognizers', async ({
       hasText: /^longPress$/,
     }),
   ).toBeVisible()
-  await driver.release()
+  await driver.release(id)
 })
 
 test('navigates scenes and controls the preview, carousel and drawer by keyboard', async ({

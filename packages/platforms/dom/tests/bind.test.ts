@@ -1613,3 +1613,554 @@ it('ignores changes to excluded contacts during a valid touch session', () => {
   unbind()
   gesture.destroy()
 })
+
+it('tracks only uncaptured contacts outside and removes temporary listeners', () => {
+  const host = createElement()
+  const target = Object.assign(createElement(), {
+    ownerDocument: {
+      defaultView: host,
+    },
+  })
+  const frames: string[] = []
+  const session = createSession({
+    onInput: frame => frames.push(frame.type),
+  })
+  const stop = bindGesture(target, session)
+
+  target.setPointerCapture.mockImplementation(() => {
+    throw new Error('Capture rejected')
+  })
+  target.emit('pointerdown', 1)
+  target.emit('pointerdown', 2)
+  host.emit('pointerup', 3)
+  host.emit('pointermove', 1)
+  host.emit('pointerup', 1)
+  expect(session.getState()?.points.map(point => point.id)).toStrictEqual([2])
+  host.emit('pointercancel', 2)
+  expect(frames).toStrictEqual(['start', 'start', 'move', 'end', 'cancel'])
+  expect([...host.listeners.keys()]).toStrictEqual(['blur'])
+  expect(target.releasePointerCapture).not.toHaveBeenCalled()
+
+  target.emit('pointerdown', 1)
+  const late = host.listeners.get('pointerup')
+
+  expect(late).toBeDefined()
+  stop()
+  expect(host.listeners.size).toBe(0)
+  late?.({
+    pointerId: 1,
+  })
+  expect(frames.at(-1)).toBe('start')
+})
+
+it('cancels Touch Events on window blur and accepts a new touch', () => {
+  const host = createElement()
+  const target = Object.assign(createElement(false), {
+    ownerDocument: {
+      defaultView: host,
+    },
+  })
+  const session = createSession()
+  const stop = bindGesture(target, session)
+  const point = {
+    identifier: 1,
+    clientX: 1,
+    clientY: 2,
+  }
+  const start = {
+    touches: [point],
+    changedTouches: [point],
+    timeStamp: 1,
+  }
+
+  target.listeners.get('touchstart')?.(start)
+  expect(session.getState()).toBeDefined()
+  host.emit('blur')
+  expect(session.getState()).toBeUndefined()
+  target.listeners.get('touchstart')?.(start)
+  expect(session.getState()).toBeDefined()
+  stop()
+  expect(host.listeners.size).toBe(0)
+})
+
+it('does not recapture a reset contact when it crosses into an iframe', () => {
+  const host = createElement()
+  const target = Object.assign(createElement(), {
+    ownerDocument: {
+      defaultView: host,
+    },
+    hasPointerCapture: () => false,
+  })
+  const gesture = createSession()
+  const stop = bindGesture(target, gesture)
+
+  target.emit('pointerdown')
+  expect(host.listeners.has('pointerout')).toBe(true)
+  gesture.reset()
+  host.listeners.get('pointerout')?.({
+    pointerId: 1,
+    relatedTarget: {
+      localName: 'iframe',
+    },
+  })
+  expect(target.setPointerCapture).toHaveBeenCalledOnce()
+  expect([...host.listeners.keys()]).toStrictEqual(['blur'])
+  stop()
+})
+
+it('forwards the same window and element event once per binding', () => {
+  const host = createElement()
+  const target = Object.assign(createElement(), {
+    ownerDocument: {
+      defaultView: host,
+    },
+    hasPointerCapture: () => false,
+  })
+  const frames: string[] = []
+  const session = createSession({
+    onInput: frame => frames.push(frame.type),
+  })
+  const stop = bindGesture(target, session)
+  const update = {
+    pointerId: 1,
+    pointerType: 'mouse',
+    clientX: 10,
+    clientY: 12,
+    timeStamp: 10,
+    composedPath: () => [host],
+  }
+
+  target.emit('pointerdown')
+  host.listeners.get('pointermove')?.(update)
+  target.listeners.get('pointermove')?.(update)
+  host.listeners.get('pointerup')?.({
+    ...update,
+    composedPath: () => [target, host],
+  })
+  expect(frames).toStrictEqual(['start', 'move', 'end'])
+  expect(target.releasePointerCapture).not.toHaveBeenCalled()
+  expect([...host.listeners.keys()]).toStrictEqual(['blur'])
+  stop()
+})
+
+it('filters retargeted presses along the composed path only below the surface', () => {
+  const control = {
+    matches: (selector: string) => selector === 'button',
+  }
+  const target = {
+    ...createElement(),
+    ...control,
+  }
+  const session = createSession()
+  const stop = bindGesture(target, session, {
+    ignore: 'button',
+  })
+  const shadowHost = {
+    matches: () => false,
+  }
+
+  function press(path: unknown[]) {
+    target.listeners.get('pointerdown')?.({
+      pointerId: 1,
+      pointerType: 'touch',
+      clientX: 10,
+      clientY: 12,
+      timeStamp: 5,
+      target: shadowHost,
+      composedPath: () => path,
+    })
+  }
+
+  press([{}, control, shadowHost, target])
+  expect(session.getState()).toBeUndefined()
+  press([{}, shadowHost, target, control])
+  expect(session.getState()?.center.x).toBe(10)
+  expect(target.setPointerCapture).not.toHaveBeenCalled()
+  stop()
+})
+
+it.each([
+  [true, 'end', 1],
+  [false, 'cancel', 0],
+] as const)(
+  'handles iframe entry when deferred capture succeeds: %s',
+  (accepted, terminal, releases) => {
+    const host = createElement()
+    const target = {
+      ...createElement(),
+      ownerDocument: {
+        defaultView: host,
+      },
+      hasPointerCapture: () => accepted,
+    }
+    const frames: string[] = []
+    const session = createSession({
+      onInput: frame => frames.push(frame.type),
+    })
+    const stop = bindGesture(target, session)
+    const pointer = {
+      pointerId: 1,
+      pointerType: 'touch',
+      clientX: 10,
+      clientY: 12,
+      timeStamp: 5,
+    }
+
+    target.listeners.get('pointerdown')?.({
+      ...pointer,
+      target: {},
+    })
+    expect(target.setPointerCapture).not.toHaveBeenCalled()
+    const crossing = {
+      ...pointer,
+      timeStamp: 6,
+      relatedTarget: {
+        localName: 'iframe',
+      },
+    }
+
+    host.listeners.get('pointerout')?.(crossing)
+    host.listeners.get('pointerout')?.(crossing)
+    expect(target.setPointerCapture).toHaveBeenCalledOnce()
+    host.listeners.get('pointerup')?.({
+      ...pointer,
+      timeStamp: 7,
+    })
+    expect(frames).toStrictEqual(['start', terminal])
+    expect(target.releasePointerCapture).toHaveBeenCalledTimes(releases)
+    expect([...host.listeners.keys()]).toStrictEqual(['blur'])
+    stop()
+  },
+)
+
+it.each(['pointercancel', 'lostpointercapture'])(
+  'releases only the interrupted capture on scoped %s',
+  name => {
+    const target = createElement()
+    const phases: string[] = []
+    const gesture = createGesture({
+      pointerCancel: 'contact',
+      pan: {
+        resumeAfterMultiTouch: true,
+      },
+      onInput: frame => phases.push(frame.type),
+      onPan: event => phases.push(String(event.movement.x)),
+    })
+    const unbind = bindGesture(target, gesture)
+
+    target.emit('pointerdown', 1)
+    target.emit('pointerdown', 2)
+    target.emit(name, 1)
+    target.emit('lostpointercapture', 1)
+    expect(target.releasePointerCapture.mock.calls).toStrictEqual([[1]])
+    expect(gesture.getState()?.points.map(point => point.id)).toStrictEqual([2])
+    target.listeners.get('pointermove')?.({
+      pointerId: 2,
+      clientX: 23,
+      clientY: 4,
+      timeStamp: 30,
+    })
+    target.emit('pointerup', 2)
+    expect(phases).toStrictEqual([
+      'start',
+      'start',
+      'cancel',
+      '20',
+      'move',
+      'end',
+    ])
+    expect(target.releasePointerCapture.mock.calls).toStrictEqual([[1], [2]])
+    unbind()
+    gesture.destroy()
+  },
+)
+
+it('retains native pointer capture until the last binding releases the contact', () => {
+  const surface = Object.assign(new EventTarget(), {
+    style: {
+      touchAction: 'auto',
+    },
+    onpointerdown: null,
+    setPointerCapture: vi.fn<(id: number) => void>(),
+    releasePointerCapture: vi.fn<(id: number) => void>(),
+  })
+  const first = createSession()
+  const second = createSession()
+  const detachFirst = bindGesture(surface, first)
+  const detachSecond = bindGesture(surface, second)
+  const pointer = {
+    pointerId: 7,
+    pointerType: 'touch',
+    clientX: 10,
+    clientY: 12,
+    button: 0,
+    pressure: 0.5,
+  }
+
+  surface.dispatchEvent(Object.assign(new Event('pointerdown'), pointer))
+  expect(surface.setPointerCapture).toHaveBeenCalledExactlyOnceWith(7)
+  detachFirst()
+  expect(surface.releasePointerCapture).not.toHaveBeenCalled()
+  surface.dispatchEvent(
+    Object.assign(new Event('pointermove'), {
+      ...pointer,
+      clientX: 30,
+    }),
+  )
+  expect(second.getState()?.center.x).toBe(30)
+  surface.dispatchEvent(Object.assign(new Event('pointerup'), pointer))
+  detachSecond()
+  expect(surface.releasePointerCapture).toHaveBeenCalledExactlyOnceWith(7)
+})
+
+it('keeps the surviving touch in the fallback and clears all contacts on window blur', () => {
+  const host = createElement()
+  const target = {
+    ...createElement(false),
+    ownerDocument: {
+      defaultView: host,
+    },
+  }
+  const gesture = createGesture({
+    pointerCancel: 'contact',
+  })
+  const unbind = bindGesture(target, gesture)
+  const first = {
+    identifier: 1,
+    clientX: 10,
+    clientY: 20,
+  }
+  const second = {
+    ...first,
+    identifier: 2,
+  }
+
+  target.listeners.get('touchstart')?.({
+    timeStamp: 0,
+    touches: [first, second],
+    changedTouches: [first, second],
+  })
+  target.listeners.get('touchcancel')?.({
+    timeStamp: 10,
+    touches: [second],
+    changedTouches: [first],
+  })
+  expect(gesture.getState()?.points.map(point => point.id)).toStrictEqual([2])
+  target.listeners.get('touchstart')?.({
+    timeStamp: 20,
+    touches: [first, second],
+    changedTouches: [first],
+  })
+  expect(gesture.getState()?.points.map(point => point.id)).toStrictEqual([
+    2, 1,
+  ])
+  host.emit('blur')
+  expect(gesture.getState()).toBeUndefined()
+  unbind()
+  gesture.destroy()
+})
+
+it('rolls back a binding if the signal aborts before its listener is installed', () => {
+  const controller = new AbortController()
+  const target = createElement()
+  const session = createSession()
+  const register = target.addEventListener
+
+  target.addEventListener = (name, listener) => {
+    controller.abort()
+
+    return register(name, listener)
+  }
+  const stop = bindGesture(target, session, {
+    signal: controller.signal,
+    touchAction: 'none',
+  })
+
+  expect(target.listeners.size).toBe(0)
+  expect(target.style.touchAction).toBe('auto')
+  const detach = bindGesture(target, session)
+
+  stop()
+  target.emit('pointerdown')
+  expect(session.getState()).toBeDefined()
+  detach()
+})
+
+it('restores the external touch action when a later binding supersedes the original policy', () => {
+  const target = createElement()
+  const first = bindGesture(target, createSession(), {
+    touchAction: 'none',
+  })
+
+  target.style.touchAction = 'pan-y'
+  const second = bindGesture(target, createSession(), {
+    touchAction: 'pan-x',
+  })
+
+  first()
+  expect(target.style.touchAction).toBe('pan-x')
+  second()
+  expect(target.style.touchAction).toBe('pan-y')
+})
+
+it('prevents the context menu on touch-only hosts and tolerates events without preventDefault', () => {
+  const target = createElement(false)
+  const stop = bindGesture(target, createSession(), {
+    preventContextMenu: true,
+  })
+  const preventDefault = vi.fn<() => void>()
+
+  target.listeners.get('contextmenu')?.({})
+  target.listeners.get('contextmenu')?.({
+    preventDefault,
+  })
+  expect(preventDefault).toHaveBeenCalledOnce()
+  stop()
+  expect(target.listeners.has('contextmenu')).toBe(false)
+})
+
+it('keeps secondary mouse drags active when the host opens its menu on press', () => {
+  const target = createElement()
+  const session = createSession()
+  const stop = bindGesture(target, session, {
+    preventContextMenu: true,
+    buttons: 2,
+  })
+
+  target.emit('pointerdown', 1, 2)
+  const preventDefault = vi.fn<() => void>()
+
+  target.listeners.get('contextmenu')?.({
+    preventDefault,
+  })
+  expect(preventDefault).toHaveBeenCalledOnce()
+  expect(session.getState()?.points).toHaveLength(1)
+  target.emit('pointerup', 1, 2)
+  expect(session.getState()).toBeUndefined()
+  stop()
+})
+
+it.each(['touchend', 'touchcancel'])(
+  'clears a touch session when %s lacks the changed contact list',
+  name => {
+    const target = createElement(false)
+    const phases: string[] = []
+    const session = createSession({
+      onInput: frame => phases.push(frame.type),
+    })
+    const stop = bindGesture(target, session)
+    const touches = [
+      {
+        identifier: 0,
+        clientX: 8,
+        clientY: 10,
+      },
+    ]
+    const start = {
+      touches,
+      changedTouches: touches,
+      timeStamp: 0,
+    }
+
+    target.listeners.get('touchstart')?.(start)
+    target.listeners.get(name)?.({
+      touches: [],
+      timeStamp: 1,
+    })
+    expect(session.getState()).toBeUndefined()
+    target.listeners.get('touchstart')?.({
+      ...start,
+      timeStamp: 2,
+    })
+    expect(phases).toStrictEqual(['start', 'cancel', 'start'])
+    stop()
+  },
+)
+
+it('ignores ordinary window exits and retries capture only on entry into a frame', () => {
+  const host = createElement()
+  const target = {
+    ...createElement(),
+    ownerDocument: {
+      defaultView: host,
+    },
+  }
+  const session = createSession()
+  const stop = bindGesture(target, session)
+  const pointer = {
+    pointerId: 4,
+    pointerType: 'touch',
+    clientX: 1,
+    clientY: 2,
+    timeStamp: 1,
+  }
+
+  target.listeners.get('pointerdown')?.({
+    ...pointer,
+    target: {},
+  })
+  const leave = host.listeners.get('pointerout')
+
+  leave?.(pointer)
+  leave?.({
+    ...pointer,
+    relatedTarget: {
+      localName: 'div',
+    },
+  })
+  leave?.({
+    ...pointer,
+    pointerId: 5,
+    relatedTarget: {
+      localName: 'frame',
+    },
+  })
+  expect(target.setPointerCapture).not.toHaveBeenCalled()
+  leave?.({
+    ...pointer,
+    relatedTarget: {
+      localName: 'frame',
+    },
+  })
+  expect(target.setPointerCapture).toHaveBeenCalledExactlyOnceWith(4)
+  stop()
+  expect(target.releasePointerCapture).toHaveBeenCalledExactlyOnceWith(4)
+  expect(host.listeners.size).toBe(0)
+})
+
+it('suppresses a drag click once even without stopImmediatePropagation', () => {
+  const target = createElement()
+  const gesture = createGesture()
+  const stop = bindGesture(target, gesture, {
+    preventClick: true,
+  })
+
+  target.emit('pointerdown')
+  target.listeners.get('pointermove')?.({
+    pointerId: 1,
+    pointerType: 'mouse',
+    buttons: 1,
+    clientX: 50,
+    clientY: 4,
+    timeStamp: 10,
+  })
+  target.listeners.get('pointerup')?.({
+    pointerId: 1,
+    pointerType: 'mouse',
+    buttons: 0,
+    clientX: 50,
+    clientY: 4,
+    timeStamp: 12,
+  })
+  const preventDefault = vi.fn<() => void>()
+  const click = {
+    detail: 1,
+    preventDefault,
+  }
+
+  target.listeners.get('click')?.(click)
+  target.listeners.get('click')?.(click)
+  expect(preventDefault).toHaveBeenCalledOnce()
+  stop()
+  gesture.destroy()
+})

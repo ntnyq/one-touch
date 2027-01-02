@@ -968,3 +968,122 @@ it('interrupts a multi-tap sequence on an optional long press without applicatio
   expect(onMultiTap).toHaveBeenCalledOnce()
   driver.destroy()
 })
+
+it('rejects flick and force press after a second contact until the next gesture', () => {
+  const onFlick = vi.fn<() => void>()
+  const onForcePress = vi.fn<() => void>()
+  const manager = createManager({
+    plugins: [
+      createFlick(),
+      createForcePress({
+        pressure: 0.8,
+      }),
+    ],
+    onFlick,
+    onForcePress,
+  })
+  const feed = createInputHandler(manager)
+  const first = {
+    ...createPoint(),
+    pressure: 0.79,
+  }
+  const second = {
+    ...createPoint(30),
+    id: first.id + 1,
+  }
+  const moved = {
+    ...createPoint(20),
+    pressure: 0.8,
+  }
+
+  feed('start', 0, [first])
+  feed('start', 1, [first, second], [second])
+  feed('end', 2, [first], [second])
+  feed('move', 10, [moved])
+  feed('end', 11, [], [moved])
+  expect(onFlick).not.toHaveBeenCalled()
+  expect(onForcePress).not.toHaveBeenCalled()
+  feed('start', 20, [first])
+  feed('move', 30, [moved])
+  feed('end', 31, [], [moved])
+  expect(onFlick).toHaveBeenCalledOnce()
+  expect(onForcePress).toHaveBeenCalledOnce()
+  manager.destroy()
+})
+
+it.each([
+  [0, 40],
+  [101, 50],
+  [100, 39],
+  [50, 19],
+] as const)(
+  'rejects a three-finger swipe lasting %i ms with one finger moving %i px and recovers at the limits',
+  (duration, travel) => {
+    const onMultiFingerSwipe = vi.fn<() => void>()
+    const manager = createManager({
+      plugins: [
+        createMultiFingerSwipe({
+          pointers: 3,
+          maxDuration: 100,
+          distance: 20,
+          velocity: 0.4,
+        }),
+      ],
+      onMultiFingerSwipe,
+    })
+    const feed = createInputHandler(manager)
+
+    feed('start', 0, createTouchGroup())
+    feed(
+      'end',
+      duration,
+      [],
+      [createPoint(travel), createPoint(90, 2), createPoint(120, 3)],
+    )
+    expect(onMultiFingerSwipe).not.toHaveBeenCalled()
+    feed('start', 200, createTouchGroup())
+    feed('end', 300, [], createTouchGroup(40))
+    expect(onMultiFingerSwipe).toHaveBeenCalledOnce()
+    manager.destroy()
+  },
+)
+
+it.each([
+  [20, 15, 1],
+  [21, 15, 0],
+  [20, 16, 0],
+] as const)(
+  'checks finger arrival at %i ms and release spread of %i ms',
+  (arrival, spread, count) => {
+    const onMultiFingerSwipe = vi.fn<() => void>()
+    const manager = createManager({
+      plugins: [
+        createMultiFingerSwipe({
+          pointers: 3,
+          maxPressInterval: 20,
+          maxReleaseInterval: 15,
+          distance: 20,
+          velocity: 0,
+        }),
+      ],
+      onMultiFingerSwipe,
+    })
+    const feed = createInputHandler(manager)
+
+    feed('start', 0, [createPoint()])
+    feed('start', arrival, createTouchGroup(), [
+      createPoint(30, 2),
+      createPoint(60, 3),
+    ])
+    feed(
+      'end',
+      60,
+      [createPoint(70, 2), createPoint(100, 3)],
+      [createPoint(40)],
+    )
+    feed('end', 70, [createPoint(100, 3)], [createPoint(70, 2)])
+    feed('end', 60 + spread, [], [createPoint(100, 3)])
+    expect(onMultiFingerSwipe).toHaveBeenCalledTimes(count)
+    manager.destroy()
+  },
+)

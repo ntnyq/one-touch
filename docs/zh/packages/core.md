@@ -24,6 +24,7 @@
 
 - `normalizeTouch(type: InputType, event: TouchEventLike, previous?: readonly TouchPoint[])` 返回 `GestureInput`，将 identifier、clientX、clientY 和可选的 force 复制为 id、x、y 和 pressure。两个触点列表均接受类数组对象。
 - `createSession<T>({ onInput })` 创建会话。`feed(input)` 返回传给回调的同一份 `GestureFrame<T>`，忽略输入时返回 undefined。`points` 传入全部活动触点，`changedPoints` 包含本次抬起的触点。
+- `pointerCancel` 默认为 `'session'`，一个触点取消会结束整个会话。设置 `pointerCancel: 'contact'` 后，`cancel` 帧只保留 `points` 中仍在跟踪且未列入 `changedPoints` 的触点。局部取消时 `isLast` 为 `false`。仅含无关 ID 的取消会被忽略。没有剩余触点、`changedPoints` 为空或调用 `cancel()` 时，整个会话结束。
 - `getState()` 读取活动帧。`cancel()` 发送取消帧，`reset()` 静默清空。`disable()` 取消并暂停输入，`enable()` 恢复输入，`destroy()` 永久停止会话。
 
 ## 示例

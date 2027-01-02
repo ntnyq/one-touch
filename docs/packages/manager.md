@@ -23,6 +23,8 @@ The `plugins` tuple supplies local settings to `updateOptions`, payloads to call
 
 For dynamic lists, call `validatePlugins(plugins, rules)` before `createManager`. The [diagnostic codes](../develop/plugin-api.md#registration-diagnostics) identify conflicting names, missing or mismatched providers, order errors, cycles and invalid rules. Validation leaves the inputs unchanged and skips option resolution and setup.
 
+With `pointerCancel: 'contact'` on the manager, partial cancellation reaches plugin `onFrame` and manager `onInput`. Only terminal cancellation invokes the plugin’s `onCancel` hook and clears the session.
+
 ## Example
 
 Import `createManager` from `one-touch/manager` and create one instance per surface. This configuration allows pinch and rotation together while the first of pan and long press wins.

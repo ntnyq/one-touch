@@ -74,24 +74,53 @@ function trackPoints(
 }
 
 /**
+ * A cancellation may retire contacts but cannot introduce new ones.
+ * Empty changes represent an unscoped interruption.
+ * @param input - Complete active snapshot and interrupted contacts.
+ * @param previous - Contacts accepted before cancellation.
+ * @returns Surviving contacts, or undefined for an unrelated interruption.
+ */
+function getSurvivors(input: GestureInput, previous: readonly TouchPoint[]) {
+  if (!input.changedPoints.length) {
+    return []
+  }
+
+  const cancelled = new Set(input.changedPoints.map(point => point.id))
+
+  if (!previous.some(point => cancelled.has(point.id))) {
+    return undefined
+  }
+
+  const active = input.points.filter(
+    point =>
+      !cancelled.has(point.id) && previous.some(old => old.id === point.id),
+  )
+
+  return trackPoints(previous, active)
+}
+
+/**
  * Ignore empty starts and moves when advancing a session.
  * @param input - Current input snapshot.
  * @param active - Previous active frame.
+ * @param retainContacts - Scope cancellation to changed contacts.
  * @returns The new frame or undefined for ignored input.
  */
 export function resolveFrame<TRaw>(
   input: GestureInput<TRaw>,
   active?: GestureFrame<TRaw>,
+  retainContacts = false,
 ) {
-  const points =
-    input.type === INPUT_TYPE.cancel
-      ? []
-      : trackPoints(active?.points ?? [], input.points)
+  if (input.type === INPUT_TYPE.cancel) {
+    const points =
+      retainContacts && active ? getSurvivors(input, active.points) : []
 
-  if (
-    !points.length
-    && (input.type === INPUT_TYPE.start || input.type === INPUT_TYPE.move)
-  ) {
+    return points && createFrame(input, points, active)
+  }
+
+  const points = trackPoints(active?.points ?? [], input.points)
+
+  if (!points.length && input.type !== INPUT_TYPE.end) {
     return undefined
   }
 

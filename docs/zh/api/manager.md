@@ -24,6 +24,8 @@ pageClass: api-detail
 
   `config.plugins` 指定插件及其处理顺序。固定元组会检查[事件名与回调名冲突](./registrations.md#checked-plugins)。`config.rules` 可配置识别器之间的竞争与协作。在 `config.options` 中按插件名传入配置，例如 `options: { tap: { tolerance: 8 } }`。
 
+  `pointerCancel` 默认为 `'session'`，一个触点取消会结束整个会话。设置 `pointerCancel: 'contact'` 后，`cancel` 帧只保留 `points` 中仍在跟踪且未列入 `changedPoints` 的触点。局部取消时 `isLast` 为 `false`。仅含无关 ID 的取消会被忽略。没有剩余触点、`changedPoints` 为空或调用 `cancel()` 时，整个会话结束。 局部取消会触发插件的 `onFrame` 和管理器的 `onInput`。`onCancel` 和会话清理只在整场取消时执行。
+
 - **返回值**
 
   返回 `GestureManager`。TypeScript 根据插件元组推导可订阅的事件、回调参数和 `extensions` 中的扩展方法。

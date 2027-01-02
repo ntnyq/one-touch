@@ -107,5 +107,6 @@ export type BindingSettings<TRaw> = {
       | 'rules'
       | 'onInput'
       | 'mapPoint'
+      | 'pointerCancel'
   ]?: ManagerOptions<readonly PluginRegistration[], TRaw>[K] | undefined
 } & BindGestureOptions

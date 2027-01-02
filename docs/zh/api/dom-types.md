@@ -39,7 +39,7 @@ pageClass: api-detail
   - `touchAction` 绑定期间使用的浏览器触摸策略。
   - `pointerTypes` 允许的指针类型。
   - `buttons` 允许的鼠标按钮。
-  - `ignore` 按输入目标过滤事件。被忽略触点的移动、抬起与取消不会影响其他触点。
+  - `ignore` 按可见事件路径中的后代元素或判断函数过滤按下事件，支持开放式 Shadow DOM。被忽略触点的移动、抬起与取消不会影响其他触点。
   - `cancelOnLeave` 移出边界时取消手势。
   - `preventClick` 抑制手势后的点击。
   - `preventContextMenu` 阻止上下文菜单。
@@ -104,7 +104,7 @@ pageClass: api-detail
 
   - `style` 读写元素的触摸策略。
   - `addEventListener` 注册事件监听器。
-  - `ownerDocument` 元素所属的文档。
+  - `ownerDocument` 通过元素所属文档的窗口跟踪活动指针，并在窗口失焦时取消会话。
   - `removeEventListener` 移除事件监听器。
   - `setPointerCapture` 捕获指定指针。
   - `releasePointerCapture` 释放已捕获的指针。

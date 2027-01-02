@@ -163,3 +163,31 @@ it('sleeps at a hard boundary and resumes on a new direction', () => {
   expect(container.scrollTop).toBe(16)
   scroll.destroy()
 })
+
+it('locks horizontal scrolling and ignores a queued frame delivered after destruction', () => {
+  const clock = frames()
+  const container = viewport()
+  const onScroll = vi.fn<() => void>()
+  const scroll = createAutoScroll({
+    container,
+    axis: 'x',
+    maxSpeed: 1000,
+    onScroll,
+  })
+
+  scroll.update({
+    x: 212,
+    y: 223,
+  })
+  clock.tick(0)
+  clock.tick(16)
+  expect(container.scrollLeft).toBe(16)
+  expect(container.scrollTop).toBe(0)
+  const pending = [...clock.queue.values()]
+
+  expect(pending).toHaveLength(1)
+  scroll.destroy()
+  pending[0]?.(32)
+  expect(onScroll).toHaveBeenCalledOnce()
+  expect(clock.queue.size).toBe(0)
+})

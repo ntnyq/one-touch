@@ -140,6 +140,7 @@ export function collectSettings<TRaw>(
   const settings = getPluginSettings(options)
   const values: unknown[] = [
     options.mapPoint,
+    options.pointerCancel,
     clock,
     !!trace,
     lifecycleNow,

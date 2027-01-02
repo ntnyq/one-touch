@@ -873,3 +873,61 @@ it('queries only the mounted manager through stable methods across remounts', ()
 
   expect(setup).toHaveBeenCalledTimes(2)
 })
+
+it('keeps an optional plugin disabled across removal and reinstallation', () => {
+  const sample = vi.fn<() => void>()
+  const plugin = definePlugin({
+    name: 'optional',
+    events: [],
+    setup() {
+      return {
+        onStart: sample,
+      }
+    },
+  })
+  const plugins = [plugin] as const
+  const controller = createBinding<unknown, typeof plugins>()
+  const { gesture, handlers } = controller.binding
+
+  controller.update({
+    plugins,
+  })
+  gesture.disable('optional')
+  controller.update({})
+  handlers.onTouchStart(start)
+  handlers.onTouchEnd(end)
+  controller.update({
+    plugins,
+  })
+  handlers.onTouchStart(start)
+  handlers.onTouchEnd(end)
+  expect(sample).not.toHaveBeenCalled()
+  gesture.enable('optional')
+  handlers.onTouchStart(start)
+  expect(sample).toHaveBeenCalledOnce()
+  controller.dispose()
+})
+
+it('ignores late subscriptions and controls after permanent destruction', () => {
+  const controller = createBinding()
+  const { gesture, handlers } = controller.binding
+
+  controller.update({})
+  handlers.onTouchStart(start)
+  gesture.destroy()
+  const listener = vi.fn<() => void>()
+  const stop = gesture.once('tap', listener)
+
+  gesture.disable('tap')
+  gesture.enable()
+  controller.update({
+    onTap: listener,
+  })
+  handlers.onTouchEnd(end)
+  handlers.onTouchStart(start)
+  handlers.onTouchEnd(end)
+  expect(gesture.getPlugins()).toBeUndefined()
+  expect(listener).not.toHaveBeenCalled()
+  stop()
+  controller.dispose()
+})

@@ -118,9 +118,9 @@ pageClass: api-detail
 
 - **详细信息**
 
-  `start` 表示触点加入，`move` 表示触点移动，`end` 表示一个或多个触点抬起，`cancel` 表示会话中断。
+  `start` 表示触点加入，`move` 表示触点移动，`end` 表示一个或多个触点抬起，`cancel` 默认表示会话中断。
 
-  多指操作中，部分手指抬起也会产生 `end`。判断整个会话是否结束时，读取 `frame.isLast`。
+  多指操作中，`end` 或按触点处理的 `cancel` 都可能留下活动触点。判断整个会话是否结束时，读取 `frame.isLast`。
 
 - **示例**
 
@@ -272,6 +272,7 @@ pageClass: api-detail
 
   ```ts
   interface CoreGestureOptions<TRaw = unknown> {
+    pointerCancel?: 'session' | 'contact'
     mapPoint?: (point: Point) => Point
     onInput?: (frame: GestureFrame<TRaw>) => void
   }
@@ -283,6 +284,7 @@ pageClass: api-detail
 
 - **成员**
 
+  - `pointerCancel` 默认为 `'session'`，一个触点取消会结束整个会话。设置 `pointerCancel: 'contact'` 后，`cancel` 帧只保留 `points` 中仍在跟踪且未列入 `changedPoints` 的触点。局部取消时 `isLast` 为 `false`。仅含无关 ID 的取消会被忽略。没有剩余触点、`changedPoints` 为空或调用 `cancel()` 时，整个会话结束。
   - `mapPoint` 将输入坐标映射到场景坐标。
   - `onInput` 接收处理后的输入帧。
 

@@ -132,6 +132,26 @@ pageClass: api-overview
 
 移动达到拖动阈值后取消点击和待触发的长按。默认情况下，第二指加入后暂停单指识别，下一次会话恢复。拖动与滑动事件提供帧间位移 delta、从按下开始的累计位移 movement 和平均速度 velocity。速度单位为坐标单位/ms。拖动结束后可继续触发滑动。
 
+## 按触点取消与连续拖动 {#contact-cancellation}
+
+```ts
+import { createGesture } from 'one-touch'
+
+const gesture = createGesture({
+  pointerCancel: 'contact',
+  pan: { resumeAfterMultiTouch: true },
+  onPan: event => console.log(event.delta, event.movement),
+})
+```
+
+`pointerCancel` 默认为 `'session'`，一个触点取消会结束整个会话。设置 `pointerCancel: 'contact'` 后，`cancel` 帧只保留 `points` 中仍在跟踪且未列入 `changedPoints` 的触点。局部取消时 `isLast` 为 `false`。仅含无关 ID 的取消会被忽略。没有剩余触点、`changedPoints` 为空或调用 `cancel()` 时，整个会话结束。
+
+`pan.resumeAfterMultiTouch` 默认为 `false`。开启后，触点从多个减少到一个时，若原拖动已中断，剩余手指从当前位置重新计算位移、速度、方向和激活延迟。下一次满足阈值的移动依次触发 `panStart` 和 `pan`。若 `maxPointers` 允许原主指继续拖动，则沿用原起点。
+
+正常抬指只需开启拖动选项。若手指被系统取消，还需启用按触点取消。单指拖动使用分段时长，`onInput` 仍使用完整会话时长。切换时不会合成按下事件，也不会重新启动点击、长按或滑动识别。已有竞争规则仍然有效。
+
+局部取消会触发插件的 `onFrame` 和管理器的 `onInput`。`onCancel` 和会话清理只在整场取消时执行。
+
 ## 双指手势与复合变换 {#双指手势与复合变换}
 
 | 配置与默认值                                                      | 回调                                                                         |
@@ -231,7 +251,7 @@ gesture.updateOptions({ pan: { threshold: 12 } })
 
 `bindWheel` 和 `bindTrackpad` 的第三个参数为 `WheelOptions`，默认使用被动监听。已有回调若需阻止滚动，升级时传入 `{ passive: false }`，并且仅在 `event.cancelable === true` 时调用 `event.preventDefault?.()`。
 
-鼠标拖动期间，元素或窗口失焦、打开上下文菜单，或移动事件的 `buttons` 明确显示主键已松开时，绑定器取消会话并释放捕获。缺少 `buttons` 时跳过按键判断，触控笔和触摸输入也跳过该判断。
+鼠标拖动期间，元素失焦、打开上下文菜单，或移动事件的 `buttons` 明确显示主键已松开时，绑定器取消会话并释放捕获。缺少 `buttons` 时跳过按键判断，触控笔和触摸输入也跳过该判断。
 
 ## 工厂函数选择 {#工厂函数选择}
 
@@ -266,7 +286,9 @@ React 和 Vue 的 `useGesture` 使用默认预设。用 `usePluginGesture` 按�
 
 `buttons` 是允许的鼠标按键位掩码，范围为 0 到 31。主键为 1（默认），次键为 2，中键为 4，后退和前进键分别为 8 和 16。设为 3 可接受主键或次键，0 禁用鼠标。使用次键拖动时，设置 `preventContextMenu: true` 避免浏览器菜单中断拖动。移动时允许的按键全部松开会取消会话。
 
-`ignore` 接受 CSS 选择器（例如 `'button, input'`）或接收原始事件的判断函数。仅在按下时检查。目标匹配选择器或判断函数返回 `true` 时，忽略该触点及其后续的移动、抬起和取消。`cancelOnLeave` 默认关闭。开启后，移动或抬起时任一参与触点超出目标的 `getBoundingClientRect()` 会取消整个会话，包括待触发的长按。边界上的点仍有效，检查使用坐标映射前的浏览器坐标。
+按下子元素时，绑定元素保留子元素的原生点击和指针捕获。绑定器在窗口的捕获阶段跟踪活动指针，即使子元素阻止冒泡也能处理松开事件。未捕获的指针即将进入 iframe 时，绑定器会请求指针捕获。若捕获失败，则取消会话。窗口失焦会取消当前的鼠标、触控笔和触摸会话。
+
+`ignore` 接受 CSS 选择器（例如 `'button, input'`）或接收原始事件的判断函数。仅在按下时检查。选择器匹配事件路径中绑定元素以内的后代，包括开放式 Shadow DOM 中的元素。后代匹配选择器或判断函数返回 `true` 时，忽略该触点及其后续的移动、抬起和取消。`cancelOnLeave` 默认关闭。开启后，移动或抬起时任一参与触点超出目标的 `getBoundingClientRect()` 会取消整个会话，包括待触发的长按。边界上的点仍有效，检查使用坐标映射前的浏览器坐标。
 
 ## 缩放、旋转与吸附 {#缩放、旋转与吸附}
 

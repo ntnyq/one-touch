@@ -49,6 +49,8 @@ session.destroy()
 
 `mapPoint` 对两个列表中的每一项分别调用一次。同一 ID 在两个列表中的坐标可以不同。手动取消时复用已映射的坐标。
 
+`pointerCancel` 默认为 `'session'`，一个触点取消会结束整个会话。设置 `pointerCancel: 'contact'` 后，`cancel` 帧只保留 `points` 中仍在跟踪且未列入 `changedPoints` 的触点。局部取消时 `isLast` 为 `false`。仅含无关 ID 的取消会被忽略。没有剩余触点、`changedPoints` 为空或调用 `cancel()` 时，整个会话结束。
+
 ## 许可证
 
 [MIT](https://github.com/ntnyq/one-touch/blob/main/LICENSE) © [ntnyq](https://github.com/ntnyq)

@@ -33,6 +33,7 @@ Default preset thresholds, independent of third-party declarations.
       axisAngle?: number
       activationDelay?: number
       maxPointers?: number
+      resumeAfterMultiTouch?: boolean
       filterTaps?: boolean
       velocityWindow?: number
       axis?: 'auto' | 'x' | 'y'

@@ -35,7 +35,7 @@ Options for a single browser interaction area.
   - `touchAction` Inline touch-action value. Omit to keep the element's CSS policy.
   - `pointerTypes` Allowed pointer types at contact start. Touch Events use "touch". Omit to accept every device.
   - `buttons` Allowed mouse buttons as a bit mask from 0 to 31. Zero excludes mice.
-  - `ignore` Skip presses on matching descendants or when the native start predicate returns true.Subsequent changes to ignored contacts do not affect other contacts.
+  - `ignore` Skip matching descendants on the visible event path, including open shadow roots, or skip presses when the predicate returns true. Subsequent changes to ignored contacts do not affect other contacts.
   - `cancelOnLeave` Cancel the session when a tracked point moves or lifts outside the target bounds.
   - `preventClick` Suppress the next pointer click after panEnd. Requires a manager with pan.
   - `preventContextMenu` Prevent the browser context menu on this surface.
@@ -96,7 +96,7 @@ Browser operations used by the binding, independent of global DOM declarations.
 
   - `style` Inline styles restored on cleanup.
   - `addEventListener` Register a listener on this interaction area.
-  - `ownerDocument` Hosting window for mouse interruption when focus leaves the page.
+  - `ownerDocument` Hosting window for active pointer updates and cancellation on window blur.
   - `removeEventListener` Remove the same listener on cleanup.
   - `setPointerCapture` Keep receiving events outside the element when supported.
   - `releasePointerCapture` Drop capture when the session ends or the binding is removed.
