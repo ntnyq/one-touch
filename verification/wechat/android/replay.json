@@ -1,8 +1,8 @@
 {
   "host": "physical",
   "input": "replay",
-  "baseline": "a04b4be6fb2be2353c4bf526e73aad2e3c88c1ba3835170f9a158595cefbca1c",
-  "candidate": "ae8f71fb62d66693a1900a4eb45ae42f71351ca796ea4b98746f8b42518c2002",
+  "baseline": "ae8f71fb62d66693a1900a4eb45ae42f71351ca796ea4b98746f8b42518c2002",
+  "candidate": "f122218af4eb983dfcd079206d888be3386e9c8529c9f2c02075043b3668d507",
   "environment": {
     "platform": "android",
     "model": "21091116AC",
@@ -27,27 +27,27 @@
     [
       {
         "stage": "B",
+        "elapsedMs": 10004,
+        "feedMs": 1174,
+        "callbackP95Ms": 6,
+        "completed": 598,
+        "updatesPerSecond": 60,
+        "distanceX": 2000
+      },
+      {
+        "stage": "C",
         "elapsedMs": 10003,
-        "feedMs": 749,
-        "callbackP95Ms": 25,
+        "feedMs": 1038,
+        "callbackP95Ms": 6,
         "completed": 598,
         "updatesPerSecond": 60,
         "distanceX": 2000
       },
       {
         "stage": "C",
-        "elapsedMs": 10005,
-        "feedMs": 705,
-        "callbackP95Ms": 8,
-        "completed": 598,
-        "updatesPerSecond": 60,
-        "distanceX": 2000
-      },
-      {
-        "stage": "C",
-        "elapsedMs": 10000,
-        "feedMs": 792,
-        "callbackP95Ms": 5,
+        "elapsedMs": 10002,
+        "feedMs": 925,
+        "callbackP95Ms": 6,
         "completed": 598,
         "updatesPerSecond": 60,
         "distanceX": 2000
@@ -55,7 +55,7 @@
       {
         "stage": "B",
         "elapsedMs": 10003,
-        "feedMs": 840,
+        "feedMs": 997,
         "callbackP95Ms": 6,
         "completed": 598,
         "updatesPerSecond": 60,
@@ -64,17 +64,17 @@
       {
         "stage": "B",
         "elapsedMs": 10002,
-        "feedMs": 783,
-        "callbackP95Ms": 5,
+        "feedMs": 952,
+        "callbackP95Ms": 6,
         "completed": 598,
         "updatesPerSecond": 60,
         "distanceX": 2000
       },
       {
         "stage": "C",
-        "elapsedMs": 10001,
-        "feedMs": 772,
-        "callbackP95Ms": 5,
+        "elapsedMs": 10002,
+        "feedMs": 928,
+        "callbackP95Ms": 6,
         "completed": 598,
         "updatesPerSecond": 60,
         "distanceX": 2000
@@ -83,17 +83,8 @@
     [
       {
         "stage": "C",
-        "elapsedMs": 10003,
-        "feedMs": 1013,
-        "callbackP95Ms": 7,
-        "completed": 598,
-        "updatesPerSecond": 60,
-        "distanceX": 2000
-      },
-      {
-        "stage": "B",
-        "elapsedMs": 10002,
-        "feedMs": 1036,
+        "elapsedMs": 10004,
+        "feedMs": 1185,
         "callbackP95Ms": 6,
         "completed": 598,
         "updatesPerSecond": 60,
@@ -101,8 +92,17 @@
       },
       {
         "stage": "B",
-        "elapsedMs": 10002,
-        "feedMs": 792,
+        "elapsedMs": 10001,
+        "feedMs": 1115,
+        "callbackP95Ms": 6,
+        "completed": 598,
+        "updatesPerSecond": 60,
+        "distanceX": 2000
+      },
+      {
+        "stage": "B",
+        "elapsedMs": 10001,
+        "feedMs": 669,
         "callbackP95Ms": 4,
         "completed": 598,
         "updatesPerSecond": 60,
@@ -111,26 +111,26 @@
       {
         "stage": "C",
         "elapsedMs": 10001,
-        "feedMs": 679,
-        "callbackP95Ms": 4,
+        "feedMs": 699,
+        "callbackP95Ms": 5,
         "completed": 598,
         "updatesPerSecond": 60,
         "distanceX": 2000
       },
       {
         "stage": "C",
-        "elapsedMs": 10002,
-        "feedMs": 685,
-        "callbackP95Ms": 5,
+        "elapsedMs": 10001,
+        "feedMs": 581,
+        "callbackP95Ms": 4,
         "completed": 598,
         "updatesPerSecond": 60,
         "distanceX": 2000
       },
       {
         "stage": "B",
-        "elapsedMs": 10003,
-        "feedMs": 712,
-        "callbackP95Ms": 5,
+        "elapsedMs": 10001,
+        "feedMs": 533,
+        "callbackP95Ms": 3,
         "completed": 598,
         "updatesPerSecond": 60,
         "distanceX": 2000
@@ -162,8 +162,8 @@
     }
   },
   "background": {
-    "pressMs": 683,
-    "awayMs": 5301,
+    "pressMs": 1060,
+    "awayMs": 4803,
     "hides": 1,
     "cancels": 0,
     "beforeTap": 0,
@@ -189,11 +189,11 @@
     "cycles": 3,
     "stale": 0,
     "remaining": 0,
-    "fps": 60.7,
+    "fps": 60.9,
     "framesOver25Ms": 0,
-    "panCallbacks": 607
+    "panCallbacks": 609
   },
-  "baselineRef": "68d63168d42ec3e9342df58f8be0bbeaba912794",
-  "candidateBase": "58a1358",
+  "baselineRef": "4459badefb15f0e5b8ba5f5a2b84775fd092055d",
+  "candidateBase": "c912c79",
   "memoryMiB": null
 }

@@ -1,8 +1,8 @@
 {
   "host": "physical",
   "input": "replay",
-  "baseline": "a04b4be6fb2be2353c4bf526e73aad2e3c88c1ba3835170f9a158595cefbca1c",
-  "candidate": "ae8f71fb62d66693a1900a4eb45ae42f71351ca796ea4b98746f8b42518c2002",
+  "baseline": "ae8f71fb62d66693a1900a4eb45ae42f71351ca796ea4b98746f8b42518c2002",
+  "candidate": "f122218af4eb983dfcd079206d888be3386e9c8529c9f2c02075043b3668d507",
   "environment": {
     "platform": "ios",
     "model": "iPhone 15 Pro<iPhone16,1>",
@@ -27,8 +27,8 @@
     [
       {
         "stage": "B",
-        "elapsedMs": 10003,
-        "feedMs": 768,
+        "elapsedMs": 10002,
+        "feedMs": 718,
         "callbackP95Ms": 3,
         "completed": 598,
         "updatesPerSecond": 60,
@@ -36,6 +36,71 @@
       },
       {
         "stage": "C",
+        "elapsedMs": 10004,
+        "feedMs": 707,
+        "callbackP95Ms": 3,
+        "completed": 598,
+        "updatesPerSecond": 60,
+        "distanceX": 2000
+      },
+      {
+        "stage": "C",
+        "elapsedMs": 10003,
+        "feedMs": 767,
+        "callbackP95Ms": 3,
+        "completed": 598,
+        "updatesPerSecond": 60,
+        "distanceX": 2000
+      },
+      {
+        "stage": "B",
+        "elapsedMs": 10004,
+        "feedMs": 713,
+        "callbackP95Ms": 4,
+        "completed": 598,
+        "updatesPerSecond": 60,
+        "distanceX": 2000
+      },
+      {
+        "stage": "B",
+        "elapsedMs": 10002,
+        "feedMs": 772,
+        "callbackP95Ms": 4,
+        "completed": 598,
+        "updatesPerSecond": 60,
+        "distanceX": 2000
+      },
+      {
+        "stage": "C",
+        "elapsedMs": 10003,
+        "feedMs": 775,
+        "callbackP95Ms": 3,
+        "completed": 598,
+        "updatesPerSecond": 60,
+        "distanceX": 2000
+      }
+    ],
+    [
+      {
+        "stage": "C",
+        "elapsedMs": 10004,
+        "feedMs": 733,
+        "callbackP95Ms": 4,
+        "completed": 598,
+        "updatesPerSecond": 60,
+        "distanceX": 2000
+      },
+      {
+        "stage": "B",
+        "elapsedMs": 10004,
+        "feedMs": 785,
+        "callbackP95Ms": 5,
+        "completed": 598,
+        "updatesPerSecond": 60,
+        "distanceX": 2000
+      },
+      {
+        "stage": "B",
         "elapsedMs": 10003,
         "feedMs": 762,
         "callbackP95Ms": 3,
@@ -46,72 +111,7 @@
       {
         "stage": "C",
         "elapsedMs": 10003,
-        "feedMs": 757,
-        "callbackP95Ms": 4,
-        "completed": 598,
-        "updatesPerSecond": 60,
-        "distanceX": 2000
-      },
-      {
-        "stage": "B",
-        "elapsedMs": 10003,
-        "feedMs": 749,
-        "callbackP95Ms": 4,
-        "completed": 598,
-        "updatesPerSecond": 60,
-        "distanceX": 2000
-      },
-      {
-        "stage": "B",
-        "elapsedMs": 10002,
-        "feedMs": 753,
-        "callbackP95Ms": 4,
-        "completed": 598,
-        "updatesPerSecond": 60,
-        "distanceX": 2000
-      },
-      {
-        "stage": "C",
-        "elapsedMs": 10004,
-        "feedMs": 753,
-        "callbackP95Ms": 3,
-        "completed": 598,
-        "updatesPerSecond": 60,
-        "distanceX": 2000
-      }
-    ],
-    [
-      {
-        "stage": "C",
-        "elapsedMs": 10003,
-        "feedMs": 711,
-        "callbackP95Ms": 3,
-        "completed": 598,
-        "updatesPerSecond": 60,
-        "distanceX": 2000
-      },
-      {
-        "stage": "B",
-        "elapsedMs": 10004,
-        "feedMs": 737,
-        "callbackP95Ms": 5,
-        "completed": 598,
-        "updatesPerSecond": 60,
-        "distanceX": 2000
-      },
-      {
-        "stage": "B",
-        "elapsedMs": 10003,
-        "feedMs": 748,
-        "callbackP95Ms": 4,
-        "completed": 598,
-        "updatesPerSecond": 60,
-        "distanceX": 2000
-      },
-      {
-        "stage": "C",
-        "elapsedMs": 10004,
-        "feedMs": 790,
+        "feedMs": 784,
         "callbackP95Ms": 3,
         "completed": 598,
         "updatesPerSecond": 60,
@@ -120,16 +120,16 @@
       {
         "stage": "C",
         "elapsedMs": 10003,
-        "feedMs": 782,
-        "callbackP95Ms": 4,
+        "feedMs": 746,
+        "callbackP95Ms": 3,
         "completed": 598,
         "updatesPerSecond": 60,
         "distanceX": 2000
       },
       {
         "stage": "B",
-        "elapsedMs": 10002,
-        "feedMs": 780,
+        "elapsedMs": 10004,
+        "feedMs": 758,
         "callbackP95Ms": 4,
         "completed": 598,
         "updatesPerSecond": 60,
@@ -161,15 +161,6 @@
       "topDelta": 0
     }
   },
-  "background": {
-    "pressMs": 1407,
-    "awayMs": 3443,
-    "hides": 1,
-    "cancels": 0,
-    "beforeTap": 0,
-    "afterTap": 1,
-    "holds": 0
-  },
   "gestures": {
     "passed": 9,
     "removals": 3,
@@ -180,6 +171,15 @@
       [1.2, 1.2, 1.44],
       [1.2, 1.2, 1.44]
     ]
+  },
+  "background": {
+    "pressMs": 904,
+    "awayMs": 3959,
+    "hides": 1,
+    "cancels": 0,
+    "beforeTap": 0,
+    "afterTap": 1,
+    "holds": 0
   },
   "game": {
     "hides": 1,
@@ -193,7 +193,7 @@
     "framesOver25Ms": 1,
     "panCallbacks": 600
   },
-  "baselineRef": "68d63168d42ec3e9342df58f8be0bbeaba912794",
-  "candidateBase": "58a1358",
+  "baselineRef": "4459badefb15f0e5b8ba5f5a2b84775fd092055d",
+  "candidateBase": "c912c79",
   "memoryMiB": null
 }

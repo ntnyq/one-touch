@@ -1,39 +1,39 @@
 {
-  "sampleId": "8a9d6794090b616a053def8e524d572485b277ee6c1657502470b2ccb85bf18d",
+  "sampleId": "3114ffb58eb0155152f56c6ad8ba14bc67e32aad678da30af79c8e9402f0984c",
   "mode": "replay",
   "reviewer": "Codex (automated review)",
-  "date": "2027-01-01",
+  "date": "2027-01-02",
   "renderer": "webview",
   "targetHz": 60,
   "scenarios": {
     "scroll": {
       "status": "pass",
-      "observation": "A、B 两区各回放 30 次水平移动，位移 120 px，完成 29 次更新，无滚动、误点击或长按。另用 ADB 在两区各上滑三次，A 区均滚动，B 区均拦截。",
+      "observation": "A、B 区各横拖 120 px，30 次移动均完成 29 次更新，无滚动或误触。另用 ADB 各上滑三次，A 区最大滚动为 116、109.45、110.91 px，B 区均为 0，见 vertical.png。",
       "evidence": "scroll.png"
     },
     "background": {
       "status": "pass",
-      "observation": "按下 683 ms 后实际切换应用，后台停留 5301 ms。隐藏 1 次，取消 0 次，恢复后无长按，点击计数从 0 增至 1。",
+      "observation": "按下 1060 ms 后打开系统设置，后台停留 4803 ms。隐藏 1 次，取消 0 次。恢复时无点击或长按，短按后点击计数为 1。",
       "evidence": "background.png"
     },
     "remount": {
       "status": "pass",
-      "observation": "按住卸载后重挂载 3 轮，页面返回 2 轮。9 项回放全部通过，累计点击 6 次、长按 1 次。",
+      "observation": "按住卸载并重挂 3 轮，页面恢复 2 轮。9 项断言全部通过，点击 6 次，长按 1 次，无延迟触发。",
       "evidence": "gestures.png"
     },
     "replacement": {
       "status": "pass",
-      "observation": "两轮双指替换均保持缩放 1.20，继续移动后增至 1.44。",
+      "observation": "两次替换触点时缩放均维持 1.20，继续移动后增至 1.44。",
       "evidence": "gestures.png"
     },
     "game": {
       "status": "pass",
-      "observation": "实际隐藏、恢复各一次，恢复后点击增加 1 次。绑定释放 3 轮，旧回调和残留监听器均为 0。607 次平移回调，60.7 fps，超过 25 ms 的间隔为 0。",
+      "observation": "从系统设置返回微信，隐藏与恢复各 1 次，无长按，点击增加 1 次。3 轮解绑后旧回调及残留监听器均为 0。10 秒内平移回调 609 次，60.9 fps，无超过 25 ms 的帧间隔。",
       "evidence": "game.png"
     },
     "performance": {
       "status": "pass",
-      "observation": "两版各 6 轮，每轮完成 598 次更新，每秒 60 次。基线和候选处理耗时中位数分别为 787.5 和 738.5 ms，候选降低 6.22%。回调 P95 中位数从 5.5 降至 5 ms。",
+      "observation": "基线 4459bad 与候选 c912c79 各测 6 轮，每轮按 60 Hz 输入 600 次移动，完成 598 次更新，每秒 60 次。处理耗时中位数由 974.5 降至 926.5 ms，回调 P95 中位数均为 6 ms。反向组候选耗时中位数增加 30 ms，未持续退化，接受本次差异。未测物理刷新率、屏幕掉帧和内存。",
       "evidence": "forward.png, reverse.png"
     }
   }
